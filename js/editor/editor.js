@@ -1,4 +1,4 @@
-// The editor only mutates working copies. A playtest runs its own bundled game.
+// Level Editor v3.0: Explicit Fixed Terrain vs Independent Platform, Multi-Layer Drop Preview & Playtest
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
@@ -11,7 +11,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;"
 const round = x=>Math.round(x*1000)/1000;
 const svg = $("board");
 const glyphs = {
-  platform:"M2 9h20v6H2zM5 15l4-5m2 5 4-5m2 5 4-5",
+  ground:"M2 10h20v11H2zM5 10l-3 5m8-5-4 7m9-7-4 7m9-7-4 7",
+  platform:"M3 9h18v6H3zM6 9v3m4-3v3m4-3v3m4-3v3M5 9v6M19 9v6",
   wall:"M8 2h8v20H8zM8 8h8M8 15h8",
   start:"M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 9h8v7H8zM10 16l-2 6m6-6 2 6M4 22h16",
   goal:"M5 22V9a7 7 0 0 1 14 0v13H5ZM12 8l1.3 3.7L17 13l-3.7 1.3L12 18l-1.3-3.7L7 13l3.7-1.3Z",
@@ -33,29 +34,75 @@ const glyphs = {
 };
 const icon=(type,size=17)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[type]}"/></svg>`;
 for(const b of document.querySelectorAll("[data-icon]")) b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon));
-const labels={platform:"平台",wall:"墙体",start:"起点",goal:"终点",lens:"透镜",rail:"导轨",passage:"层门",mark:"刻痕"};
+
+const labels={
+  ground:"固定地形",
+  platform:"独立平台",
+  wall:"墙与梁",
+  lens:"透镜",
+  rail:"导轨",
+  passage:"层门",
+  start:"起点",
+  goal:"终点",
+  mark:"刻痕"
+};
 const names={left_floor:"左岸",right_floor:"右岸",door_lintel:"门楣",left_bank:"左岸",ferry_stone:"浮台",balcony:"中转台",lift_stone:"升降台",high_cliff:"高台"};
-$("palette").innerHTML=Object.entries(labels).map(([k,v])=>'<button data-add="'+k+'">'+icon(k,23)+v+'</button>').join("");
+const legacyPlatformIds=new Set(["ferry_stone","lift_stone"]);
+
+$("palette").innerHTML=Object.entries(labels).map(([k,v])=>'<button data-add="'+k+'"'+(k==="mark"?' class="span2"':"")+'>'+icon(k,k==="mark"?18:22)+v+'</button>').join("");
 let serial=0;
 function unique(prefix){return prefix+"-"+Date.now().toString(36)+"-"+(++serial)}
+
+function normalizeLegacyTerrains(lv){
+  let missing=0,fixedCount=0,platformCount=0;
+  const rooms=[lv.solids,lv.backRoom?.solids].filter(Boolean);
+  for(const list of rooms){
+    for(const s of list){
+      if(s.terrain!=="fixed"&&s.terrain!=="platform"){
+        missing++;
+        s.terrain=legacyPlatformIds.has(s.id)?"platform":"fixed";
+      }
+      if(s.terrain==="platform")platformCount++;
+      else fixedCount++;
+    }
+  }
+  return {missing,fixedCount,platformCount};
+}
+
 function draft(data,base){
   const lv=clone(data);
   lv.markers ||= [];
   lv.passages ||= [];
   if(lv.backRoom) lv.backRoom.markers ||= [];
-  return {lv,base,initial:clone(lv),saved:fmt(lv),undo:[],redo:[],room:0,sel:"lens",tested:"",route:""};
+  const norm=normalizeLegacyTerrains(lv);
+  const importNotice=norm.missing>0?`导入旧草稿：原件未标注地形分类，已按默认规则标为「固定地形 ${norm.fixedCount} 处、独立平台 ${norm.platformCount} 处」，请在场景对象或右侧属性栏核对。`:"";
+  return {lv,base,initial:clone(lv),saved:fmt(lv),undo:[],redo:[],room:0,sel:"lens",tested:"",route:"",importNotice};
 }
+
 const drafts=templates.levels.map(lv=>draft(lv,lv));
 let tab=0,pending="",drag=null,timer,analysis;
 const active=()=>drafts[tab], level=()=>active().lv;
 const scene=()=>active().room?level().backRoom:level();
 const putBack=()=>level().backRoom ||= {solids:[],markers:[]};
-function note(msg){$("toast").hidden=false;$("toast").textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,3400)}
+function note(msg){$("toast").hidden=false;$("toast").textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,3800)}
+
+function solidType(o){
+  if(Optics.resolveSolidTerrain(o)==="platform")return "platform";
+  return o.h>o.w*2?"wall":"ground";
+}
+function terrainTag(o){
+  return Optics.resolveSolidTerrain(o)==="platform"?"[平台]":"[固定]";
+}
+
 function records(){
   const v=level(),room=scene(),result=[];
-  function add(id,type,obj,caption,list){result.push({id,type,obj,caption:caption||labels[type],list})}
+  function add(id,type,obj,caption,list,badge=""){result.push({id,type,obj,caption:caption||labels[type],list,badge})}
   if(room){
-    room.solids.forEach((o,i)=>{const type=o.h>o.w*2?"wall":"platform";add("s"+i,type,o,o.name||(Object.hasOwn(names,o.id)?names[o.id]:"")||labels[type]+" "+(i+1),room.solids)});
+    room.solids.forEach((o,i)=>{
+      const type=solidType(o);
+      const baseName=o.name||(Object.hasOwn(names,o.id)?names[o.id]:"")||labels[type]+" "+(i+1);
+      add("s"+i,type,o,baseName,room.solids,terrainTag(o));
+    });
     room.markers.forEach((o,i)=>add("m"+i,"mark",o,o.label||"刻痕 "+(i+1),room.markers));
   }
   v.mounts.forEach((o,i)=>{if(o.kind==="rail") add("r"+i,"rail",o,o.label,v.mounts)});
@@ -68,7 +115,7 @@ function records(){
 const find=id=>records().find(o=>o.id===id);
 const current=()=>find(active().sel);
 const rail=()=>level().mounts.find(m=>m.id===level().initialLens.mountId&&m.kind==="rail");
-const solid=r=>r.type==="platform"||r.type==="wall";
+const solid=r=>r&&["ground","platform","wall"].includes(r.type);
 function syncLens(){
   const v=level(),l=v.initialLens,m=rail();
   if(m)Object.assign(l,Optics.getRailPoint(m,l.t||0));
@@ -109,13 +156,22 @@ function setTab(i){tab=i;pending="";render();$("objects").scrollTop=0}
 function choose(id){active().sel=id;pending="";render()}
 function append(type,p){
   const v=level();
-  if(active().room&&["platform","wall","mark","goal"].includes(type))putBack();
+  if(active().room&&["ground","platform","wall","mark","goal"].includes(type))putBack();
   const room=scene();
   let id=type;
-  if(type==="platform"||type==="wall"){
+  if(type==="ground"||type==="platform"||type==="wall"){
     id="s"+room.solids.length;
-    const wall=type==="wall",w=wall?40:180;
-    room.solids.push({id:unique(type),x:p.x-w/2,y:p.y,w,h:wall?160:30});
+    const isPlat=type==="platform",isWall=type==="wall";
+    const w=isWall?36:isPlat?120:200;
+    const h=isWall?160:isPlat?20:60;
+    room.solids.push({
+      id:unique(type),
+      terrain:isPlat?"platform":"fixed",
+      x:p.x-w/2,
+      y:p.y,
+      w,
+      h
+    });
   }else if(type==="goal")Object.assign(v.goal,p,{room:active().room});
   else if(type==="start"){active().room=0;Object.assign(v.start,p)}
   else if(type==="passage"){
@@ -162,16 +218,25 @@ function duplicate(){
   });
 }
 
-// Draw the source geometry at game coordinates. The optional green strokes
-// show navigable feet after projection, distinct from the editable outlines.
 function shape(r,selected){
-  const o=r.obj, ink=selected?"#087b63":"#283933", tint=selected?"#dceee5":"#ecece5";
+  const o=r.obj;
+  const isPlat=solid(r)&&Optics.resolveSolidTerrain(o)==="platform";
+  const ink=selected?"#087b63":isPlat?"#7a4f17":"#283933";
+  const tint=selected?"#dceee5":isPlat?"#f3e7cf":"#ecece5";
   const line=' stroke="'+ink+'" stroke-width="'+(selected?3:2.1)+'"';
   const dot=(x,y,radius,fill="#fffef9")=>'<circle cx="'+x+'" cy="'+y+'" r="'+radius+'" fill="'+fill+'"'+line+'/>';
   const path=(d,fill="none")=>'<path d="'+d+'" fill="'+fill+'"'+line+'/>';
   let s="";
   if(solid(r)){
-    s='<g transform="translate('+o.x+' '+o.y+')"><rect width="'+o.w+'" height="'+o.h+'" fill="'+tint+'"'+line+'/><rect width="'+o.w+'" height="'+Math.min(o.h,20)+'" fill="url(#hatch)"/></g>';
+    if(isPlat){
+      const cap=Math.min(5,o.w*0.16);
+      let ticks="";
+      for(let tx=12;tx<=o.w-10;tx+=20)ticks+="M"+tx+" 0V"+Math.min(7,o.h*0.45);
+      if(o.w>=16)ticks+="M"+cap+" 2V"+(o.h-2)+"M"+(o.w-cap)+" 2V"+(o.h-2);
+      s='<g transform="translate('+o.x+' '+o.y+')"><rect width="'+o.w+'" height="'+o.h+'" fill="'+tint+'"'+line+'/><path d="'+ticks+'" stroke="'+ink+'" stroke-width="1.5" opacity=".72"/></g>';
+    }else{
+      s='<g transform="translate('+o.x+' '+o.y+')"><rect width="'+o.w+'" height="'+o.h+'" fill="'+tint+'"'+line+'/><rect width="'+o.w+'" height="'+Math.min(o.h,22)+'" fill="url(#hatch)"/></g>';
+    }
   }else if(r.type==="lens"){
     const c=o.m===2?"#c58939":"#4584be";
     s='<g transform="translate('+o.x+' '+o.y+')" stroke="'+(selected?"#147c65":c)+'"><circle r="'+o.r+'" stroke-width="4" fill="'+c+'" fill-opacity=".085" pointer-events="none"/><circle r="'+o.r+'" stroke="transparent" stroke-width="26" fill="none"/>'+
@@ -219,9 +284,9 @@ function outline(r){
     box='<rect pointer-events="none" x="'+(x-24)+'" y="'+(y-height)+'" width="48" height="'+(height+7)+'" fill="none" stroke="#147c65" stroke-width="2" stroke-dasharray="6 4"/>';
     y-=height;
   }
-  const tag=r.caption.slice(0,18)+(solid(r)?" · "+o.w+" × "+o.h:"");
+  const tag=r.caption.slice(0,18)+(solid(r)?" "+terrainTag(o)+" · "+o.w+" × "+o.h:"");
   return box+pts.map(([k,a,b])=>'<rect class="handle" data-handle="'+k+'" data-object="'+r.id+'" x="'+(a-9)+'" y="'+(b-9)+'" width="18" height="18" rx="2"/>').join("")+
-    '<text class="tag" x="'+clamp(x+12,15,1000)+'" y="'+clamp(y-20,28,695)+'">'+esc(tag)+'</text>';
+    '<text class="tag" x="'+clamp(x+12,15,960)+'" y="'+clamp(y-20,28,695)+'">'+esc(tag)+'</text>';
 }
 function paint(){
   const d=active(),v=level(),rs=records(),r=current();
@@ -232,23 +297,32 @@ function paint(){
       other.solids.map(o=>'<rect x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'"/>').join("")+'</g>';
   }
   for(const item of rs)html+=shape(item,item.id===d.sel);
-  if($("reach").checked)for(const n of analysis.reachable){
-    html+='<path d="M'+n.x1+" "+(n.y-5)+"H"+n.x2+'" stroke="#168353" stroke-width="6" stroke-linecap="round" pointer-events="none"/>';
+  if($("reach").checked){
+    for(const n of analysis.reachable){
+      html+='<path d="M'+n.x1+" "+(n.y-5)+"H"+n.x2+'" stroke="#168353" stroke-width="6" stroke-linecap="round" pointer-events="none"/>';
+    }
+    for(const n of analysis.dropReachable||[]){
+      html+='<path d="M'+n.x1+" "+(n.y-5)+"H"+n.x2+'" stroke="#2b9464" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round" pointer-events="none"/>';
+    }
+    for(const lk of analysis.dropLinks||[]){
+      html+='<path d="M'+lk.edgeX+" "+(lk.upperY-4)+"H"+lk.dropX+"V"+(lk.landY-6)+'" fill="none" stroke="#168353" stroke-width="2.2" stroke-dasharray="5 5" pointer-events="none"/>';
+    }
   }
   $("drawing").innerHTML=html+outline(r);
   $("ghostObject").replaceChildren();
-  $("tip").textContent=pending?"在画布上放置"+labels[pending]+" · Esc 取消":r?.type==="lens"?"拖圆心移镜 · 拖方点改半径":r?.type==="rail"?"拖导轨移动 · 拖端点调整":"拖动摆放 · 方向键微调";
-  $("roomTitle").textContent=(d.room?"后景":"前景")+($("reach").checked?(d.room?" · 从首扇可站的门出发":" · 从起点出发"):" · 原始布局");
+  $("tip").textContent=pending?"在画布上放置"+labels[pending]+" · Esc 取消":r?.type==="lens"?"拖圆心移镜 · 拖方点改半径":r?.type==="rail"?"拖导轨移动 · 拖端点调整":solid(r)?"拖动摆放 · 右侧可切换「固定地形 / 独立平台」":"拖动摆放 · 方向键微调";
+  $("roomTitle").textContent=(d.room?"后景":"前景")+($("reach").checked?(d.room?" · 首扇可站层门可达（虚线为单次下落可达）":" · 起点可达（虚线为单次下落可达）"):" · 原始布局");
   svg.classList.toggle("placing",!!pending);
 }
 function inspect(){
   try{analysis=EditorChecks.inspect(level(),active().room)}
-  catch(e){analysis={errors:[e.message],warnings:[],reachable:[]}}
+  catch(e){analysis={errors:[e.message],warnings:[],reachable:[],dropReachable:[],dropLinks:[]}}
   const {errors,warnings}=analysis;
-  $("checks").innerHTML=errors.map(t=>'<p class="error">'+esc(t)+'</p>').join("")+warnings.map(t=>'<p class="warn">'+esc(t)+'</p>').join("")||
-    '<p class="ok">初始落脚检查通过</p><span class="small">尚需试玩确认整条路线。</span>';
-  $("status").className=errors.length?"error":warnings.length?"warn":"";
-  $("status").textContent=errors.length?"起点受阻":warnings.length?warnings.length+" 处提醒":"起点可站立";
+  const notice=active().importNotice?'<p class="warn">'+esc(active().importNotice)+'</p>':"";
+  $("checks").innerHTML=notice+errors.map(t=>'<p class="error">'+esc(t)+'</p>').join("")+warnings.map(t=>'<p class="warn">'+esc(t)+'</p>').join("")||
+    '<p class="ok">初始落脚检查通过</p><span class="small">按 P 进入试玩，验证移镜载人、主动下落与撤桥下落。</span>';
+  $("status").className=errors.length?"error":(warnings.length||active().importNotice)?"warn":"";
+  $("status").textContent=errors.length?"起点受阻":warnings.length?warnings.length+" 处提醒":active().importNotice?"请核对地形分类":"起点可站立";
   $("routeResult").textContent=active().route;
   $("replay").disabled=!active().base?.solution;
   $("play").disabled=$("release").disabled=!!errors.length;
@@ -257,17 +331,25 @@ function field(key,title,value,kind="number"){
   return '<label class="field">'+title+'<input data-field="'+key+'" type="'+kind+'" '+(kind==="number"?'step="any"':'maxlength="56"')+' value="'+esc(value)+'"></label>';
 }
 function select(key,label,items,value){
-  return '<label class="field">'+label+'<select data-field="'+key+'">'+items.map(([k,title])=>'<option value="'+esc(k)+'"'+(k===value?" selected":"")+'>'+esc(title)+'</option>').join("")+'</select></label>';
+  return '<label class="field">'+label+'<select data-field="'+key+'">'+items.map(([k,title])=>'<option value="'+esc(k)+'"'+(String(k)===String(value)?" selected":"")+'>'+esc(title)+'</option>').join("")+'</select></label>';
 }
 function properties(){
   const r=current(),v=level(),panel=$("properties");
   if(!r){
-    panel.innerHTML='<div class="small">'+(active().room?"在后景放置平台和层门。两层共用透镜，学徒从前景出发。":"选择一个对象以修改参数，或从左侧拖入新模块。")+'</div>';
+    panel.innerHTML='<div class="small">'+(active().room?"在后景放置地形、独立平台和层门。两层共用透镜，学徒从前景出发。":"选择一个对象以修改参数（可切换固定地形/独立平台），或从左侧拖入新模块。")+'</div>';
     return;
   }
   const o=r.obj,isRail=r.type==="rail",isLens=r.type==="lens";
   let content='<div class="propHead">'+icon(r.type,20)+esc(r.caption)+'</div>';
   if(r.list)content+=field(isRail||r.type==="mark"?"label":"name","显示名称",r.caption,"text");
+  if(solid(r)){
+    const curTerrain=Optics.resolveSolidTerrain(o);
+    content+=select("terrain","地形分类",[
+      ["fixed","固定地形（岸 / 长廊 / 墙梁 · 人留原地）"],
+      ["platform","独立平台（浮石 / 升降台 · 人随板走）"]
+    ],curTerrain);
+    content+='<span class="small">'+(curTerrain==="platform"?"移镜时学徒跟随此板上的同一点移动；接岸后走上岸才留在岸上。":"移镜扫过时，只要仍有足宽与净空支撑，学徒保持水平位置不变。")+'</span>';
+  }
   const coords=isRail?["x1","y1","x2","y2"]:r.type==="mark"&&o.kind==="zone"?["x1","x2","y"]:solid(r)?["x","y","w","h"]:isLens&&rail()?[]:["x","y"];
   content+='<div class="fieldGrid">'+coords.map(key=>field(key,({x:"X",y:"Y",w:"宽度",h:"高度",x1:"起点 X",x2:"终点 X",y1:"起点 Y",y2:"终点 Y"})[key],round(o[key]))).join("")+'</div>';
   if(isLens){
@@ -276,7 +358,7 @@ function properties(){
     content+='<div class="fieldGrid">'+field("r","半径",o.r)+select("m","倍率",[[2,"凸 ×2"],[.5,"凹 ×½"]],o.m)+'</div>'+select("mountId","初始镜架",mounts,o.mountId);
     if(v.mounts.length>1&&v.mounts.some(m=>m.kind==="free"&&m.id===o.mountId))content+='<button class="full" id="dropFree">移除手持镜架</button>';
     if(rail())content+=field("t","沿轨位置（0 至 1）",round(o.t||0));
-    content+='<span class="small">本版共用一面活动镜。拖动镜圈不会改变原始地形。</span>';
+    content+='<span class="small">本版共用一面活动镜。终点门的有效门影也可通关。</span>';
   }
   if(r.type==="goal")content+=select("room","终点所在层",[[0,"前景"],[1,"后景"]],o.room||0);
   if(r.type==="passage")content+='<span class="small">同一位置双向通行，两个场景都需要地面。</span>';
@@ -310,11 +392,12 @@ function render(){
   for(const b of $("palette").children)b.setAttribute("aria-pressed",String(b.dataset.add===pending));
   const rs=records();
   $("count").textContent=rs.length;
-  $("objects").innerHTML=rs.map(r=>'<button data-pick="'+r.id+'" aria-pressed="'+(d.sel===r.id)+'">'+icon(r.type)+'<span>'+esc(r.caption)+'</span></button>').join("");
+  $("objects").innerHTML=rs.map(r=>'<button data-pick="'+r.id+'" aria-pressed="'+(d.sel===r.id)+'">'+icon(r.type)+'<span>'+esc(r.caption)+'</span>'+(r.badge?'<em class="badgeTag '+(r.obj.terrain==="platform"?"plat":"fix")+'">'+esc(r.badge)+'</em>':"")+'</button>').join("");
   properties();inspect();paint();
 }
 function adjust(r,key,value){
   const o=r.obj;
+  if(key==="terrain"){active().importNotice="";o.terrain=value==="platform"?"platform":"fixed";return}
   if(key==="mountId"){attach(value);return}
   if(key==="room"){if(value)putBack();active().room=value}
   if(key==="r")value=clamp(value,24,360);
@@ -330,13 +413,12 @@ $("properties").onchange=e=>{
   const el=e.target,k=el.dataset.field;
   if(!k||!current())return;
   if(k!=="mountId"&&!el.value.trim()){properties();return}
-  const val=["name","label","mountId"].includes(k)?el.value.trim():Number(el.value);
+  const val=["name","label","mountId","terrain"].includes(k)?el.value.trim():Number(el.value);
   edit(()=>adjust(current(),k,val));
 };
 $("title").onchange=()=>edit(()=>{level().title=$("title").value.trim()||level().id});
 $("objects").onclick=e=>{const b=e.target.closest("[data-pick]");if(b)choose(b.dataset.pick)};
 
-// One pointer gesture creates one history entry, even when it moves many times.
 function point(e){
   const b=svg.getBoundingClientRect();
   return {x:(e.clientX-b.left)*1280/b.width,y:(e.clientY-b.top)*720/b.height};
@@ -370,8 +452,9 @@ function ghost(type,p,e){
     return;
   }
   const o=placement(type,p,e);
-  if(type==="platform")Object.assign(o,{x:o.x-90,w:180,h:30});
-  if(type==="wall")Object.assign(o,{x:o.x-20,w:40,h:160});
+  if(type==="ground")Object.assign(o,{x:o.x-100,w:200,h:60,terrain:"fixed"});
+  if(type==="platform")Object.assign(o,{x:o.x-60,w:120,h:20,terrain:"platform"});
+  if(type==="wall")Object.assign(o,{x:o.x-18,w:36,h:160,terrain:"fixed"});
   if(type==="lens")Object.assign(o,{m:level().initialLens.m,r:level().initialLens.r});
   if(type==="rail"){
     const a=clamp(o.x-100,0,1080);
@@ -488,13 +571,13 @@ $("replay").onclick=()=>{
   d.route=result.message;inspect();
 };
 
-// Do not ship stale example solutions, tests or text hints with a new puzzle.
 function exportedLevel(){
   const d=active(),v=clone(d.lv);
+  normalizeLegacyTerrains(v);
   for(const k of ["solution","altSolutions","antiBypassTests","restoreTests","editorSourceKey"])delete v[k];
   if(d.base)v.editorSourceKey=d.base.key;
   if(!d.base||fmt(draft(d.base,d.base).lv)!==fmt(d.lv)){
-    v.noteIntro=v.backRoom?"走到蓝色层门，再点一次门或按 E 换层。":"点击路面行走，拖动镜框移镜。";
+    v.noteIntro=v.backRoom?"走到蓝色层门，再点一次门或按 E 换层。":"点击路面或下层平台行走，拖动镜框移镜。";
     v.noteClear="学徒抵达了终点。";
     v.chapter="手札 · 试玩";
   }
@@ -543,10 +626,12 @@ $("file").onchange=async e=>{
     const data=JSON.parse(await f.text(),(k,v)=>k==="__proto__"?undefined:v);
     const list=Array.isArray(data?.levels)?data.levels:[data];
     if(!list.length||list.length>40)throw Error("一次可打开 1 至 40 关。");
+    let legacyCount=0;
     const added=list.map(lv=>{
       EditorChecks.validate(lv);
       const base=templates.levels.find(b=>b.key===(lv.editorSourceKey||lv.key));
       const d=draft(lv,base);
+      if(d.importNotice)legacyCount++;
       const l=d.lv.initialLens,m=d.lv.mounts.find(a=>a.id===l.mountId);
       if(m?.kind==="rail")Object.assign(l,Optics.getRailPoint(m,l.t??0));
       d.initial=clone(d.lv);d.saved=fmt(d.lv);
@@ -554,12 +639,12 @@ $("file").onchange=async e=>{
     });
     const first=drafts.length;
     drafts.push(...added);setTab(first);
-    note("已打开 "+added.length+" 份工作副本");
+    note(legacyCount?`已打开 ${added.length} 份工作副本（原件保留，请核对旧草稿的地形分类）`:"已打开 "+added.length+" 份工作副本");
   }catch(err){note("打开失败 · "+err.message)}
 };
 let blobUrl;
 async function save(html){
-  const d=active(),snapshot=fmt(d.lv);
+  const d=active();
   try{
     const v=exportedLevel();
     EditorChecks.validate(v);
@@ -575,7 +660,7 @@ async function save(html){
         }
         const stream=await handle.createWritable();
         await stream.write(blob);await stream.close();
-        if(!html){d.saved=snapshot;render()}
+        if(!html){d.importNotice="";d.saved=fmt(d.lv);render()}
         note("已保存 "+handle.name);return;
       }catch(err){
         if(err.name==="AbortError")return;
@@ -585,7 +670,7 @@ async function save(html){
     if(blobUrl)URL.revokeObjectURL(blobUrl);
     const link=$("downloadLink");
     link.href=blobUrl=URL.createObjectURL(blob);link.download=name;
-    link.onclick=()=>{$("downloadBox").close();note("已请求下载，请检查文件。浏览器无法确认保存结果。")};
+    link.onclick=()=>{$("downloadBox").close();if(!html){d.importNotice="";render()}note("已请求下载，请检查文件。浏览器无法确认保存结果。")};
     $("downloadBox").showModal();
   }catch(err){note("保存失败 · "+err.message)}
 }
@@ -621,4 +706,3 @@ window.addEventListener("keydown",e=>{
 });
 render();
 })();
-

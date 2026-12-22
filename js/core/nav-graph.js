@@ -1,4 +1,4 @@
-// Pure Analytical 1D Navigation Graph, Rim Seam Snap & Pathfinding (Zero DOM/Canvas dependencies)
+// Pure Analytical 1D/2D Navigation Graph, Rim Seam Handoff, Vertical Drop & Pathfinding (Zero DOM/Canvas)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
     module.exports = factory(require("./optics.js"));
@@ -17,14 +17,12 @@
   const FLAT_TOL = 6;
   const EPS = 1e-6; // Numerical roundoff only, never a gap allowance.
   const STEP_MAX = 18;
-  const LADDER_MIN_W = 14;
-  const LADDER_END_TOL = 14;
 
   // ---------------- 1D Interval Set Utilities ----------------
   function intersect1D(a, b) {
     const lo = Math.max(a[0], b[0]);
     const hi = Math.min(a[1], b[1]);
-    return hi - lo > 1e-4 ? [lo, hi] : null;
+    return hi - lo > 1e-5 ? [lo, hi] : null;
   }
 
   function subtract1D(intervals, cut) {
@@ -32,11 +30,11 @@
     const out = [];
     for (let i = 0; i < intervals.length; i++) {
       const iv = intervals[i];
-      if (cut[1] <= iv[0] + 1e-4 || cut[0] >= iv[1] - 1e-4) {
+      if (cut[1] <= iv[0] + 1e-5 || cut[0] >= iv[1] - 1e-5) {
         out.push(iv);
       } else {
-        if (cut[0] - iv[0] > 1e-4) out.push([iv[0], cut[0]]);
-        if (iv[1] - cut[1] > 1e-4) out.push([cut[1], iv[1]]);
+        if (cut[0] - iv[0] > 1e-5) out.push([iv[0], cut[0]]);
+        if (iv[1] - cut[1] > 1e-5) out.push([cut[1], iv[1]]);
       }
     }
     return out;
@@ -65,6 +63,7 @@
       if (r.disabled || r.nonWalkable) continue;
       const rx1 = r.x;
       const rx2 = r.x + r.w;
+      const terrain = Optics.resolveSolidTerrain(r);
 
       // 1. Base 1x layer (outside live and outside stamp)
       {
@@ -76,7 +75,16 @@
           if (liveOn) ivs = subtract1D(ivs, Optics.circleChordAtY(lens.x, lens.y, lens.r, Y));
           if (stampOn) ivs = subtract1D(ivs, Optics.circleChordAtY(stamp.x, stamp.y, stamp.r, Y));
           for (const iv of ivs) {
-            raw.push({ x1: iv[0], x2: iv[1], y: Y, layer: "base", effM: 1, sourceId: r.id, baseY: r.y });
+            raw.push({
+              x1: iv[0],
+              x2: iv[1],
+              y: Y,
+              layer: "base",
+              effM: 1,
+              sourceId: r.id,
+              baseY: r.y,
+              terrain
+            });
           }
         }
       }
@@ -100,7 +108,8 @@
                 layer: "stamp",
                 effM: stamp.m,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -128,7 +137,8 @@
                 layer: "live",
                 effM: lens.m,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -157,7 +167,8 @@
                 layer: "live+stamp",
                 effM,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -168,35 +179,7 @@
     return raw;
   }
 
-  // ---------------- Co-Elevation Merging & Clearance Carving ----------------
-  function columnHasClearance(x, y, state, level) {
-    // Check that just below y is solid (actual support) and [y - 46, y - 0.5] is completely free of solids!
-    // Exact check at critical vertical offsets (inclusive of exact 46px clearance per Spec: 净空恰 46 合格)
-    const probes = [0.6, 4, 10, 17, 24, 31, 38, 45.6];
-    for (let i = 0; i < probes.length; i++) {
-      if (Optics.isSolidScreen(x, y - probes[i], state, level)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function bodyBoxClearAt(px, py, state, level) {
-    const xs = [px - HALF_FOOT + 0.35, px - 4, px, px + 4, px + HALF_FOOT - 0.35];
-    for (let i = 0; i < xs.length; i++) {
-      if (!columnHasClearance(xs[i], py, state, level)) return false;
-    }
-    return true;
-  }
-
-  /**
-   * Merge co-elevation touching raw segments FIRST (per Spec: 同高相接的支撑先合并再量宽),
-   * then carve out blocked-clearance columns to produce exposed walkable treads and standing nodes.
-   */
-  function buildNavGraph(state, level, focusX = null) {
-    const raw = extractRawSurfaces(state, level);
-
-    // Group and merge segments whose Y differs by only by floating-point roundoff and whose X intervals touch
+  function mergeCoElevationTreads(raw) {
     const sorted = raw.slice().sort((a, b) => (Math.abs(a.y - b.y) > EPS ? a.y - b.y : a.x1 - b.x1));
     const mergedTreads = [];
 
@@ -218,7 +201,6 @@
       }
     }
 
-    // Second pass in case growing m.x2 bridged two clusters
     let changed = true;
     while (changed) {
       changed = false;
@@ -238,63 +220,119 @@
         if (changed) break;
       }
     }
+    return mergedTreads;
+  }
+
+  // ---------------- Exact Clearance & Body Box Queries ----------------
+  function columnHasClearance(x, y, state, level) {
+    return !Optics.isVerticalColumnBlocked(x, y - CLEARANCE_H, y, state, level);
+  }
+
+  /**
+   * Checks open rectangle (px - 8, px + 8) x (py - 46, py) at <= 0.45px column spacing
+   * so no solid (minimum screen width >= 0.5px) can slip through, while exact 16px width
+   * and exact 46px clearance succeed cleanly.
+   */
+  function bodyBoxClearAt(px, py, state, level) {
+    if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.LOGIC_W + 1e-6) return false;
+    const xLo = px - HALF_FOOT + 1e-3;
+    const xHi = px + HALF_FOOT - 1e-3;
+    const N = 36;
+    for (let i = 0; i <= N; i++) {
+      const x = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(x, py - CLEARANCE_H, py, state, level)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function refineClearTransition(xA, clearA, xB, trY, state, level) {
+    let lo = xA;
+    let hi = xB;
+    for (let it = 0; it < 12; it++) {
+      const mid = (lo + hi) * 0.5;
+      if (columnHasClearance(mid, trY, state, level) === clearA) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  /**
+   * Merge co-elevation touching raw segments FIRST (per Spec: 先合并同高相接的可见踏面，再检查整只脚和身体),
+   * then carve out blocked-clearance columns with sub-pixel binary refinement.
+   */
+  function buildNavGraph(state, level, focusX = null) {
+    const raw = extractRawSurfaces(state, level);
+    const mergedTreads = mergeCoElevationTreads(raw);
 
     const nodes = [];
-    const blockedIntervals = []; // For G-key debug overlay (red ceiling/doorway blocked bands)
+    const blockedIntervals = [];
 
-    const STEP_SAMPLE = 1.0;
+    const STEP_SAMPLE = 0.45;
     for (let tIdx = 0; tIdx < mergedTreads.length; tIdx++) {
       const tr = mergedTreads[tIdx];
       const totalLen = tr.x2 - tr.x1;
-      if (totalLen < 2) continue;
+      if (totalLen < 1) continue;
 
-      // Carve into exposed clear sub-treads (every column clear of 46px overhead solids)
       const count = Math.max(2, Math.ceil(totalLen / STEP_SAMPLE));
-      // During a swept drag only the support under the feet is queried.
-      // Keep the original sample positions. Rebuild the full graph before
-      // exposing the new frame to pathfinding, snap previews or rendering.
-      let first = 0, last = count;
+      let first = 0;
+      let last = count;
       if (focusX !== null) {
         const margin = 2 * MIN_TREAD_W;
-        first = Math.max(0, Math.floor((focusX - margin - tr.x1) * count / totalLen));
-        last = Math.min(count, Math.ceil((focusX + margin - tr.x1) * count / totalLen));
+        first = Math.max(0, Math.floor(((focusX - margin - tr.x1) * count) / totalLen));
+        last = Math.min(count, Math.ceil(((focusX + margin - tr.x1) * count) / totalLen));
         if (first >= last) continue;
       }
-      const endX = last === count ? tr.x2 : tr.x1 + (totalLen * last) / count;
+      const startBoundX = first === 0 ? tr.x1 : tr.x1 + (totalLen * first) / count;
+      const endBoundX = last === count ? tr.x2 : tr.x1 + (totalLen * last) / count;
+
       let runStart = null;
       let blockStart = null;
+      let prevProbeX = null;
+      let prevClear = null;
 
       for (let k = first; k <= last; k++) {
         const x = k === count ? tr.x2 : tr.x1 + (totalLen * k) / count;
-        // Probe slightly inside segment endpoints so vertical walls touching x1/x2 don't falsely clip endpoints
-        const probeX = Math.max(tr.x1 + 0.25, Math.min(tr.x2 - 0.25, x));
+        const probeX = Math.max(tr.x1 + 1e-4, Math.min(tr.x2 - 1e-4, x));
         const clear = columnHasClearance(probeX, tr.y, state, level);
 
-        if (clear) {
-          if (runStart === null) runStart = x;
-          if (blockStart !== null) {
-            if (x - blockStart >= 2) {
-              blockedIntervals.push({ x1: blockStart, x2: x, y: tr.y });
+        if (prevClear === null) {
+          if (clear) runStart = startBoundX;
+          else blockStart = startBoundX;
+        } else if (clear !== prevClear) {
+          const edgeX = refineClearTransition(prevProbeX, prevClear, probeX, tr.y, state, level);
+          if (clear) {
+            runStart = edgeX;
+            if (blockStart !== null) {
+              if (edgeX - blockStart >= 1.5) {
+                blockedIntervals.push({ x1: blockStart, x2: edgeX, y: tr.y });
+              }
+              blockStart = null;
             }
-            blockStart = null;
-          }
-        } else {
-          if (blockStart === null) blockStart = x;
-          if (runStart !== null) {
-            emitNodeIfWideEnough(runStart, x, tr, nodes, state, level);
-            runStart = null;
+          } else {
+            blockStart = edgeX;
+            if (runStart !== null) {
+              emitNodeIfWideEnough(runStart, edgeX, tr, nodes, state, level);
+              runStart = null;
+            }
           }
         }
+        prevProbeX = probeX;
+        prevClear = clear;
       }
+
       if (runStart !== null) {
-        emitNodeIfWideEnough(runStart, endX, tr, nodes, state, level);
+        emitNodeIfWideEnough(runStart, endBoundX, tr, nodes, state, level);
       }
-      if (blockStart !== null && endX - blockStart >= 2) {
-        blockedIntervals.push({ x1: blockStart, x2: endX, y: tr.y });
+      if (blockStart !== null && endBoundX - blockStart >= 1.5) {
+        blockedIntervals.push({ x1: blockStart, x2: endBoundX, y: tr.y });
       }
     }
 
-    // Stable deterministic sort
     nodes.sort((a, b) => (Math.abs(a.sx1 - b.sx1) > 0.5 ? a.sx1 - b.sx1 : a.y - b.y));
     nodes.forEach((n, idx) => {
       n.id = idx;
@@ -303,6 +341,18 @@
 
     // Connect adjacent nodes (Flat Seams <= 6px & physical risers up to 18px)
     const activeSeams = [];
+    const liveLens = Optics.isLiveActive(state.lens) ? state.lens : null;
+    function isSameRimArcJoin(xLeft, yLeft, xRight, yRight) {
+      if (!liveLens) return false;
+      const cL = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yLeft);
+      const cR = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yRight);
+      if (!cL || !cR) return false;
+      return (
+        (Math.abs(xLeft - cL[0]) <= 0.15 && Math.abs(xRight - cR[0]) <= 0.15) ||
+        (Math.abs(xLeft - cL[1]) <= 0.15 && Math.abs(xRight - cR[1]) <= 0.15)
+      );
+    }
+
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const A = nodes[i];
@@ -311,27 +361,29 @@
         if (dy > STEP_MAX + EPS) continue;
 
         const [leftNode, rightNode] = A.sx1 <= B.sx1 ? [A, B] : [B, A];
-        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL) continue;
+        const onSameRimArc = dy <= FLAT_TOL && isSameRimArcJoin(leftNode.sx2, leftNode.y, rightNode.sx1, rightNode.y);
+        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL && !onSameRimArc) continue;
 
-        // Only a real, same-layer solid edge qualifies as a riser. The lower
-        // tread must extend to that edge even if headroom sampling trimmed it.
         let joinX = (leftNode.sx2 + rightNode.sx1) / 2;
         if (dy > FLAT_TOL) {
           const upper = A.y < B.y ? A : B;
           const lower = upper === A ? B : A;
           const edge = upper === leftNode ? upper.sx2 : upper.sx1;
-          if (Math.abs(leftNode.sx2 - rightNode.sx1) > STEP_SAMPLE + EPS) continue;
-          const covers = part => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
-          const riser = upper.parts.some(top => covers(top) &&
-            lower.parts.some(bottom => covers(bottom) && bottom.layer === top.layer &&
-              bottom.sourceId !== top.sourceId));
+          if (Math.abs(leftNode.sx2 - rightNode.sx1) > 1.0 + EPS) continue;
+          const covers = (part) => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
+          const riser = upper.parts.some(
+            (top) =>
+              covers(top) &&
+              lower.parts.some(
+                (bottom) => covers(bottom) && bottom.layer === top.layer && bottom.sourceId !== top.sourceId
+              )
+          );
           if (!riser) continue;
           joinX = edge;
         } else if (leftNode.sx2 - rightNode.sx1 > EPS) {
           joinX = rightNode.sx1;
         }
 
-        // Swept headroom check across the transition [joinX - 8, joinX + 8] at upper elevation
         const highY = Math.min(leftNode.y, rightNode.y);
         if (!bodyBoxClearAt(joinX, highY, state, level)) continue;
 
@@ -345,17 +397,15 @@
       }
     }
 
-    // Also record internal optical-rim seams inside already-merged flat nodes (for gold star feedback!)
     const rimConnections = detectLiveRimConnections(nodes, state);
 
-    return { nodes, raw, blockedIntervals, activeSeams, rimConnections };
+    return { nodes, raw, mergedTreads, blockedIntervals, activeSeams, rimConnections };
   }
 
   function emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level) {
     const exposedW = sx2 - sx1;
-    if (exposedW + EPS < MIN_TREAD_W) return; // Enforces 16px minimum tread width!
+    if (exposedW + 1e-4 < MIN_TREAD_W) return; // Enforces >= 16px minimum tread width (15px rejected)
 
-    // Valid foot-center range [fx1, fx2]
     let fx1 = sx1 + HALF_FOOT;
     let fx2 = sx2 - HALF_FOOT;
     if (fx2 < fx1) {
@@ -364,9 +414,8 @@
       fx2 = mid;
     }
 
-    // Refine endpoints to guarantee bodyBoxClearAt
-    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.5;
-    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.5;
+    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.25;
+    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.25;
     if (!bodyBoxClearAt(fx1, tr.y, state, level)) return;
 
     nodes.push({
@@ -380,9 +429,6 @@
     });
   }
 
-  /**
-   * Detect points where a live-lens rim boundary actively joins an inner surface and an outer surface
-   */
   function detectLiveRimConnections(nodes, state) {
     const lens = state.lens;
     if (!Optics.isLiveActive(lens)) return [];
@@ -392,13 +438,11 @@
       const chord = Optics.circleChordAtY(lens.x, lens.y, lens.r, n.y);
       if (!chord) continue;
       for (const rimX of chord) {
-        // If a continuous walkable node spans cleanly across rimX (both inside & outside covered >= 6px)
         if (rimX > n.sx1 + 4 && rimX < n.sx2 - 4) {
           stars.push({ x: rimX, y: n.y, exact: true });
         }
       }
     }
-    // Also check cross-node flat seams sitting right on the live lens rim
     for (const n of nodes) {
       for (const e of n.edges) {
         if (e.to > n.id && e.kind === "flat") {
@@ -412,16 +456,53 @@
     return stars;
   }
 
-  // ---------------- Standing Support & Pathfinding ----------------
+  // ---------------- Foot Center Ownership & Standing Support ----------------
   function findStandingNode(graph, px, py, yTol = 6.5) {
+    if (!graph || !graph.nodes) return null;
     let best = null;
     let bestDy = Infinity;
     for (const n of graph.nodes) {
       const dy = Math.abs(n.y - py);
-      if (dy <= yTol && px >= n.fx1 - EPS && px <= n.fx2 + EPS) {
+      if (dy <= yTol && px >= n.fx1 - 1e-4 && px <= n.fx2 + 1e-4) {
         if (dy < bestDy) {
           bestDy = dy;
           best = n;
+        }
+      }
+    }
+    if (best) return best;
+
+    // Also check flat-connected seam transitions (|y1 - y2| <= FLAT_TOL = 6px):
+    // when a lens sweeps nearly horizontally over flat ground (slight mouse Y offset <= 6px),
+    // [joinX - 8, joinX + 8] straddles the two touching treads smoothly without a false dead-zone!
+    for (const leftNode of graph.nodes) {
+      for (const e of leftNode.edges) {
+        if (e.kind !== "flat" || e.to <= leftNode.id) continue;
+        const rightNode = graph.nodes[e.to];
+        const [L, R] = leftNode.sx1 <= rightNode.sx1 ? [leftNode, rightNode] : [rightNode, leftNode];
+        if (
+          px >= L.sx1 + HALF_FOOT - 1e-4 &&
+          px <= R.sx2 - HALF_FOOT + 1e-4 &&
+          px >= e.joinX - HALF_FOOT - 0.25 &&
+          px <= e.joinX + HALF_FOOT + 0.25
+        ) {
+          const u = Math.max(0, Math.min(1, (px - (e.joinX - HALF_FOOT)) / FOOT_W));
+          const standY = L.y + (R.y - L.y) * u;
+          const dy = Math.abs(standY - py);
+          if (dy <= yTol && dy < bestDy) {
+            bestDy = dy;
+            const owner = px < e.joinX - 1e-4 ? L : px > e.joinX + 1e-4 ? R : L;
+            best = {
+              id: owner.id,
+              sx1: L.sx1,
+              sx2: R.sx2,
+              fx1: L.fx1,
+              fx2: R.fx2,
+              y: standY,
+              parts: [...L.parts, ...R.parts],
+              edges: owner.edges
+            };
+          }
         }
       }
     }
@@ -429,44 +510,177 @@
   }
 
   /**
-   * Find path from (px, py) to clicked (tx, ty).
-   * If target is unreachable, walk to the reachable safe brink closest in straight-line distance to (tx, ty).
+   * Determines which terrain piece owns foot center px on standing node:
+   * - Foot center crossing seam hands over to new tread.
+   * - Foot center exactly on shared seam between shore ("fixed") and platform ("platform") belongs to shore ("归岸").
    */
-  function planWalkPath(graph, state, level, px, py, tx, ty) {
-    const startNode = findStandingNode(graph, px, py, 8);
-    if (!startNode) {
-      return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
+  function resolveFootSupport(node, px) {
+    if (!node || !node.parts || node.parts.length === 0) return null;
+    const touching = [];
+    for (let i = 0; i < node.parts.length; i++) {
+      const p = node.parts[i];
+      if (px >= p.x1 - 1e-3 && px <= p.x2 + 1e-3) {
+        touching.push(p);
+      }
+    }
+    let chosen = null;
+    if (touching.length > 0) {
+      touching.sort((a, b) => {
+        if (a.terrain !== b.terrain) return a.terrain === "fixed" ? -1 : 1; // Shared seam -> 归岸
+        const aBase = a.layer === "base" || a.layer === "stamp";
+        const bBase = b.layer === "base" || b.layer === "stamp";
+        if (aBase !== bBase) return aBase ? -1 : 1;
+        return 0;
+      });
+      chosen = touching[0];
+    } else {
+      let bestDist = Infinity;
+      for (const p of node.parts) {
+        const d = px < p.x1 ? p.x1 - px : px > p.x2 ? px - p.x2 : 0;
+        if (d < bestDist) {
+          bestDist = d;
+          chosen = p;
+        }
+      }
+    }
+    if (!chosen) return null;
+    return {
+      terrain: chosen.terrain,
+      layer: chosen.layer,
+      sourceId: chosen.sourceId,
+      effM: chosen.effM,
+      y: node.y,
+      carriedByLive: chosen.terrain === "platform" && (chosen.layer === "live" || chosen.layer === "live+stamp")
+    };
+  }
+
+  /**
+   * Checks whether uncarved merged visible treads still support full foot [px - 8, px + 8] near py.
+   * Used to distinguish overhead ceiling squeeze (floor still exists) from support loss (floor gone).
+   */
+  function hasRawFootTreadAt(graph, px, py, yTol = FLAT_TOL + 0.5) {
+    const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
+    for (let i = 0; i < treads.length; i++) {
+      const tr = treads[i];
+      if (Math.abs(tr.y - py) <= yTol && px >= tr.x1 + HALF_FOOT - 1e-4 && px <= tr.x2 - HALF_FOOT + 1e-4) {
+        return tr;
+      }
+    }
+    return null;
+  }
+
+  // ---------------- Vertical Fall Raycast (No Lateral Inertia) ----------------
+  /**
+   * Traces vertical drop from (dropX, startY) straight downward.
+   * Rules (DESIGN_SPEC v3.0):
+   * - First surface encountered MUST support full 16px foot and 46px body clearance.
+   * - Any narrow ledge, sidewall, or low beam obstructing the 16px shaft blocks the fall
+   *   (never phases through to a lower platform).
+   * - Falling past canvas bottom (y > LOGIC_H) fails.
+   */
+  function traceVerticalDrop(graph, state, level, dropX, startY) {
+    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > Optics.LOGIC_W + 1e-5) {
+      return {
+        ok: false,
+        kind: "out_of_bounds",
+        hazardPoint: { x: Math.max(8, Math.min(Optics.LOGIC_W - 8, dropX)), y: startY },
+        reason: "迈出位置超出画布边界"
+      };
     }
 
-    // 1. Identify which node the user clicked (if any)
-    let targetNode = null;
-    let bestClickScore = Infinity;
-    for (const n of graph.nodes) {
-      const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
-      const dx = Math.abs(tx - clampedX);
-      const dy = Math.abs(ty - n.y);
-      // Comfortable click hit band around visible road
-      if (tx >= n.sx1 - 24 && tx <= n.sx2 + 24 && dy <= 54) {
-        const score = dy + dx * 0.5;
-        if (score < bestClickScore) {
-          bestClickScore = score;
-          targetNode = n;
+    if (!bodyBoxClearAt(dropX, startY, state, level)) {
+      return {
+        ok: false,
+        kind: "start_blocked",
+        hazardPoint: { x: dropX, y: startY - 24 },
+        reason: "迈出或起始位置受实体阻挡"
+      };
+    }
+
+    // Find earliest solid contact across the open 16px foot span below startY
+    const xLo = dropX - HALF_FOOT + 1e-3;
+    const xHi = dropX + HALF_FOOT - 1e-3;
+    const N = 36;
+    let firstHitY = Infinity;
+    let firstHitX = dropX;
+
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      const hitY = Optics.firstVerticalColumnHit(colX, startY - 1e-3, Optics.LOGIC_H + 1, state, level);
+      if (hitY !== null && hitY < firstHitY) {
+        firstHitY = hitY;
+        firstHitX = colX;
+      }
+    }
+
+    if (!Number.isFinite(firstHitY) || firstHitY > Optics.LOGIC_H) {
+      return {
+        ok: false,
+        kind: "abyss",
+        hazardPoint: { x: dropX, y: Math.min(Optics.LOGIC_H - 10, startY + 60) },
+        reason: "下方无合法落台（会跌出画面）"
+      };
+    }
+
+    // First hit must be a valid full-foot walkable node at ~firstHitY with 46px body clearance
+    let landNode = null;
+    let bestDy = Infinity;
+    for (let i = 0; i < graph.nodes.length; i++) {
+      const n = graph.nodes[i];
+      if (n.y <= startY + 1e-3) continue;
+      const dy = Math.abs(n.y - firstHitY);
+      if (dy <= 1.2 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4) {
+        if (dy < bestDy) {
+          bestDy = dy;
+          landNode = n;
         }
       }
     }
 
-    // 2. Dijkstra from startNode across reachable component
-    const dist = new Array(graph.nodes.length).fill(Infinity);
-    const prev = new Array(graph.nodes.length).fill(null);
-    const enterX = new Array(graph.nodes.length).fill(px);
-    const visited = new Array(graph.nodes.length).fill(false);
+    if (!landNode || !bodyBoxClearAt(dropX, landNode.y, state, level)) {
+      return {
+        ok: false,
+        kind: "obstructed_shaft",
+        hazardPoint: { x: firstHitX, y: firstHitY },
+        reason: "下落通道存在窄边、挡板或低梁阻挡"
+      };
+    }
 
-    dist[startNode.id] = 0;
+    // Double-check no column hits anything strictly above landNode.y
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(colX, startY - 1e-3, landNode.y - 1e-3, state, level)) {
+        return {
+          ok: false,
+          kind: "obstructed_shaft",
+          hazardPoint: { x: colX, y: firstHitY },
+          reason: "下落途中会碰触侧壁或窄台"
+        };
+      }
+    }
 
-    for (let step = 0; step < graph.nodes.length; step++) {
+    return {
+      ok: true,
+      landNode,
+      dropX,
+      landY: landNode.y
+    };
+  }
+
+  // ---------------- Dijkstra Helper on Walkable Graph ----------------
+  function computeDijkstra(graph, startNodeId, startX) {
+    const nCount = graph.nodes.length;
+    const dist = new Array(nCount).fill(Infinity);
+    const prev = new Array(nCount).fill(null);
+    const enterX = new Array(nCount).fill(startX);
+    const visited = new Array(nCount).fill(false);
+
+    dist[startNodeId] = 0;
+
+    for (let step = 0; step < nCount; step++) {
       let u = -1;
       let bestD = Infinity;
-      for (let i = 0; i < graph.nodes.length; i++) {
+      for (let i = 0; i < nCount; i++) {
         if (!visited[i] && dist[i] < bestD) {
           bestD = dist[i];
           u = i;
@@ -488,21 +702,325 @@
       }
     }
 
-    // 3. Case A: Clicked targetNode is reachable!
+    return { dist, prev, enterX };
+  }
+
+  function stepOutBoxClear(standEdgeX, dropX, y, state, level) {
+    const lo = Math.min(standEdgeX, dropX);
+    const hi = Math.max(standEdgeX, dropX);
+    const samples = 8;
+    for (let i = 0; i <= samples; i++) {
+      const sx = lo + ((hi - lo) * i) / samples;
+      if (!bodyBoxClearAt(sx, y, state, level)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Shared single-active-drop enumeration used by BOTH gameplay pathfinding (planWalkPath)
+   * and editor reachability preview (EditorChecks.inspect).
+   * Only allows dropping from walk-reachable edges strictly above landY, and only returns
+   * destination platforms strictly below startNode.y (same-height cliffs never auto-drop).
+   */
+  function computeSingleDropPreview(graph, state, level, startNode, startX) {
+    if (!graph || !startNode) {
+      return { walkNodes: [], floors: [], links: [], options: [], firstFailure: null };
+    }
+    const { dist, prev, enterX } = computeDijkstra(graph, startNode.id, startX);
+    const walkNodes = [];
+    const walkIds = new Set();
+    for (let i = 0; i < graph.nodes.length; i++) {
+      if (dist[i] < Infinity) {
+        walkNodes.push(graph.nodes[i]);
+        walkIds.add(graph.nodes[i].id);
+      }
+    }
+
+    const originY = startNode.y;
+    const dropNodeIds = new Set();
+    const links = [];
+    const options = [];
+    let firstFailure = null;
+    const postWalkCache = new Map();
+
+    for (const uNode of walkNodes) {
+      const sides = [
+        { dir: -1, edgeX: uNode.sx1, standEdgeX: uNode.fx1, expectedStandX: uNode.sx1 + HALF_FOOT },
+        { dir: 1, edgeX: uNode.sx2, standEdgeX: uNode.fx2, expectedStandX: uNode.sx2 - HALF_FOOT }
+      ];
+      for (const side of sides) {
+        const dropX = side.edgeX + side.dir * HALF_FOOT;
+        if (Math.abs(side.standEdgeX - side.expectedStandX) > 1.0) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: side.edgeX,
+              y: uNode.y - 24,
+              kind: "low_ceiling",
+              reason: "上台边缘净空不足，无法迈出"
+            };
+          }
+          continue;
+        }
+        if (!stepOutBoxClear(side.standEdgeX, dropX, uNode.y, state, level)) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropX,
+              y: uNode.y - 22,
+              kind: "wall",
+              reason: "迈出边缘时会撞到侧面或上方实体"
+            };
+          }
+          continue;
+        }
+
+        const dropRes = traceVerticalDrop(graph, state, level, dropX, uNode.y);
+        if (!dropRes.ok) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropRes.hazardPoint.x,
+              y: dropRes.hazardPoint.y,
+              kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
+              reason: dropRes.reason
+            };
+          }
+          continue;
+        }
+        // Cannot abuse short step-out to cross same-height gap, and target must lie strictly below start height
+        if (dropRes.landY <= uNode.y + FLAT_TOL || dropRes.landY <= originY + FLAT_TOL) continue;
+
+        const cacheKey = dropRes.landNode.id + "@" + dropX.toFixed(2);
+        let postWalk = postWalkCache.get(cacheKey);
+        if (!postWalk) {
+          postWalk = computeDijkstra(graph, dropRes.landNode.id, dropX);
+          postWalkCache.set(cacheKey, postWalk);
+        }
+
+        // Record preview link & newly reachable lower-than-start platforms (skipping already walk-reachable nodes!)
+        let addsLowerNode = false;
+        for (let ni = 0; ni < graph.nodes.length; ni++) {
+          if (postWalk.dist[ni] === Infinity) continue;
+          const n = graph.nodes[ni];
+          if (!walkIds.has(n.id) && n.y > originY + FLAT_TOL) {
+            dropNodeIds.add(n.id);
+            addsLowerNode = true;
+          }
+        }
+        if (addsLowerNode) {
+          links.push({ edgeX: side.edgeX, upperY: uNode.y, dropX, landY: dropRes.landY });
+        }
+
+        options.push({
+          upperNodeId: uNode.id,
+          upperY: uNode.y,
+          edgeX: side.edgeX,
+          standEdgeX: side.standEdgeX,
+          dropX,
+          landNodeId: dropRes.landNode.id,
+          landY: dropRes.landY,
+          upperWalkCost: dist[uNode.id] + Math.abs(side.standEdgeX - enterX[uNode.id]),
+          postWalk
+        });
+      }
+    }
+
+    const floors = Array.from(dropNodeIds).map((id) => {
+      const n = graph.nodes[id];
+      return { x1: n.fx1, x2: n.fx2, y: n.y };
+    });
+
+    return { dist, prev, enterX, walkNodes, floors, links, options, firstFailure };
+  }
+
+  /**
+   * Find path from (px, py) to clicked (tx, ty).
+   * v3.0 Rules:
+   * 1. Clicking blank space or inactive room's ghost outline -> does NOT trigger walk.
+   * 2. Clicking walk-reachable surface in current room -> normal walk (including stairs).
+   * 3. Clicking visible LOWER platform (strictly below startNode.y) in current room -> at most 1 active drop,
+   *    using the exact same drop enumeration as EditorChecks.inspect.
+   *    A disconnected same-height staircase elsewhere does NOT suppress dropping onto the lower target!
+   * 4. Clicking same-height cliff across gap / blocked doorway / higher cliff -> walk to nearest safe brink.
+   */
+  function planWalkPath(graph, state, level, px, py, tx, ty) {
+    const startNode = findStandingNode(graph, px, py, 8);
+    if (!startNode) {
+      return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
+    }
+
+    // 1. Identify which visible node or surface in the CURRENT room was clicked
+    let targetNode = null;
+    let bestClickScore = Infinity;
+    for (const n of graph.nodes) {
+      const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
+      const dx = Math.abs(tx - clampedX);
+      const dy = Math.abs(ty - n.y);
+      if (tx >= n.sx1 - 20 && tx <= n.sx2 + 20 && ty >= n.y - 56 && ty <= n.y + 36) {
+        const score = dy + dx * 0.5;
+        if (score < bestClickScore) {
+          bestClickScore = score;
+          targetNode = n;
+        }
+      }
+    }
+
+    const clickedRawSurface =
+      targetNode !== null ||
+      graph.raw.some((s) => tx >= s.x1 - 16 && tx <= s.x2 + 16 && Math.abs(ty - s.y) <= 36);
+
+    if (!clickedRawSurface) {
+      return {
+        ok: false,
+        ignored: true,
+        waypoints: [],
+        blockedReason: "未点中当前场景可见路面"
+      };
+    }
+
+    // 2. Shared walk & single-drop reachability search
+    const search = computeSingleDropPreview(graph, state, level, startNode, px);
+    const { dist, prev, enterX } = search;
+
+    // 3. Case A: Clicked targetNode is reachable by normal walking!
     if (targetNode && dist[targetNode.id] < Infinity) {
       const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
       const waypoints = reconstructWaypoints(graph, startNode.id, px, targetNode.id, destX, prev);
       return {
         ok: true,
         reachable: true,
+        activeDrop: false,
         waypoints,
         destX,
         destY: targetNode.y,
-        blockedMarker: null
+        blockedMarker: null,
+        dropCue: null
       };
     }
 
-    // 4. Case B: Target unreachable -> choose reachable brink endpoint minimizing Euclidean distance to (tx, ty)
+    // 4. Case B: Clicked a visible LOWER platform (strictly below startNode.y) -> single Active Drop
+    const maxReachableY = search.walkNodes.reduce((acc, n) => Math.max(acc, n.y), -Infinity);
+
+    if (targetNode && targetNode.y > startNode.y + FLAT_TOL) {
+      const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
+      const candidates = [];
+      let bestFailure = search.firstFailure;
+
+      for (const opt of search.options) {
+        if (targetNode.y <= opt.upperY + FLAT_TOL) continue;
+        if (opt.postWalk.dist[targetNode.id] === Infinity) {
+          const distToTarget = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+          if (!bestFailure || distToTarget < (bestFailure.score ?? Infinity)) {
+            bestFailure = {
+              x: opt.dropX,
+              y: opt.landY,
+              kind: "obstructed_drop",
+              reason: "落点与所点下层平台未连通",
+              score: distToTarget
+            };
+          }
+          continue;
+        }
+
+        const lowerWalkCost =
+          opt.postWalk.dist[targetNode.id] + Math.abs(destX - opt.postWalk.enterX[targetNode.id]);
+        const totalWalk = opt.upperWalkCost + FOOT_W + lowerWalkCost;
+        const landDist = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+
+        candidates.push({
+          ...opt,
+          landDist,
+          totalWalk
+        });
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => {
+          if (Math.abs(a.landDist - b.landDist) > 0.5) return a.landDist - b.landDist;
+          return a.totalWalk - b.totalWalk;
+        });
+        const best = candidates[0];
+        const upperWps = reconstructWaypoints(graph, startNode.id, px, best.upperNodeId, best.standEdgeX, prev, true);
+        const lowerWps = reconstructWaypoints(
+          graph,
+          best.landNodeId,
+          best.dropX,
+          targetNode.id,
+          destX,
+          best.postWalk.prev,
+          true
+        );
+        const waypoints = [
+          ...upperWps,
+          { x: best.dropX, y: best.upperY, kind: "stepOut", edgeX: best.edgeX },
+          { x: best.dropX, y: best.landY, kind: "fall" },
+          ...lowerWps
+        ];
+        return {
+          ok: true,
+          reachable: true,
+          activeDrop: true,
+          waypoints,
+          destX,
+          destY: targetNode.y,
+          blockedMarker: null,
+          dropCue: {
+            edgeX: best.edgeX,
+            upperY: best.upperY,
+            dropX: best.dropX,
+            landY: best.landY
+          }
+        };
+      }
+
+      // If target is strictly below ALL reachable platforms and no drop route exists,
+      // stay in current safe position and point feedback at actual obstruction!
+      if (targetNode.y > maxReachableY + FLAT_TOL) {
+        const marker = bestFailure || {
+          x: tx,
+          y: targetNode.y,
+          kind: "obstructed_drop",
+          reason: "无法落到该下层平台（边缘或下落通道受阻）"
+        };
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: marker,
+          dropCue: null
+        };
+      }
+    }
+
+    // Check if player clicked on a raw lower platform that was too narrow (<16px) or low-headroom to form a targetNode
+    if (!targetNode) {
+      const rawBelow = graph.raw.find(
+        (s) => tx >= s.x1 - 12 && tx <= s.x2 + 12 && Math.abs(ty - s.y) <= 30 && s.y > maxReachableY + FLAT_TOL
+      );
+      if (rawBelow) {
+        const narrow = rawBelow.x2 - rawBelow.x1 + 1e-4 < MIN_TREAD_W;
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: {
+            x: Math.max(rawBelow.x1, Math.min(rawBelow.x2, tx)),
+            y: rawBelow.y,
+            kind: narrow ? "narrow_ledge" : "low_ceiling",
+            reason: narrow ? "下层落台宽度不足 16px，无法站稳" : "下层落台净空不足 46px"
+          },
+          dropCue: null
+        };
+      }
+    }
+
+    // 5. Case C: Same-height disconnected cliff / low doorway / higher cliff -> walk to closest reachable safe brink
     let bestStop = null;
     for (let i = 0; i < graph.nodes.length; i++) {
       if (dist[i] === Infinity) continue;
@@ -531,14 +1049,16 @@
     return {
       ok: true,
       reachable: false,
+      activeDrop: false,
       waypoints,
       destX: bestStop.x,
       destY: bestStop.y,
-      blockedMarker
+      blockedMarker,
+      dropCue: null
     };
   }
 
-  function reconstructWaypoints(graph, startId, startX, targetId, destX, prev) {
+  function reconstructWaypoints(graph, startId, startX, targetId, destX, prev, omitZero = false) {
     const chain = [];
     let cur = targetId;
     while (cur !== startId && prev[cur]) {
@@ -554,7 +1074,7 @@
     for (const item of chain) {
       const e = item.info.edge;
       const nextNode = graph.nodes[item.nodeId];
-      if (Math.abs(e.fromX - cx) > 0.5) {
+      if (Math.abs(e.fromX - cx) > 0.25) {
         pts.push({ x: e.fromX, y: cy, kind: "walk" });
       }
       pts.push({ x: e.toX, y: nextNode.y, kind: e.kind });
@@ -562,7 +1082,7 @@
       cy = nextNode.y;
     }
 
-    if (Math.abs(destX - cx) > 0.5 || pts.length === 0) {
+    if (Math.abs(destX - cx) > 0.25 || (!omitZero && pts.length === 0)) {
       pts.push({ x: destX, y: cy, kind: "walk" });
     }
     return pts;
@@ -570,25 +1090,24 @@
 
   function diagnoseBlockedReason(edgeX, y, dir, state, level) {
     const probeX = edgeX + dir * 6;
-    // Check if there is floor right ahead but low ceiling (dwarf doorway!)
     const hasFloorAhead = Optics.isSolidScreen(probeX, y + 2, state, level);
     const hasWallLow = Optics.isSolidScreen(probeX, y - 12, state, level);
     const hasCeilingLow = !hasWallLow && !columnHasClearance(probeX, y, state, level);
 
     if (hasFloorAhead && hasCeilingLow) {
-      // Measure the boundary, not the count of integer air samples.
-      let lo = 0, hi = CLEARANCE_H;
+      let lo = 0;
+      let hi = CLEARANCE_H;
       for (let j = 0; j < 16; ++j) {
         const mid = (lo + hi) / 2;
-        if (Optics.isSolidScreen(probeX, y - mid, state, level)) hi = mid;
+        if (Optics.isVerticalColumnBlocked(probeX, y - mid, y, state, level)) hi = mid;
         else lo = mid;
       }
-      const h = Math.round(hi * 10) / 10;
+      const h = Math.round(lo * 10) / 10;
       return {
         x: probeX,
         y: y - h,
         kind: "low_ceiling",
-        reason: `拱门净空不足 (${h}px < ${CLEARANCE_H}px)`
+        reason: `门洞或梁底净空不足 (${h}px < ${CLEARANCE_H}px)`
       };
     }
     if (hasWallLow) {
@@ -600,10 +1119,10 @@
       };
     }
     return {
-      x: edgeX + dir * 4,
+      x: edgeX,
       y,
       kind: "gap",
-      reason: "前方断崖未接通"
+      reason: "前方断口未接通"
     };
   }
 
@@ -616,10 +1135,16 @@
     FLAT_TOL,
     STEP_MAX,
     extractRawSurfaces,
+    mergeCoElevationTreads,
     columnHasClearance,
     bodyBoxClearAt,
     buildNavGraph,
     findStandingNode,
+    resolveFootSupport,
+    hasRawFootTreadAt,
+    traceVerticalDrop,
+    computeDijkstra,
+    computeSingleDropPreview,
     planWalkPath
   };
 });

@@ -1,6 +1,6 @@
 "use strict";
 
-// Deterministic regressions for the optional two-room format.
+// Deterministic regressions for the two-room format (updated for v3.0 terrain support).
 const assert = require("node:assert/strict");
 const World = require("../js/core/world-state.js");
 
@@ -11,8 +11,8 @@ function fixture() {
     goal: { x: 900, y: 440, room: 1 },
     initialLens: { mountId: "free", x: 350, y: 180, r: 100, m: 2 },
     mounts: [{ id: "free", kind: "free", defaultX: 350, defaultY: 180 }],
-    solids: [{ id: "front", x: 0, y: 440, w: 1280, h: 300 }],
-    backRoom: { solids: [{ id: "back", x: 270, y: 440, w: 750, h: 300 }], markers: [] },
+    solids: [{ id: "front", terrain: "fixed", x: 0, y: 440, w: 1280, h: 300 }],
+    backRoom: { solids: [{ id: "back", terrain: "fixed", x: 270, y: 440, w: 750, h: 300 }], markers: [] },
     passages: [{ id: "A", x: 320, y: 440 }, { id: "B", x: 820, y: 440 }]
   };
 }
@@ -39,7 +39,7 @@ function walk(state, level, x) {
   assert.equal(World.usePassage(state, level, "B").ok, false);
   const before = World.makeSnapshot(state);
   assert.equal(World.usePassage(state, level, "A").room, 1);
-  assert.equal(state.player.anchor, null);
+  assert.equal(state.player.support?.sourceId, "back");
   assert.deepEqual(state.lens, before.lens);
   assert.equal(World.undo(state, level).ok, true);
   assert.deepEqual(World.makeSnapshot(state), before);
@@ -80,20 +80,25 @@ for (const solids of [
 }
 
 {
+  // Front room uses an independent platform at the doorway while back room uses fixed ground:
+  // verify room switch recomputes terrain support from the destination room and undo restores it.
   const level = fixture();
   level.start.x = 320;
   level.initialLens = { ...level.initialLens, x: 320, y: 440 };
   level.solids[0].w = 480;
+  level.solids[0].terrain = "platform";
   const state = World.createLevelState(level);
-  assert.equal(World.clickSurface(state, level, 320, 440).boardedInPlace, true);
+  assert.equal(state.player.support?.terrain, "platform");
+  assert.equal(state.player.support?.carriedByLive, true);
   assert.equal(World.beginLensDrag(state, level).ok, true);
   assert.equal(World.usePassage(state, level).ok, false);
   World.cancelLensDrag(state, level);
   assert.equal(World.usePassage(state, level).room, 1);
-  assert.equal(state.player.passiveInsideLive, true);
-  assert.equal(state.player.anchor, null);
+  assert.equal(state.player.support?.terrain, "fixed");
+  assert.equal(state.player.support?.carriedByLive, false);
   World.undo(state, level);
-  assert.ok(state.player.anchor);
+  assert.equal(state.player.support?.terrain, "platform");
+  assert.equal(state.player.support?.carriedByLive, true);
   World.usePassage(state, level);
   walk(state, level, 700); // Only the back room supports this position.
   assert.equal(World.rackLens(state, level).ok, true);
@@ -136,4 +141,4 @@ for (const solids of [
   assert.equal(state.won, true);
 }
 
-console.log("PASS: passage safety, two-way walking, room goals, lens, undo, reset and single-room compatibility.");
+console.log("PASS: passage safety, two-way walking, room goals, lens, terrain support transfer, undo, reset and single-room compatibility.");

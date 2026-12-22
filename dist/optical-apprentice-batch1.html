@@ -448,7 +448,7 @@ button { touch-action: manipulation; }
   </div>
 
   <!-- Optional inline data injected by build-standalone.js; dev server fetches data/levels.json -->
-  <script>window.OA_INLINE_LEVELS = {"version":"2.3","canvas":{"width":1280,"height":720},"levels":[{"key":"gate-bridge","id":"1-1","chapter":"第一章 · 放大","title":"1-1 矮门与断桥","noteIntro":"门太低了。试试把镜框挪到门边。","noteClear":"放大门洞能让学徒通过，放大空白也会把两岸推远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":40,"y":440},"goal":{"x":1260,"y":440},"initialLens":{"inRack":false,"mountId":"free","x":520,"y":440,"t":0,"r":200,"m":2},"mounts":[{"id":"free","kind":"free","label":"手持镜架","defaultX":520,"defaultY":440}],"solids":[{"id":"left_floor","x":-400,"y":440,"w":1260,"h":900},{"id":"door_lintel","x":264,"y":-500,"w":24,"h":916},{"id":"right_floor","x":950,"y":440,"w":800,"h":900}],"markers":[{"kind":"zone","x1":485,"x2":555,"y":440,"label":"休息区 (520)"},{"kind":"label","x":276,"y":404,"label":"24px 矮门"},{"kind":"label","x":905,"y":462,"label":"90px 断崖"}],"solution":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":765,"y":440},{"op":"clickWalk","x":1260,"y":440}],"altSolutions":[{"name":"右岸伸桥接通 (x=1045)","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":1045,"y":440},{"op":"clickWalk","x":1260,"y":440}]}],"antiBypassTests":[{"name":"起点不移镜直点终点应受阻于24px矮门前","steps":[{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":264,"expectBlockedKind":"low_ceiling"},{"name":"镜心停在断崖正中(x=905)应把空洞一并放大且无法过河","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":905,"y":440},{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":860},{"name":"学徒站在放大矮门正下方时禁止收镜回架","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":276,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false}]},{"key":"boarding-lift","id":"1-3","chapter":"第一章 · 放大","title":"1-3 登台换位","noteIntro":"试试站上镜内的平台，看看镜子和小人各往哪边走。","noteClear":"换个站位，学徒就能在镜内走得更远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":110,"y":440},"goal":{"x":875,"y":364},"initialLens":{"inRack":false,"mountId":"rail_h","x":300,"y":440,"t":0,"r":120,"m":2},"mounts":[{"id":"rail_h","kind":"rail","label":"横轨插座 A","x1":300,"y1":440,"x2":212,"y2":440,"socketX":300,"socketY":440,"defaultT":0},{"id":"rail_v","kind":"rail","label":"竖轨插座 B","x1":700,"y1":392,"x2":700,"y2":468,"socketX":700,"socketY":392,"defaultT":0}],"solids":[{"id":"left_bank","x":-300,"y":440,"w":496,"h":900},{"id":"ferry_stone","x":238,"y":440,"w":72,"h":16},{"id":"balcony","x":320,"y":440,"w":280,"h":900},{"id":"lift_stone","x":640,"y":416,"w":95,"h":12},{"id":"high_cliff","x":748,"y":364,"w":800,"h":900}],"markers":[{"kind":"zone","x1":320,"x2":600,"y":440,"label":"镜外中转阳台"},{"kind":"crosshair","x":700,"y":416,"label":"中心刻纹"}],"solution":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"antiBypassTests":[{"name":"学徒站在横渡浮石上未下阳台时拒绝收镜回架","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false},{"name":"在升降台偏左缘(x=610)登台后下拉应在半途触及圆框限位且无法登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"clickWalk","x":875,"y":364}],"expectWon":false,"expectMaxLensY":456}],"restoreTests":[{"name":"左缘x=610受阻后反拖回低处重选中心x=700站位即可顺利登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"dragLens","x":700,"y":392},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"expectWon":true}]}]};</script>
+  <script>window.OA_INLINE_LEVELS = {"version":"3.0","canvas":{"width":1280,"height":720},"levels":[{"key":"gate-bridge","id":"1-1","chapter":"第一章 · 放大","title":"1-1 矮门与断桥","noteIntro":"门太低了。试试把镜框挪到门边。","noteClear":"放大门洞能让学徒通过，放大空白也会把两岸推远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":40,"y":440},"goal":{"x":1260,"y":440},"initialLens":{"inRack":false,"mountId":"free","x":520,"y":440,"t":0,"r":200,"m":2},"mounts":[{"id":"free","kind":"free","label":"手持镜架","defaultX":520,"defaultY":440}],"solids":[{"id":"left_floor","terrain":"fixed","x":-400,"y":440,"w":1260,"h":900},{"id":"door_lintel","terrain":"fixed","x":264,"y":-500,"w":24,"h":916},{"id":"right_floor","terrain":"fixed","x":950,"y":440,"w":800,"h":900}],"markers":[{"kind":"zone","x1":485,"x2":555,"y":440,"label":"休息区 (520)"},{"kind":"label","x":276,"y":404,"label":"24px 矮门"},{"kind":"label","x":905,"y":462,"label":"90px 断崖"}],"solution":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":765,"y":440},{"op":"clickWalk","x":1260,"y":440}],"altSolutions":[{"name":"右岸伸桥接通 (x=1045)","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":1045,"y":440},{"op":"clickWalk","x":1260,"y":440}]}],"antiBypassTests":[{"name":"起点不移镜直点终点应受阻于24px矮门前","steps":[{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":264,"expectBlockedKind":"low_ceiling"},{"name":"镜心停在断崖正中(x=905)应把空洞一并放大且无法过河","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":905,"y":440},{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":860},{"name":"学徒站在放大矮门正下方时禁止收镜回架","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":276,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false}]},{"key":"boarding-lift","id":"1-3","chapter":"第一章 · 放大","title":"1-3 登台换位","noteIntro":"试试站上镜内的平台，看看镜子和小人各往哪边走。","noteClear":"换个站位，学徒就能在镜内走得更远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":110,"y":440},"goal":{"x":875,"y":364},"initialLens":{"inRack":false,"mountId":"rail_h","x":300,"y":440,"t":0,"r":120,"m":2},"mounts":[{"id":"rail_h","kind":"rail","label":"横轨插座 A","x1":300,"y1":440,"x2":212,"y2":440,"socketX":300,"socketY":440,"defaultT":0},{"id":"rail_v","kind":"rail","label":"竖轨插座 B","x1":700,"y1":392,"x2":700,"y2":468,"socketX":700,"socketY":392,"defaultT":0}],"solids":[{"id":"left_bank","terrain":"fixed","x":-300,"y":440,"w":496,"h":900},{"id":"ferry_stone","terrain":"platform","x":238,"y":440,"w":72,"h":16},{"id":"balcony","terrain":"fixed","x":320,"y":440,"w":280,"h":900},{"id":"lift_stone","terrain":"platform","x":640,"y":416,"w":95,"h":12},{"id":"high_cliff","terrain":"fixed","x":748,"y":364,"w":800,"h":900}],"markers":[{"kind":"zone","x1":320,"x2":600,"y":440,"label":"镜外中转阳台"},{"kind":"crosshair","x":700,"y":416,"label":"中心刻纹"}],"solution":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"antiBypassTests":[{"name":"学徒站在横渡浮石上未下阳台时拒绝收镜回架","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false},{"name":"在升降台偏左缘(x=610)登台后下拉应在半途触及圆框限位且无法登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"clickWalk","x":875,"y":364}],"expectWon":false,"expectMaxLensY":456}],"restoreTests":[{"name":"左缘x=610受阻后反拖回低处重选中心x=700站位即可顺利登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"dragLens","x":700,"y":392},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"expectWon":true}]}]};</script>
 <script>
 // Pure Optical Coordinate Field & Rail Geometry (Zero DOM/Canvas dependencies)
 (function (root, factory) {
@@ -473,7 +473,16 @@ button { touch-action: manipulation; }
   }
 
   /**
-   * Two-step inverse mapping screenToBase(x, y) (see docs/玩法规则与测试.md)
+   * Explicit terrain classification per DESIGN_SPEC v3.0:
+   * - "platform": independent slab/lift that carries apprentice along same point
+   * - "fixed": shore/corridor/wall where apprentice holds horizontal position
+   */
+  function resolveSolidTerrain(solid) {
+    return solid && solid.terrain === "platform" ? "platform" : "fixed";
+  }
+
+  /**
+   * Two-step inverse mapping screenToBase(x, y) (see DESIGN_SPEC.md)
    * Distance == R belongs inside circle.
    */
   function screenToBase(x, y, lens, stamp) {
@@ -516,7 +525,7 @@ button { touch-action: manipulation; }
   }
 
   /**
-   * Forward transform for a live-anchored point q (post-stamp coordinate)
+   * Forward transform for a live-imaged point q (post-stamp coordinate)
    */
   function liveAnchorToScreen(qx, qy, lens) {
     return {
@@ -526,7 +535,7 @@ button { touch-action: manipulation; }
   }
 
   /**
-   * Base solid query against level.solids (and any closed dynamic gates)
+   * Base solid query against level.solids
    */
   function hitBaseSolid(x0, y0, solids) {
     for (let i = 0; i < solids.length; i++) {
@@ -543,6 +552,120 @@ button { touch-action: manipulation; }
     if (x < 0 || x > LOGIC_W) return true;
     const mapped = screenToBase(x, y, state.lens, state.stamp);
     return hitBaseSolid(mapped.x, mapped.y, state.activeSolids || level.solids) !== null;
+  }
+
+  function hitBaseVerticalOpenY(x0, yA, yB, solids) {
+    const lo = Math.min(yA, yB) + 1e-5;
+    const hi = Math.max(yA, yB) - 1e-5;
+    if (hi <= lo) return null;
+    let first = null;
+    let bestY = Infinity;
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled) continue;
+      if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+        const hitY = Math.max(lo, r.y);
+        if (hitY < bestY) {
+          bestY = hitY;
+          first = { solid: r, baseY: hitY };
+        }
+      }
+    }
+    return first;
+  }
+
+  /**
+   * Exact analytical check for whether ANY solid intersects the open vertical
+   * screen segment {x} x (yTop, yBottom). Lens frame itself never collides.
+   * Ensures exact 46px clearance passes while 45px (or thin mid-air beams) block.
+   */
+  function isVerticalColumnBlocked(x, yTop, yBottom, state, level) {
+    return firstVerticalColumnHit(x, yTop, yBottom, state, level) !== null;
+  }
+
+  /**
+   * Returns earliest screen Y inside open (yTop, yBottom) at column x where a
+   * visible solid appears, or null if clear.
+   */
+  function firstVerticalColumnHit(x, yTop, yBottom, state, level) {
+    if (x < 0 || x > LOGIC_W) return yTop;
+    if (yBottom - yTop <= 2e-5) return null;
+
+    const solids = state.activeSolids || level.solids;
+    const lens = state.lens;
+    const stamp = state.stamp;
+
+    if (isStampActive(stamp)) {
+      const span = yBottom - yTop;
+      const steps = Math.max(2, Math.ceil(span / 0.4));
+      for (let i = 1; i < steps; i++) {
+        const py = yTop + (span * i) / steps;
+        if (isSolidScreen(x, py, state, level)) return py;
+      }
+      if (isSolidScreen(x, yTop + 1e-4, state, level)) return yTop + 1e-4;
+      if (isSolidScreen(x, yBottom - 1e-4, state, level)) return yBottom - 1e-4;
+      return null;
+    }
+
+    if (!isLiveActive(lens)) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const dx = x - lens.x;
+    const rem = lens.r * lens.r - dx * dx;
+    if (rem <= 0) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const halfChordY = Math.sqrt(rem);
+    const cTop = lens.y - halfChordY;
+    const cBot = lens.y + halfChordY;
+
+    // 1. Upper outside-lens segment
+    const outTopEnd = Math.min(yBottom, cTop);
+    if (outTopEnd > yTop + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, yTop, outTopEnd, solids);
+      if (h) return h.baseY;
+    }
+
+    // 2. Inside-lens segment (clipped to circle chord)
+    const inStart = Math.max(yTop, cTop);
+    const inEnd = Math.min(yBottom, cBot);
+    if (inEnd > inStart + 2e-5) {
+      const x0 = lens.x + dx / lens.m;
+      const by1 = lens.y + (inStart - lens.y) / lens.m;
+      const by2 = lens.y + (inEnd - lens.y) / lens.m;
+      if (lens.m > 0) {
+        const h = hitBaseVerticalOpenY(x0, by1, by2, solids);
+        if (h) return Math.max(inStart, lens.y + lens.m * (h.baseY - lens.y));
+      } else {
+        // Negative magnification flips vertical order
+        const lo = Math.min(by1, by2) + 1e-5;
+        const hi = Math.max(by1, by2) - 1e-5;
+        let bestScreenY = Infinity;
+        for (let i = 0; i < solids.length; i++) {
+          const r = solids[i];
+          if (r.disabled) continue;
+          if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+            const baseExit = Math.min(hi, r.y + r.h);
+            const sy = Math.max(inStart, lens.y + lens.m * (baseExit - lens.y));
+            if (sy < bestScreenY) bestScreenY = sy;
+          }
+        }
+        if (bestScreenY < Infinity) return bestScreenY;
+      }
+    }
+
+    // 3. Lower outside-lens segment
+    const outBotStart = Math.max(yTop, cBot);
+    if (yBottom > outBotStart + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, outBotStart, yBottom, solids);
+      if (h) return h.baseY;
+    }
+
+    return null;
   }
 
   /**
@@ -582,10 +705,8 @@ button { touch-action: manipulation; }
     };
     if (zones.live) {
       if (lens.m > 1) {
-        // Convex blind ring in base space around L: [R/M, R]
         zones.blindRing = { x: lens.x, y: lens.y, rInner: lens.r / lens.m, rOuter: lens.r };
       } else if (lens.m > 0 && lens.m < 1) {
-        // Concave ghost sampling ring outside L: [R, R/M]
         zones.ghostRing = { x: lens.x, y: lens.y, rInner: lens.r, rOuter: lens.r / lens.m };
       }
     }
@@ -605,7 +726,6 @@ button { touch-action: manipulation; }
         t: tc
       };
     }
-    // Default: straight segment (x1,y1) -> (x2,y2)
     return {
       x: rail.x1 + (rail.x2 - rail.x1) * tc,
       y: rail.y1 + (rail.y2 - rail.y1) * tc,
@@ -623,7 +743,6 @@ button { touch-action: manipulation; }
 
   function projectPointToRail(rail, px, py) {
     if (rail.kind === "arc") {
-      // Sample 120 points + local refine for rock-solid monotonic projection
       let bestT = 0;
       let bestD2 = Infinity;
       const N = 120;
@@ -650,10 +769,13 @@ button { touch-action: manipulation; }
     LOGIC_H,
     isLiveActive,
     isStampActive,
+    resolveSolidTerrain,
     screenToBase,
     liveAnchorToScreen,
     hitBaseSolid,
     isSolidScreen,
+    isVerticalColumnBlocked,
+    firstVerticalColumnHit,
     circleChordAtY,
     getTransformedStampCircle,
     getDebugOpticalZones,
@@ -665,7 +787,7 @@ button { touch-action: manipulation; }
 
 </script>
   <script>
-// Pure Analytical 1D Navigation Graph, Rim Seam Snap & Pathfinding (Zero DOM/Canvas dependencies)
+// Pure Analytical 1D/2D Navigation Graph, Rim Seam Handoff, Vertical Drop & Pathfinding (Zero DOM/Canvas)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
     module.exports = factory(require("./optics.js"));
@@ -684,14 +806,12 @@ button { touch-action: manipulation; }
   const FLAT_TOL = 6;
   const EPS = 1e-6; // Numerical roundoff only, never a gap allowance.
   const STEP_MAX = 18;
-  const LADDER_MIN_W = 14;
-  const LADDER_END_TOL = 14;
 
   // ---------------- 1D Interval Set Utilities ----------------
   function intersect1D(a, b) {
     const lo = Math.max(a[0], b[0]);
     const hi = Math.min(a[1], b[1]);
-    return hi - lo > 1e-4 ? [lo, hi] : null;
+    return hi - lo > 1e-5 ? [lo, hi] : null;
   }
 
   function subtract1D(intervals, cut) {
@@ -699,11 +819,11 @@ button { touch-action: manipulation; }
     const out = [];
     for (let i = 0; i < intervals.length; i++) {
       const iv = intervals[i];
-      if (cut[1] <= iv[0] + 1e-4 || cut[0] >= iv[1] - 1e-4) {
+      if (cut[1] <= iv[0] + 1e-5 || cut[0] >= iv[1] - 1e-5) {
         out.push(iv);
       } else {
-        if (cut[0] - iv[0] > 1e-4) out.push([iv[0], cut[0]]);
-        if (iv[1] - cut[1] > 1e-4) out.push([cut[1], iv[1]]);
+        if (cut[0] - iv[0] > 1e-5) out.push([iv[0], cut[0]]);
+        if (iv[1] - cut[1] > 1e-5) out.push([cut[1], iv[1]]);
       }
     }
     return out;
@@ -732,6 +852,7 @@ button { touch-action: manipulation; }
       if (r.disabled || r.nonWalkable) continue;
       const rx1 = r.x;
       const rx2 = r.x + r.w;
+      const terrain = Optics.resolveSolidTerrain(r);
 
       // 1. Base 1x layer (outside live and outside stamp)
       {
@@ -743,7 +864,16 @@ button { touch-action: manipulation; }
           if (liveOn) ivs = subtract1D(ivs, Optics.circleChordAtY(lens.x, lens.y, lens.r, Y));
           if (stampOn) ivs = subtract1D(ivs, Optics.circleChordAtY(stamp.x, stamp.y, stamp.r, Y));
           for (const iv of ivs) {
-            raw.push({ x1: iv[0], x2: iv[1], y: Y, layer: "base", effM: 1, sourceId: r.id, baseY: r.y });
+            raw.push({
+              x1: iv[0],
+              x2: iv[1],
+              y: Y,
+              layer: "base",
+              effM: 1,
+              sourceId: r.id,
+              baseY: r.y,
+              terrain
+            });
           }
         }
       }
@@ -767,7 +897,8 @@ button { touch-action: manipulation; }
                 layer: "stamp",
                 effM: stamp.m,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -795,7 +926,8 @@ button { touch-action: manipulation; }
                 layer: "live",
                 effM: lens.m,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -824,7 +956,8 @@ button { touch-action: manipulation; }
                 layer: "live+stamp",
                 effM,
                 sourceId: r.id,
-                baseY: y0
+                baseY: y0,
+                terrain
               });
             }
           }
@@ -835,35 +968,7 @@ button { touch-action: manipulation; }
     return raw;
   }
 
-  // ---------------- Co-Elevation Merging & Clearance Carving ----------------
-  function columnHasClearance(x, y, state, level) {
-    // Check that just below y is solid (actual support) and [y - 46, y - 0.5] is completely free of solids!
-    // Exact check at critical vertical offsets (inclusive of exact 46px clearance per Spec: 净空恰 46 合格)
-    const probes = [0.6, 4, 10, 17, 24, 31, 38, 45.6];
-    for (let i = 0; i < probes.length; i++) {
-      if (Optics.isSolidScreen(x, y - probes[i], state, level)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function bodyBoxClearAt(px, py, state, level) {
-    const xs = [px - HALF_FOOT + 0.35, px - 4, px, px + 4, px + HALF_FOOT - 0.35];
-    for (let i = 0; i < xs.length; i++) {
-      if (!columnHasClearance(xs[i], py, state, level)) return false;
-    }
-    return true;
-  }
-
-  /**
-   * Merge co-elevation touching raw segments FIRST (per Spec: 同高相接的支撑先合并再量宽),
-   * then carve out blocked-clearance columns to produce exposed walkable treads and standing nodes.
-   */
-  function buildNavGraph(state, level, focusX = null) {
-    const raw = extractRawSurfaces(state, level);
-
-    // Group and merge segments whose Y differs by only by floating-point roundoff and whose X intervals touch
+  function mergeCoElevationTreads(raw) {
     const sorted = raw.slice().sort((a, b) => (Math.abs(a.y - b.y) > EPS ? a.y - b.y : a.x1 - b.x1));
     const mergedTreads = [];
 
@@ -885,7 +990,6 @@ button { touch-action: manipulation; }
       }
     }
 
-    // Second pass in case growing m.x2 bridged two clusters
     let changed = true;
     while (changed) {
       changed = false;
@@ -905,63 +1009,119 @@ button { touch-action: manipulation; }
         if (changed) break;
       }
     }
+    return mergedTreads;
+  }
+
+  // ---------------- Exact Clearance & Body Box Queries ----------------
+  function columnHasClearance(x, y, state, level) {
+    return !Optics.isVerticalColumnBlocked(x, y - CLEARANCE_H, y, state, level);
+  }
+
+  /**
+   * Checks open rectangle (px - 8, px + 8) x (py - 46, py) at <= 0.45px column spacing
+   * so no solid (minimum screen width >= 0.5px) can slip through, while exact 16px width
+   * and exact 46px clearance succeed cleanly.
+   */
+  function bodyBoxClearAt(px, py, state, level) {
+    if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.LOGIC_W + 1e-6) return false;
+    const xLo = px - HALF_FOOT + 1e-3;
+    const xHi = px + HALF_FOOT - 1e-3;
+    const N = 36;
+    for (let i = 0; i <= N; i++) {
+      const x = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(x, py - CLEARANCE_H, py, state, level)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function refineClearTransition(xA, clearA, xB, trY, state, level) {
+    let lo = xA;
+    let hi = xB;
+    for (let it = 0; it < 12; it++) {
+      const mid = (lo + hi) * 0.5;
+      if (columnHasClearance(mid, trY, state, level) === clearA) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  /**
+   * Merge co-elevation touching raw segments FIRST (per Spec: 先合并同高相接的可见踏面，再检查整只脚和身体),
+   * then carve out blocked-clearance columns with sub-pixel binary refinement.
+   */
+  function buildNavGraph(state, level, focusX = null) {
+    const raw = extractRawSurfaces(state, level);
+    const mergedTreads = mergeCoElevationTreads(raw);
 
     const nodes = [];
-    const blockedIntervals = []; // For G-key debug overlay (red ceiling/doorway blocked bands)
+    const blockedIntervals = [];
 
-    const STEP_SAMPLE = 1.0;
+    const STEP_SAMPLE = 0.45;
     for (let tIdx = 0; tIdx < mergedTreads.length; tIdx++) {
       const tr = mergedTreads[tIdx];
       const totalLen = tr.x2 - tr.x1;
-      if (totalLen < 2) continue;
+      if (totalLen < 1) continue;
 
-      // Carve into exposed clear sub-treads (every column clear of 46px overhead solids)
       const count = Math.max(2, Math.ceil(totalLen / STEP_SAMPLE));
-      // During a swept drag only the support under the feet is queried.
-      // Keep the original sample positions. Rebuild the full graph before
-      // exposing the new frame to pathfinding, snap previews or rendering.
-      let first = 0, last = count;
+      let first = 0;
+      let last = count;
       if (focusX !== null) {
         const margin = 2 * MIN_TREAD_W;
-        first = Math.max(0, Math.floor((focusX - margin - tr.x1) * count / totalLen));
-        last = Math.min(count, Math.ceil((focusX + margin - tr.x1) * count / totalLen));
+        first = Math.max(0, Math.floor(((focusX - margin - tr.x1) * count) / totalLen));
+        last = Math.min(count, Math.ceil(((focusX + margin - tr.x1) * count) / totalLen));
         if (first >= last) continue;
       }
-      const endX = last === count ? tr.x2 : tr.x1 + (totalLen * last) / count;
+      const startBoundX = first === 0 ? tr.x1 : tr.x1 + (totalLen * first) / count;
+      const endBoundX = last === count ? tr.x2 : tr.x1 + (totalLen * last) / count;
+
       let runStart = null;
       let blockStart = null;
+      let prevProbeX = null;
+      let prevClear = null;
 
       for (let k = first; k <= last; k++) {
         const x = k === count ? tr.x2 : tr.x1 + (totalLen * k) / count;
-        // Probe slightly inside segment endpoints so vertical walls touching x1/x2 don't falsely clip endpoints
-        const probeX = Math.max(tr.x1 + 0.25, Math.min(tr.x2 - 0.25, x));
+        const probeX = Math.max(tr.x1 + 1e-4, Math.min(tr.x2 - 1e-4, x));
         const clear = columnHasClearance(probeX, tr.y, state, level);
 
-        if (clear) {
-          if (runStart === null) runStart = x;
-          if (blockStart !== null) {
-            if (x - blockStart >= 2) {
-              blockedIntervals.push({ x1: blockStart, x2: x, y: tr.y });
+        if (prevClear === null) {
+          if (clear) runStart = startBoundX;
+          else blockStart = startBoundX;
+        } else if (clear !== prevClear) {
+          const edgeX = refineClearTransition(prevProbeX, prevClear, probeX, tr.y, state, level);
+          if (clear) {
+            runStart = edgeX;
+            if (blockStart !== null) {
+              if (edgeX - blockStart >= 1.5) {
+                blockedIntervals.push({ x1: blockStart, x2: edgeX, y: tr.y });
+              }
+              blockStart = null;
             }
-            blockStart = null;
-          }
-        } else {
-          if (blockStart === null) blockStart = x;
-          if (runStart !== null) {
-            emitNodeIfWideEnough(runStart, x, tr, nodes, state, level);
-            runStart = null;
+          } else {
+            blockStart = edgeX;
+            if (runStart !== null) {
+              emitNodeIfWideEnough(runStart, edgeX, tr, nodes, state, level);
+              runStart = null;
+            }
           }
         }
+        prevProbeX = probeX;
+        prevClear = clear;
       }
+
       if (runStart !== null) {
-        emitNodeIfWideEnough(runStart, endX, tr, nodes, state, level);
+        emitNodeIfWideEnough(runStart, endBoundX, tr, nodes, state, level);
       }
-      if (blockStart !== null && endX - blockStart >= 2) {
-        blockedIntervals.push({ x1: blockStart, x2: endX, y: tr.y });
+      if (blockStart !== null && endBoundX - blockStart >= 1.5) {
+        blockedIntervals.push({ x1: blockStart, x2: endBoundX, y: tr.y });
       }
     }
 
-    // Stable deterministic sort
     nodes.sort((a, b) => (Math.abs(a.sx1 - b.sx1) > 0.5 ? a.sx1 - b.sx1 : a.y - b.y));
     nodes.forEach((n, idx) => {
       n.id = idx;
@@ -970,6 +1130,18 @@ button { touch-action: manipulation; }
 
     // Connect adjacent nodes (Flat Seams <= 6px & physical risers up to 18px)
     const activeSeams = [];
+    const liveLens = Optics.isLiveActive(state.lens) ? state.lens : null;
+    function isSameRimArcJoin(xLeft, yLeft, xRight, yRight) {
+      if (!liveLens) return false;
+      const cL = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yLeft);
+      const cR = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yRight);
+      if (!cL || !cR) return false;
+      return (
+        (Math.abs(xLeft - cL[0]) <= 0.15 && Math.abs(xRight - cR[0]) <= 0.15) ||
+        (Math.abs(xLeft - cL[1]) <= 0.15 && Math.abs(xRight - cR[1]) <= 0.15)
+      );
+    }
+
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const A = nodes[i];
@@ -978,27 +1150,29 @@ button { touch-action: manipulation; }
         if (dy > STEP_MAX + EPS) continue;
 
         const [leftNode, rightNode] = A.sx1 <= B.sx1 ? [A, B] : [B, A];
-        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL) continue;
+        const onSameRimArc = dy <= FLAT_TOL && isSameRimArcJoin(leftNode.sx2, leftNode.y, rightNode.sx1, rightNode.y);
+        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL && !onSameRimArc) continue;
 
-        // Only a real, same-layer solid edge qualifies as a riser. The lower
-        // tread must extend to that edge even if headroom sampling trimmed it.
         let joinX = (leftNode.sx2 + rightNode.sx1) / 2;
         if (dy > FLAT_TOL) {
           const upper = A.y < B.y ? A : B;
           const lower = upper === A ? B : A;
           const edge = upper === leftNode ? upper.sx2 : upper.sx1;
-          if (Math.abs(leftNode.sx2 - rightNode.sx1) > STEP_SAMPLE + EPS) continue;
-          const covers = part => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
-          const riser = upper.parts.some(top => covers(top) &&
-            lower.parts.some(bottom => covers(bottom) && bottom.layer === top.layer &&
-              bottom.sourceId !== top.sourceId));
+          if (Math.abs(leftNode.sx2 - rightNode.sx1) > 1.0 + EPS) continue;
+          const covers = (part) => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
+          const riser = upper.parts.some(
+            (top) =>
+              covers(top) &&
+              lower.parts.some(
+                (bottom) => covers(bottom) && bottom.layer === top.layer && bottom.sourceId !== top.sourceId
+              )
+          );
           if (!riser) continue;
           joinX = edge;
         } else if (leftNode.sx2 - rightNode.sx1 > EPS) {
           joinX = rightNode.sx1;
         }
 
-        // Swept headroom check across the transition [joinX - 8, joinX + 8] at upper elevation
         const highY = Math.min(leftNode.y, rightNode.y);
         if (!bodyBoxClearAt(joinX, highY, state, level)) continue;
 
@@ -1012,17 +1186,15 @@ button { touch-action: manipulation; }
       }
     }
 
-    // Also record internal optical-rim seams inside already-merged flat nodes (for gold star feedback!)
     const rimConnections = detectLiveRimConnections(nodes, state);
 
-    return { nodes, raw, blockedIntervals, activeSeams, rimConnections };
+    return { nodes, raw, mergedTreads, blockedIntervals, activeSeams, rimConnections };
   }
 
   function emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level) {
     const exposedW = sx2 - sx1;
-    if (exposedW + EPS < MIN_TREAD_W) return; // Enforces 16px minimum tread width!
+    if (exposedW + 1e-4 < MIN_TREAD_W) return; // Enforces >= 16px minimum tread width (15px rejected)
 
-    // Valid foot-center range [fx1, fx2]
     let fx1 = sx1 + HALF_FOOT;
     let fx2 = sx2 - HALF_FOOT;
     if (fx2 < fx1) {
@@ -1031,9 +1203,8 @@ button { touch-action: manipulation; }
       fx2 = mid;
     }
 
-    // Refine endpoints to guarantee bodyBoxClearAt
-    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.5;
-    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.5;
+    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.25;
+    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.25;
     if (!bodyBoxClearAt(fx1, tr.y, state, level)) return;
 
     nodes.push({
@@ -1047,9 +1218,6 @@ button { touch-action: manipulation; }
     });
   }
 
-  /**
-   * Detect points where a live-lens rim boundary actively joins an inner surface and an outer surface
-   */
   function detectLiveRimConnections(nodes, state) {
     const lens = state.lens;
     if (!Optics.isLiveActive(lens)) return [];
@@ -1059,13 +1227,11 @@ button { touch-action: manipulation; }
       const chord = Optics.circleChordAtY(lens.x, lens.y, lens.r, n.y);
       if (!chord) continue;
       for (const rimX of chord) {
-        // If a continuous walkable node spans cleanly across rimX (both inside & outside covered >= 6px)
         if (rimX > n.sx1 + 4 && rimX < n.sx2 - 4) {
           stars.push({ x: rimX, y: n.y, exact: true });
         }
       }
     }
-    // Also check cross-node flat seams sitting right on the live lens rim
     for (const n of nodes) {
       for (const e of n.edges) {
         if (e.to > n.id && e.kind === "flat") {
@@ -1079,16 +1245,53 @@ button { touch-action: manipulation; }
     return stars;
   }
 
-  // ---------------- Standing Support & Pathfinding ----------------
+  // ---------------- Foot Center Ownership & Standing Support ----------------
   function findStandingNode(graph, px, py, yTol = 6.5) {
+    if (!graph || !graph.nodes) return null;
     let best = null;
     let bestDy = Infinity;
     for (const n of graph.nodes) {
       const dy = Math.abs(n.y - py);
-      if (dy <= yTol && px >= n.fx1 - EPS && px <= n.fx2 + EPS) {
+      if (dy <= yTol && px >= n.fx1 - 1e-4 && px <= n.fx2 + 1e-4) {
         if (dy < bestDy) {
           bestDy = dy;
           best = n;
+        }
+      }
+    }
+    if (best) return best;
+
+    // Also check flat-connected seam transitions (|y1 - y2| <= FLAT_TOL = 6px):
+    // when a lens sweeps nearly horizontally over flat ground (slight mouse Y offset <= 6px),
+    // [joinX - 8, joinX + 8] straddles the two touching treads smoothly without a false dead-zone!
+    for (const leftNode of graph.nodes) {
+      for (const e of leftNode.edges) {
+        if (e.kind !== "flat" || e.to <= leftNode.id) continue;
+        const rightNode = graph.nodes[e.to];
+        const [L, R] = leftNode.sx1 <= rightNode.sx1 ? [leftNode, rightNode] : [rightNode, leftNode];
+        if (
+          px >= L.sx1 + HALF_FOOT - 1e-4 &&
+          px <= R.sx2 - HALF_FOOT + 1e-4 &&
+          px >= e.joinX - HALF_FOOT - 0.25 &&
+          px <= e.joinX + HALF_FOOT + 0.25
+        ) {
+          const u = Math.max(0, Math.min(1, (px - (e.joinX - HALF_FOOT)) / FOOT_W));
+          const standY = L.y + (R.y - L.y) * u;
+          const dy = Math.abs(standY - py);
+          if (dy <= yTol && dy < bestDy) {
+            bestDy = dy;
+            const owner = px < e.joinX - 1e-4 ? L : px > e.joinX + 1e-4 ? R : L;
+            best = {
+              id: owner.id,
+              sx1: L.sx1,
+              sx2: R.sx2,
+              fx1: L.fx1,
+              fx2: R.fx2,
+              y: standY,
+              parts: [...L.parts, ...R.parts],
+              edges: owner.edges
+            };
+          }
         }
       }
     }
@@ -1096,44 +1299,177 @@ button { touch-action: manipulation; }
   }
 
   /**
-   * Find path from (px, py) to clicked (tx, ty).
-   * If target is unreachable, walk to the reachable safe brink closest in straight-line distance to (tx, ty).
+   * Determines which terrain piece owns foot center px on standing node:
+   * - Foot center crossing seam hands over to new tread.
+   * - Foot center exactly on shared seam between shore ("fixed") and platform ("platform") belongs to shore ("归岸").
    */
-  function planWalkPath(graph, state, level, px, py, tx, ty) {
-    const startNode = findStandingNode(graph, px, py, 8);
-    if (!startNode) {
-      return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
+  function resolveFootSupport(node, px) {
+    if (!node || !node.parts || node.parts.length === 0) return null;
+    const touching = [];
+    for (let i = 0; i < node.parts.length; i++) {
+      const p = node.parts[i];
+      if (px >= p.x1 - 1e-3 && px <= p.x2 + 1e-3) {
+        touching.push(p);
+      }
+    }
+    let chosen = null;
+    if (touching.length > 0) {
+      touching.sort((a, b) => {
+        if (a.terrain !== b.terrain) return a.terrain === "fixed" ? -1 : 1; // Shared seam -> 归岸
+        const aBase = a.layer === "base" || a.layer === "stamp";
+        const bBase = b.layer === "base" || b.layer === "stamp";
+        if (aBase !== bBase) return aBase ? -1 : 1;
+        return 0;
+      });
+      chosen = touching[0];
+    } else {
+      let bestDist = Infinity;
+      for (const p of node.parts) {
+        const d = px < p.x1 ? p.x1 - px : px > p.x2 ? px - p.x2 : 0;
+        if (d < bestDist) {
+          bestDist = d;
+          chosen = p;
+        }
+      }
+    }
+    if (!chosen) return null;
+    return {
+      terrain: chosen.terrain,
+      layer: chosen.layer,
+      sourceId: chosen.sourceId,
+      effM: chosen.effM,
+      y: node.y,
+      carriedByLive: chosen.terrain === "platform" && (chosen.layer === "live" || chosen.layer === "live+stamp")
+    };
+  }
+
+  /**
+   * Checks whether uncarved merged visible treads still support full foot [px - 8, px + 8] near py.
+   * Used to distinguish overhead ceiling squeeze (floor still exists) from support loss (floor gone).
+   */
+  function hasRawFootTreadAt(graph, px, py, yTol = FLAT_TOL + 0.5) {
+    const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
+    for (let i = 0; i < treads.length; i++) {
+      const tr = treads[i];
+      if (Math.abs(tr.y - py) <= yTol && px >= tr.x1 + HALF_FOOT - 1e-4 && px <= tr.x2 - HALF_FOOT + 1e-4) {
+        return tr;
+      }
+    }
+    return null;
+  }
+
+  // ---------------- Vertical Fall Raycast (No Lateral Inertia) ----------------
+  /**
+   * Traces vertical drop from (dropX, startY) straight downward.
+   * Rules (DESIGN_SPEC v3.0):
+   * - First surface encountered MUST support full 16px foot and 46px body clearance.
+   * - Any narrow ledge, sidewall, or low beam obstructing the 16px shaft blocks the fall
+   *   (never phases through to a lower platform).
+   * - Falling past canvas bottom (y > LOGIC_H) fails.
+   */
+  function traceVerticalDrop(graph, state, level, dropX, startY) {
+    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > Optics.LOGIC_W + 1e-5) {
+      return {
+        ok: false,
+        kind: "out_of_bounds",
+        hazardPoint: { x: Math.max(8, Math.min(Optics.LOGIC_W - 8, dropX)), y: startY },
+        reason: "迈出位置超出画布边界"
+      };
     }
 
-    // 1. Identify which node the user clicked (if any)
-    let targetNode = null;
-    let bestClickScore = Infinity;
-    for (const n of graph.nodes) {
-      const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
-      const dx = Math.abs(tx - clampedX);
-      const dy = Math.abs(ty - n.y);
-      // Comfortable click hit band around visible road
-      if (tx >= n.sx1 - 24 && tx <= n.sx2 + 24 && dy <= 54) {
-        const score = dy + dx * 0.5;
-        if (score < bestClickScore) {
-          bestClickScore = score;
-          targetNode = n;
+    if (!bodyBoxClearAt(dropX, startY, state, level)) {
+      return {
+        ok: false,
+        kind: "start_blocked",
+        hazardPoint: { x: dropX, y: startY - 24 },
+        reason: "迈出或起始位置受实体阻挡"
+      };
+    }
+
+    // Find earliest solid contact across the open 16px foot span below startY
+    const xLo = dropX - HALF_FOOT + 1e-3;
+    const xHi = dropX + HALF_FOOT - 1e-3;
+    const N = 36;
+    let firstHitY = Infinity;
+    let firstHitX = dropX;
+
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      const hitY = Optics.firstVerticalColumnHit(colX, startY - 1e-3, Optics.LOGIC_H + 1, state, level);
+      if (hitY !== null && hitY < firstHitY) {
+        firstHitY = hitY;
+        firstHitX = colX;
+      }
+    }
+
+    if (!Number.isFinite(firstHitY) || firstHitY > Optics.LOGIC_H) {
+      return {
+        ok: false,
+        kind: "abyss",
+        hazardPoint: { x: dropX, y: Math.min(Optics.LOGIC_H - 10, startY + 60) },
+        reason: "下方无合法落台（会跌出画面）"
+      };
+    }
+
+    // First hit must be a valid full-foot walkable node at ~firstHitY with 46px body clearance
+    let landNode = null;
+    let bestDy = Infinity;
+    for (let i = 0; i < graph.nodes.length; i++) {
+      const n = graph.nodes[i];
+      if (n.y <= startY + 1e-3) continue;
+      const dy = Math.abs(n.y - firstHitY);
+      if (dy <= 1.2 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4) {
+        if (dy < bestDy) {
+          bestDy = dy;
+          landNode = n;
         }
       }
     }
 
-    // 2. Dijkstra from startNode across reachable component
-    const dist = new Array(graph.nodes.length).fill(Infinity);
-    const prev = new Array(graph.nodes.length).fill(null);
-    const enterX = new Array(graph.nodes.length).fill(px);
-    const visited = new Array(graph.nodes.length).fill(false);
+    if (!landNode || !bodyBoxClearAt(dropX, landNode.y, state, level)) {
+      return {
+        ok: false,
+        kind: "obstructed_shaft",
+        hazardPoint: { x: firstHitX, y: firstHitY },
+        reason: "下落通道存在窄边、挡板或低梁阻挡"
+      };
+    }
 
-    dist[startNode.id] = 0;
+    // Double-check no column hits anything strictly above landNode.y
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(colX, startY - 1e-3, landNode.y - 1e-3, state, level)) {
+        return {
+          ok: false,
+          kind: "obstructed_shaft",
+          hazardPoint: { x: colX, y: firstHitY },
+          reason: "下落途中会碰触侧壁或窄台"
+        };
+      }
+    }
 
-    for (let step = 0; step < graph.nodes.length; step++) {
+    return {
+      ok: true,
+      landNode,
+      dropX,
+      landY: landNode.y
+    };
+  }
+
+  // ---------------- Dijkstra Helper on Walkable Graph ----------------
+  function computeDijkstra(graph, startNodeId, startX) {
+    const nCount = graph.nodes.length;
+    const dist = new Array(nCount).fill(Infinity);
+    const prev = new Array(nCount).fill(null);
+    const enterX = new Array(nCount).fill(startX);
+    const visited = new Array(nCount).fill(false);
+
+    dist[startNodeId] = 0;
+
+    for (let step = 0; step < nCount; step++) {
       let u = -1;
       let bestD = Infinity;
-      for (let i = 0; i < graph.nodes.length; i++) {
+      for (let i = 0; i < nCount; i++) {
         if (!visited[i] && dist[i] < bestD) {
           bestD = dist[i];
           u = i;
@@ -1155,21 +1491,325 @@ button { touch-action: manipulation; }
       }
     }
 
-    // 3. Case A: Clicked targetNode is reachable!
+    return { dist, prev, enterX };
+  }
+
+  function stepOutBoxClear(standEdgeX, dropX, y, state, level) {
+    const lo = Math.min(standEdgeX, dropX);
+    const hi = Math.max(standEdgeX, dropX);
+    const samples = 8;
+    for (let i = 0; i <= samples; i++) {
+      const sx = lo + ((hi - lo) * i) / samples;
+      if (!bodyBoxClearAt(sx, y, state, level)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Shared single-active-drop enumeration used by BOTH gameplay pathfinding (planWalkPath)
+   * and editor reachability preview (EditorChecks.inspect).
+   * Only allows dropping from walk-reachable edges strictly above landY, and only returns
+   * destination platforms strictly below startNode.y (same-height cliffs never auto-drop).
+   */
+  function computeSingleDropPreview(graph, state, level, startNode, startX) {
+    if (!graph || !startNode) {
+      return { walkNodes: [], floors: [], links: [], options: [], firstFailure: null };
+    }
+    const { dist, prev, enterX } = computeDijkstra(graph, startNode.id, startX);
+    const walkNodes = [];
+    const walkIds = new Set();
+    for (let i = 0; i < graph.nodes.length; i++) {
+      if (dist[i] < Infinity) {
+        walkNodes.push(graph.nodes[i]);
+        walkIds.add(graph.nodes[i].id);
+      }
+    }
+
+    const originY = startNode.y;
+    const dropNodeIds = new Set();
+    const links = [];
+    const options = [];
+    let firstFailure = null;
+    const postWalkCache = new Map();
+
+    for (const uNode of walkNodes) {
+      const sides = [
+        { dir: -1, edgeX: uNode.sx1, standEdgeX: uNode.fx1, expectedStandX: uNode.sx1 + HALF_FOOT },
+        { dir: 1, edgeX: uNode.sx2, standEdgeX: uNode.fx2, expectedStandX: uNode.sx2 - HALF_FOOT }
+      ];
+      for (const side of sides) {
+        const dropX = side.edgeX + side.dir * HALF_FOOT;
+        if (Math.abs(side.standEdgeX - side.expectedStandX) > 1.0) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: side.edgeX,
+              y: uNode.y - 24,
+              kind: "low_ceiling",
+              reason: "上台边缘净空不足，无法迈出"
+            };
+          }
+          continue;
+        }
+        if (!stepOutBoxClear(side.standEdgeX, dropX, uNode.y, state, level)) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropX,
+              y: uNode.y - 22,
+              kind: "wall",
+              reason: "迈出边缘时会撞到侧面或上方实体"
+            };
+          }
+          continue;
+        }
+
+        const dropRes = traceVerticalDrop(graph, state, level, dropX, uNode.y);
+        if (!dropRes.ok) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropRes.hazardPoint.x,
+              y: dropRes.hazardPoint.y,
+              kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
+              reason: dropRes.reason
+            };
+          }
+          continue;
+        }
+        // Cannot abuse short step-out to cross same-height gap, and target must lie strictly below start height
+        if (dropRes.landY <= uNode.y + FLAT_TOL || dropRes.landY <= originY + FLAT_TOL) continue;
+
+        const cacheKey = dropRes.landNode.id + "@" + dropX.toFixed(2);
+        let postWalk = postWalkCache.get(cacheKey);
+        if (!postWalk) {
+          postWalk = computeDijkstra(graph, dropRes.landNode.id, dropX);
+          postWalkCache.set(cacheKey, postWalk);
+        }
+
+        // Record preview link & newly reachable lower-than-start platforms (skipping already walk-reachable nodes!)
+        let addsLowerNode = false;
+        for (let ni = 0; ni < graph.nodes.length; ni++) {
+          if (postWalk.dist[ni] === Infinity) continue;
+          const n = graph.nodes[ni];
+          if (!walkIds.has(n.id) && n.y > originY + FLAT_TOL) {
+            dropNodeIds.add(n.id);
+            addsLowerNode = true;
+          }
+        }
+        if (addsLowerNode) {
+          links.push({ edgeX: side.edgeX, upperY: uNode.y, dropX, landY: dropRes.landY });
+        }
+
+        options.push({
+          upperNodeId: uNode.id,
+          upperY: uNode.y,
+          edgeX: side.edgeX,
+          standEdgeX: side.standEdgeX,
+          dropX,
+          landNodeId: dropRes.landNode.id,
+          landY: dropRes.landY,
+          upperWalkCost: dist[uNode.id] + Math.abs(side.standEdgeX - enterX[uNode.id]),
+          postWalk
+        });
+      }
+    }
+
+    const floors = Array.from(dropNodeIds).map((id) => {
+      const n = graph.nodes[id];
+      return { x1: n.fx1, x2: n.fx2, y: n.y };
+    });
+
+    return { dist, prev, enterX, walkNodes, floors, links, options, firstFailure };
+  }
+
+  /**
+   * Find path from (px, py) to clicked (tx, ty).
+   * v3.0 Rules:
+   * 1. Clicking blank space or inactive room's ghost outline -> does NOT trigger walk.
+   * 2. Clicking walk-reachable surface in current room -> normal walk (including stairs).
+   * 3. Clicking visible LOWER platform (strictly below startNode.y) in current room -> at most 1 active drop,
+   *    using the exact same drop enumeration as EditorChecks.inspect.
+   *    A disconnected same-height staircase elsewhere does NOT suppress dropping onto the lower target!
+   * 4. Clicking same-height cliff across gap / blocked doorway / higher cliff -> walk to nearest safe brink.
+   */
+  function planWalkPath(graph, state, level, px, py, tx, ty) {
+    const startNode = findStandingNode(graph, px, py, 8);
+    if (!startNode) {
+      return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
+    }
+
+    // 1. Identify which visible node or surface in the CURRENT room was clicked
+    let targetNode = null;
+    let bestClickScore = Infinity;
+    for (const n of graph.nodes) {
+      const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
+      const dx = Math.abs(tx - clampedX);
+      const dy = Math.abs(ty - n.y);
+      if (tx >= n.sx1 - 20 && tx <= n.sx2 + 20 && ty >= n.y - 56 && ty <= n.y + 36) {
+        const score = dy + dx * 0.5;
+        if (score < bestClickScore) {
+          bestClickScore = score;
+          targetNode = n;
+        }
+      }
+    }
+
+    const clickedRawSurface =
+      targetNode !== null ||
+      graph.raw.some((s) => tx >= s.x1 - 16 && tx <= s.x2 + 16 && Math.abs(ty - s.y) <= 36);
+
+    if (!clickedRawSurface) {
+      return {
+        ok: false,
+        ignored: true,
+        waypoints: [],
+        blockedReason: "未点中当前场景可见路面"
+      };
+    }
+
+    // 2. Shared walk & single-drop reachability search
+    const search = computeSingleDropPreview(graph, state, level, startNode, px);
+    const { dist, prev, enterX } = search;
+
+    // 3. Case A: Clicked targetNode is reachable by normal walking!
     if (targetNode && dist[targetNode.id] < Infinity) {
       const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
       const waypoints = reconstructWaypoints(graph, startNode.id, px, targetNode.id, destX, prev);
       return {
         ok: true,
         reachable: true,
+        activeDrop: false,
         waypoints,
         destX,
         destY: targetNode.y,
-        blockedMarker: null
+        blockedMarker: null,
+        dropCue: null
       };
     }
 
-    // 4. Case B: Target unreachable -> choose reachable brink endpoint minimizing Euclidean distance to (tx, ty)
+    // 4. Case B: Clicked a visible LOWER platform (strictly below startNode.y) -> single Active Drop
+    const maxReachableY = search.walkNodes.reduce((acc, n) => Math.max(acc, n.y), -Infinity);
+
+    if (targetNode && targetNode.y > startNode.y + FLAT_TOL) {
+      const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
+      const candidates = [];
+      let bestFailure = search.firstFailure;
+
+      for (const opt of search.options) {
+        if (targetNode.y <= opt.upperY + FLAT_TOL) continue;
+        if (opt.postWalk.dist[targetNode.id] === Infinity) {
+          const distToTarget = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+          if (!bestFailure || distToTarget < (bestFailure.score ?? Infinity)) {
+            bestFailure = {
+              x: opt.dropX,
+              y: opt.landY,
+              kind: "obstructed_drop",
+              reason: "落点与所点下层平台未连通",
+              score: distToTarget
+            };
+          }
+          continue;
+        }
+
+        const lowerWalkCost =
+          opt.postWalk.dist[targetNode.id] + Math.abs(destX - opt.postWalk.enterX[targetNode.id]);
+        const totalWalk = opt.upperWalkCost + FOOT_W + lowerWalkCost;
+        const landDist = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+
+        candidates.push({
+          ...opt,
+          landDist,
+          totalWalk
+        });
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => {
+          if (Math.abs(a.landDist - b.landDist) > 0.5) return a.landDist - b.landDist;
+          return a.totalWalk - b.totalWalk;
+        });
+        const best = candidates[0];
+        const upperWps = reconstructWaypoints(graph, startNode.id, px, best.upperNodeId, best.standEdgeX, prev, true);
+        const lowerWps = reconstructWaypoints(
+          graph,
+          best.landNodeId,
+          best.dropX,
+          targetNode.id,
+          destX,
+          best.postWalk.prev,
+          true
+        );
+        const waypoints = [
+          ...upperWps,
+          { x: best.dropX, y: best.upperY, kind: "stepOut", edgeX: best.edgeX },
+          { x: best.dropX, y: best.landY, kind: "fall" },
+          ...lowerWps
+        ];
+        return {
+          ok: true,
+          reachable: true,
+          activeDrop: true,
+          waypoints,
+          destX,
+          destY: targetNode.y,
+          blockedMarker: null,
+          dropCue: {
+            edgeX: best.edgeX,
+            upperY: best.upperY,
+            dropX: best.dropX,
+            landY: best.landY
+          }
+        };
+      }
+
+      // If target is strictly below ALL reachable platforms and no drop route exists,
+      // stay in current safe position and point feedback at actual obstruction!
+      if (targetNode.y > maxReachableY + FLAT_TOL) {
+        const marker = bestFailure || {
+          x: tx,
+          y: targetNode.y,
+          kind: "obstructed_drop",
+          reason: "无法落到该下层平台（边缘或下落通道受阻）"
+        };
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: marker,
+          dropCue: null
+        };
+      }
+    }
+
+    // Check if player clicked on a raw lower platform that was too narrow (<16px) or low-headroom to form a targetNode
+    if (!targetNode) {
+      const rawBelow = graph.raw.find(
+        (s) => tx >= s.x1 - 12 && tx <= s.x2 + 12 && Math.abs(ty - s.y) <= 30 && s.y > maxReachableY + FLAT_TOL
+      );
+      if (rawBelow) {
+        const narrow = rawBelow.x2 - rawBelow.x1 + 1e-4 < MIN_TREAD_W;
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: {
+            x: Math.max(rawBelow.x1, Math.min(rawBelow.x2, tx)),
+            y: rawBelow.y,
+            kind: narrow ? "narrow_ledge" : "low_ceiling",
+            reason: narrow ? "下层落台宽度不足 16px，无法站稳" : "下层落台净空不足 46px"
+          },
+          dropCue: null
+        };
+      }
+    }
+
+    // 5. Case C: Same-height disconnected cliff / low doorway / higher cliff -> walk to closest reachable safe brink
     let bestStop = null;
     for (let i = 0; i < graph.nodes.length; i++) {
       if (dist[i] === Infinity) continue;
@@ -1198,14 +1838,16 @@ button { touch-action: manipulation; }
     return {
       ok: true,
       reachable: false,
+      activeDrop: false,
       waypoints,
       destX: bestStop.x,
       destY: bestStop.y,
-      blockedMarker
+      blockedMarker,
+      dropCue: null
     };
   }
 
-  function reconstructWaypoints(graph, startId, startX, targetId, destX, prev) {
+  function reconstructWaypoints(graph, startId, startX, targetId, destX, prev, omitZero = false) {
     const chain = [];
     let cur = targetId;
     while (cur !== startId && prev[cur]) {
@@ -1221,7 +1863,7 @@ button { touch-action: manipulation; }
     for (const item of chain) {
       const e = item.info.edge;
       const nextNode = graph.nodes[item.nodeId];
-      if (Math.abs(e.fromX - cx) > 0.5) {
+      if (Math.abs(e.fromX - cx) > 0.25) {
         pts.push({ x: e.fromX, y: cy, kind: "walk" });
       }
       pts.push({ x: e.toX, y: nextNode.y, kind: e.kind });
@@ -1229,7 +1871,7 @@ button { touch-action: manipulation; }
       cy = nextNode.y;
     }
 
-    if (Math.abs(destX - cx) > 0.5 || pts.length === 0) {
+    if (Math.abs(destX - cx) > 0.25 || (!omitZero && pts.length === 0)) {
       pts.push({ x: destX, y: cy, kind: "walk" });
     }
     return pts;
@@ -1237,25 +1879,24 @@ button { touch-action: manipulation; }
 
   function diagnoseBlockedReason(edgeX, y, dir, state, level) {
     const probeX = edgeX + dir * 6;
-    // Check if there is floor right ahead but low ceiling (dwarf doorway!)
     const hasFloorAhead = Optics.isSolidScreen(probeX, y + 2, state, level);
     const hasWallLow = Optics.isSolidScreen(probeX, y - 12, state, level);
     const hasCeilingLow = !hasWallLow && !columnHasClearance(probeX, y, state, level);
 
     if (hasFloorAhead && hasCeilingLow) {
-      // Measure the boundary, not the count of integer air samples.
-      let lo = 0, hi = CLEARANCE_H;
+      let lo = 0;
+      let hi = CLEARANCE_H;
       for (let j = 0; j < 16; ++j) {
         const mid = (lo + hi) / 2;
-        if (Optics.isSolidScreen(probeX, y - mid, state, level)) hi = mid;
+        if (Optics.isVerticalColumnBlocked(probeX, y - mid, y, state, level)) hi = mid;
         else lo = mid;
       }
-      const h = Math.round(hi * 10) / 10;
+      const h = Math.round(lo * 10) / 10;
       return {
         x: probeX,
         y: y - h,
         kind: "low_ceiling",
-        reason: `拱门净空不足 (${h}px < ${CLEARANCE_H}px)`
+        reason: `门洞或梁底净空不足 (${h}px < ${CLEARANCE_H}px)`
       };
     }
     if (hasWallLow) {
@@ -1267,10 +1908,10 @@ button { touch-action: manipulation; }
       };
     }
     return {
-      x: edgeX + dir * 4,
+      x: edgeX,
       y,
       kind: "gap",
-      reason: "前方断崖未接通"
+      reason: "前方断口未接通"
     };
   }
 
@@ -1283,17 +1924,23 @@ button { touch-action: manipulation; }
     FLAT_TOL,
     STEP_MAX,
     extractRawSurfaces,
+    mergeCoElevationTreads,
     columnHasClearance,
     bodyBoxClearAt,
     buildNavGraph,
     findStandingNode,
+    resolveFootSupport,
+    hasRawFootTreadAt,
+    traceVerticalDrop,
+    computeDijkstra,
+    computeSingleDropPreview,
     planWalkPath
   };
 });
 
 </script>
   <script>
-// Pure Deterministic World State, Swept Safety, Two-Step Rack/Socket & Undo History (Zero DOM/Canvas)
+// Pure Deterministic World State v3.0: Explicit Terrain Support, Rim Handoff, Active/Passive Drop, Lens Lock & Undo
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
     module.exports = factory(require("./optics.js"), require("./nav-graph.js"));
@@ -1305,6 +1952,7 @@ button { touch-action: manipulation; }
   "use strict";
 
   const WALK_SPEED = 210; // px/s
+  const FALL_SPEED = 380; // px/s deterministic vertical drop speed (no lateral inertia)
 
   function cloneData(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -1336,10 +1984,11 @@ button { touch-action: manipulation; }
         y: level.start.y,
         facing: 1,
         walking: false,
+        falling: false, // True from leaving support (stepOut / support-loss) until landing; locks lens!
+        landedTimer: 0,
         waypoints: [],
         lastSafeStand: { x: level.start.x, y: level.start.y },
-        anchor: null, // { qx, qy, layer } when actively boarded inside live lens
-        passiveInsideLive: false
+        support: null // { terrain: "fixed"|"platform", layer, sourceId, carriedByLive }
       },
       lens: {
         inRack: !!initLens.inRack,
@@ -1355,18 +2004,19 @@ button { touch-action: manipulation; }
         ? cloneData(level.initialStamp)
         : { active: false, x: 0, y: 0, r: initLens.r, m: 2.0 },
       feedback: {
-        blockedMarker: null, // { x, y, kind, reason } from unreachable walk target
-        conflict: null, // { reason, rimPoint, highlightPlayer } from blocked drag/discrete op
+        blockedMarker: null, // { x, y, kind, reason }
+        conflict: null, // { kind, reason, rimPoint, highlightPlayer }
         snapPreview: null, // { x, y, t, dist, stars }
-        clickRipple: null // { x, y, reachable, age }
+        clickRipple: null, // { x, y, reachable, age }
+        dropCue: null // { edgeX, upperY, dropX, landY, age }
       },
       history: [],
       dragPreSnapshot: null,
-      passiveStandY: null,
+      dragCarry: null, // Transient carry tracker during active drag micro-steps
+      dragTerminated: false, // True when current drag ended early due to fall or auto-restore
       navGraph: null
     };
 
-    // Sync initial rail coordinates if mounted on rail
     if (!state.lens.inRack && state.lens.mountId) {
       const mnt = getMountById(level, state.lens.mountId);
       if (mnt && mnt.kind === "rail") {
@@ -1378,31 +2028,40 @@ button { touch-action: manipulation; }
     }
 
     rebuildDerived(state, level);
-    refreshPassiveFlag(state);
+    refreshSupportState(state);
     return state;
   }
 
   function makeSnapshot(state) {
+    const p = cloneData(state.player);
+    p.walking = false;
+    p.falling = false;
+    p.landedTimer = 0;
+    p.waypoints = [];
+    const l = cloneData(state.lens);
+    l.dragging = false;
     return {
       won: state.won,
       room: state.room,
-      player: cloneData(state.player),
-      lens: cloneData(state.lens),
+      player: p,
+      lens: l,
       stamp: cloneData(state.stamp)
     };
   }
 
-  function restoreSnapshot(state, snap, level, resume = false) {
+  function restoreSnapshot(state, snap, level) {
     state.dragPreSnapshot = null;
-    state.passiveStandY = null;
+    state.dragCarry = null;
+    state.dragTerminated = false;
     state.feedback.clickRipple = null;
+    state.feedback.dropCue = null;
     state.won = snap.won;
     state.room = snap.room ?? 0;
     state.player = cloneData(snap.player);
-    if (!resume) {
-      state.player.walking = false;
-      state.player.waypoints = [];
-    }
+    state.player.walking = false;
+    state.player.falling = false;
+    state.player.landedTimer = 0;
+    state.player.waypoints = [];
     state.lens = cloneData(snap.lens);
     state.lens.dragging = false;
     state.stamp = cloneData(snap.stamp);
@@ -1410,17 +2069,21 @@ button { touch-action: manipulation; }
     state.feedback.blockedMarker = null;
     state.feedback.snapPreview = null;
     rebuildDerived(state, level);
-    refreshPassiveFlag(state);
+    refreshSupportState(state);
+  }
+
+  function pushSnapshotToHistory(state, snap) {
+    state.history.push(snap);
+    if (state.history.length > 80) state.history.shift();
   }
 
   function pushHistory(state) {
-    state.history.push(makeSnapshot(state));
-    if (state.history.length > 80) state.history.shift();
+    pushSnapshotToHistory(state, makeSnapshot(state));
   }
 
   function cancelLensDrag(state, level) {
     if (!state.dragPreSnapshot) return { ok: false };
-    restoreSnapshot(state, state.dragPreSnapshot, level, true);
+    restoreSnapshot(state, state.dragPreSnapshot, level);
     return { ok: true };
   }
 
@@ -1438,8 +2101,6 @@ button { touch-action: manipulation; }
     return { ok: true };
   }
 
-  // Both planes share the same lens, mounts and passage positions. Only
-  // the active plane contributes solids to optics, walking and drag safety.
   function roomLevel(level, room = 0) {
     const back = level.backRoom;
     if (room !== 1 || !back || level.solids === back.solids) return level;
@@ -1450,16 +2111,32 @@ button { touch-action: manipulation; }
     state.navGraph = NavGraph.buildNavGraph(state, roomLevel(level, state.room));
   }
 
+  function refreshSupportState(state) {
+    if (!state.navGraph || state.player.falling) {
+      state.player.support = null;
+      return null;
+    }
+    const node = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+    state.player.support = node ? NavGraph.resolveFootSupport(node, state.player.x) : null;
+    return state.player.support;
+  }
+
+  function isLensLocked(state) {
+    return !!state.player.falling;
+  }
+
+  // ---------------- Two-Room Passage Transfer ----------------
   function findPassage(state, level, passageId) {
     const p = state.player;
-    if (!level.backRoom || !level.passages?.length || state.won || p.walking || state.lens.dragging) return null;
-    const floor = NavGraph.findStandingNode(state.navGraph, p.x, p.y, 1e-5);
+    if (!level.backRoom || !level.passages?.length || state.won || p.walking || p.falling || state.lens.dragging) {
+      return null;
+    }
+    const floor = NavGraph.findStandingNode(state.navGraph, p.x, p.y, 1e-4);
     if (!floor) return null;
     let nearest = null;
     for (const door of level.passages) {
       if (passageId != null && passageId !== door.id) continue;
       if (Math.abs(door.x - p.x) > 16 || Math.abs(door.y - p.y) > NavGraph.FLAT_TOL) continue;
-      // Never pull a nearby player across a hole to reach the doorway.
       if (NavGraph.findStandingNode(state.navGraph, door.x, door.y, NavGraph.FLAT_TOL) !== floor) continue;
       if (!nearest || Math.abs(door.x - p.x) < Math.abs(nearest.x - p.x)) nearest = door;
     }
@@ -1467,6 +2144,7 @@ button { touch-action: manipulation; }
   }
 
   function usePassage(state, level, passageId) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换景" };
     const door = findPassage(state, level, passageId);
     if (!door) return { ok: false, reason: "请先在换层门口站稳" };
     const room = 1 - state.room;
@@ -1475,7 +2153,12 @@ button { touch-action: manipulation; }
     const floor = NavGraph.findStandingNode(graph, door.x, door.y, NavGraph.FLAT_TOL);
     if (!floor || !NavGraph.bodyBoxClearAt(door.x, floor.y, state, target)) {
       const reason = "另一层门口无法站稳，请检查落脚处和头顶空间";
-      state.feedback.conflict = { reason, highlightPlayer: true };
+      state.feedback.conflict = {
+        kind: floor ? "low_ceiling" : "lack_support",
+        reason,
+        rimPoint: { x: door.x, y: floor ? floor.y - 44 : door.y },
+        highlightPlayer: true
+      };
       return { ok: false, reason };
     }
 
@@ -1485,12 +2168,14 @@ button { touch-action: manipulation; }
     const p = state.player;
     p.x = door.x;
     p.y = floor.y;
-    p.anchor = null;
+    p.falling = false;
+    p.walking = false;
+    p.waypoints = [];
     p.lastSafeStand = { x: p.x, y: p.y };
-    refreshPassiveFlag(state);
+    refreshSupportState(state);
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
-    state.feedback.snapPreview = null;
+    state.feedback.snapPreview = computeSnapCandidate(state, level);
     state.feedback.clickRipple = { x: p.x, y: p.y, reachable: true, age: 0 };
     checkVictory(state, level);
     return { ok: true, room, passageId: door.id };
@@ -1503,68 +2188,35 @@ button { touch-action: manipulation; }
     return dx * dx + dy * dy <= lens.r * lens.r + 1e-6;
   }
 
-  function refreshPassiveFlag(state) {
-    const inside = isPointInsideLive(state.player.x, state.player.y - 0.5, state.lens);
-    state.player.passiveInsideLive = inside && !state.player.anchor;
-  }
-
-  /**
-   * Bind active anchor when player intentionally finishes walking inside live lens
-   * or clicks on the apprentice's feet while standing inside live lens.
-   */
-  function bindActiveAnchorIfInsideLive(state) {
-    if (!Optics.isLiveActive(state.lens)) {
-      state.player.anchor = null;
-      state.player.passiveInsideLive = false;
-      return false;
-    }
-    if (isPointInsideLive(state.player.x, state.player.y - 0.5, state.lens)) {
-      const mapped = Optics.screenToBase(state.player.x, state.player.y - 0.2, state.lens, state.stamp);
-      // Anchor q is post-stamp coordinate, using exact foot elevation
-      const qx = state.lens.x + (state.player.x - state.lens.x) / state.lens.m;
-      const qy = state.lens.y + (state.player.y - state.lens.y) / state.lens.m;
-      state.player.anchor = { qx, qy, layer: mapped.layer };
-      state.player.passiveInsideLive = false;
-      return true;
-    }
-    state.player.anchor = null;
-    state.player.passiveInsideLive = false;
-    return false;
-  }
-
   function isPlayerSafeAt(px, py, state, level, graphOverride) {
     const g = graphOverride || NavGraph.buildNavGraph(state, level);
-    const node = NavGraph.findStandingNode(g, px, py, 2.5);
-    return node !== null;
+    return NavGraph.findStandingNode(g, px, py, 2.5) !== null;
   }
 
-  // ---------------- Click-to-Walk & Active Foot-Click Boarding ----------------
+  // ---------------- Click-to-Walk & Active Lower-Platform Drop ----------------
   function clickSurface(state, level, tx, ty) {
-    level = roomLevel(level, state.room);
     if (state.won) return { ok: false, reason: "已通关" };
+    if (isLensLocked(state)) {
+      // DESIGN_SPEC v3.0: 下落途中忽略输入，不排队
+      return { ok: false, locked: true, ignored: true, reason: "下落途中锁定操作" };
+    }
+    if (state.lens.dragging) return { ok: false, reason: "拖动透镜中" };
+
+    const activeLv = roomLevel(level, state.room);
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
+    state.feedback.dropCue = null;
 
-    // Clicking directly on stationary apprentice inside live lens -> Active Boarding in place!
-    if (
-      !state.player.walking &&
-      !state.player.anchor &&
-      isPointInsideLive(state.player.x, state.player.y - 0.5, state.lens) &&
-      Math.abs(tx - state.player.x) <= 18 &&
-      ty >= state.player.y - 48 &&
-      ty <= state.player.y + 12
-    ) {
-      pushHistory(state);
-      bindActiveAnchorIfInsideLive(state);
-      state.feedback.clickRipple = { x: state.player.x, y: state.player.y, reachable: true, age: 0 };
-      return { ok: true, boardedInPlace: true };
+    // If clicked while walking on upper ground (not yet falling), settle safe standing point first
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
     }
 
     rebuildDerived(state, level);
     const plan = NavGraph.planWalkPath(
       state.navGraph,
       state,
-      level,
+      activeLv,
       state.player.x,
       state.player.y,
       tx,
@@ -1572,289 +2224,629 @@ button { touch-action: manipulation; }
     );
 
     if (!plan.ok) {
-      state.feedback.conflict = { reason: plan.blockedReason, highlightPlayer: true };
+      if (plan.ignored) {
+        return { ok: false, ignored: true, reason: plan.blockedReason };
+      }
+      state.feedback.conflict = {
+        kind: "lack_support",
+        reason: plan.blockedReason,
+        rimPoint: { x: state.player.x, y: state.player.y },
+        highlightPlayer: true
+      };
       return { ok: false, reason: plan.blockedReason };
     }
 
-    pushHistory(state);
-    // Active walking releases old anchor until stopping again
-    state.player.anchor = null;
-    state.player.passiveInsideLive = false;
-    state.player.waypoints = plan.waypoints;
-    state.player.walking = plan.waypoints.length > 0;
-    state.feedback.blockedMarker = plan.blockedMarker;
-    state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+    // If active drop to a lower platform was blocked before departure, stay put without pushing dummy history
+    if (plan.stayedInPlace && plan.waypoints.length === 0) {
+      state.feedback.blockedMarker = plan.blockedMarker;
+      state.feedback.clickRipple = { x: tx, y: ty, reachable: false, age: 0 };
+      refreshSupportState(state);
+      return {
+        ok: true,
+        reachable: false,
+        stayedInPlace: true,
+        destX: state.player.x,
+        destY: state.player.y,
+        blockedMarker: plan.blockedMarker
+      };
+    }
 
-    // If destination is practically current spot, finalize stop immediately
+    // Trivial click on current spot
     if (
+      !plan.activeDrop &&
       plan.waypoints.length === 1 &&
-      Math.hypot(plan.waypoints[0].x - state.player.x, plan.waypoints[0].y - state.player.y) < 0.8
+      Math.hypot(plan.waypoints[0].x - state.player.x, plan.waypoints[0].y - state.player.y) < 0.5
     ) {
       state.player.x = plan.waypoints[0].x;
       state.player.y = plan.waypoints[0].y;
       state.player.waypoints = [];
       state.player.walking = false;
       state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
-      if (plan.reachable) {
-        bindActiveAnchorIfInsideLive(state);
-      } else {
-        refreshPassiveFlag(state);
-      }
+      state.feedback.blockedMarker = plan.blockedMarker;
+      state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+      refreshSupportState(state);
       checkVictory(state, level);
+      return {
+        ok: true,
+        reachable: plan.reachable,
+        destX: plan.destX,
+        destY: plan.destY,
+        blockedMarker: plan.blockedMarker
+      };
+    }
+
+    pushHistory(state);
+    state.player.waypoints = plan.waypoints;
+    state.player.walking = plan.waypoints.length > 0;
+    state.player.falling =
+      plan.waypoints.length > 0 && (plan.waypoints[0].kind === "stepOut" || plan.waypoints[0].kind === "fall");
+    state.feedback.blockedMarker = plan.blockedMarker;
+    state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+    if (plan.dropCue) {
+      state.feedback.dropCue = { ...plan.dropCue, age: 0 };
     }
 
     return {
       ok: true,
       reachable: plan.reachable,
+      activeDrop: !!plan.activeDrop,
       destX: plan.destX,
       destY: plan.destY,
       blockedMarker: plan.blockedMarker
     };
   }
 
+  function stopWalkingAtSafeStand(state, activeLv) {
+    state.player.walking = false;
+    state.player.falling = false;
+    state.player.waypoints = [];
+    if (!isPlayerSafeAt(state.player.x, state.player.y, state, activeLv, state.navGraph)) {
+      state.player.x = state.player.lastSafeStand.x;
+      state.player.y = state.player.lastSafeStand.y;
+    } else {
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+    }
+    refreshSupportState(state);
+  }
+
   // ---------------- Continuous Swept Lens Dragging ----------------
   function beginLensDrag(state, level) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中镜子已锁定" };
     if (!Optics.isLiveActive(state.lens) || state.won) return { ok: false };
     if (state.lens.dragging) return { ok: false };
+
+    const activeLv = roomLevel(level, state.room);
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
+    }
+
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+
     state.dragPreSnapshot = makeSnapshot(state);
+    state.dragCarry = null;
+    state.dragTerminated = false;
     state.lens.dragging = true;
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
-
-    // Starting to drag while walking cancels path at last safe standing point!
-    if (state.player.walking) {
-      state.player.walking = false;
-      state.player.waypoints = [];
-      if (!isPlayerSafeAt(state.player.x, state.player.y, state, level, state.navGraph)) {
-        state.player.x = state.player.lastSafeStand.x;
-        state.player.y = state.player.lastSafeStand.y;
-      } else {
-        state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
-      }
-      refreshPassiveFlag(state);
-    }
-
-    state.passiveStandY = state.player.y;
+    state.feedback.dropCue = null;
     state.feedback.snapPreview = computeSnapCandidate(state, level);
     return { ok: true };
   }
 
+  function diagnoseHeadOrBodyBlock(px, py, state, activeLv) {
+    // Locate exact low beam underside or wall side in (px - 8, px + 8) x (py - 46, py)
+    let lowestHitY = -Infinity;
+    let hitX = px;
+    const xLo = px - NavGraph.HALF_FOOT + 1e-3;
+    const xHi = px + NavGraph.HALF_FOOT - 1e-3;
+    for (let i = 0; i <= 16; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / 16;
+      // Search downward from py - 46 to py; find lowest bottom edge of overhead ceiling
+      let lo = 0;
+      let hi = NavGraph.CLEARANCE_H;
+      if (Optics.isVerticalColumnBlocked(colX, py - hi, py, state, activeLv)) {
+        for (let it = 0; it < 12; it++) {
+          const mid = (lo + hi) * 0.5;
+          if (Optics.isVerticalColumnBlocked(colX, py - mid, py, state, activeLv)) hi = mid;
+          else lo = mid;
+        }
+        const yBottom = py - lo;
+        if (yBottom > lowestHitY) {
+          lowestHitY = yBottom;
+          hitX = colX;
+        }
+      }
+    }
+    return {
+      x: hitX,
+      y: Number.isFinite(lowestHitY) ? lowestHitY : py - 36
+    };
+  }
+
   /**
-   * Attempt a single micro-step (~0.8px) of the live lens to (nx, ny, nt).
-   * Enforces Active Carry, Out-of-Rim Handoff, and Passive Sweep safety.
+   * Single micro-step (<= 0.5px) of live lens to (nx, ny, nt).
+   * Returns:
+   * - { ok: true }
+   * - { ok: false, failureKind: "body_blocked", reason, rimPoint } -> rolled back to L0
+   * - { ok: false, failureKind: "support_lost", dropX, dropY, reason, rimPoint } -> state kept at L1 for drop evaluation!
    */
-  function tryMicroStepLens(state, level, nx, ny, nt) {
+  function tryMicroStepLens(state, activeLv, nx, ny, nt, allowSupportLoss = true) {
     const prevLens = { x: state.lens.x, y: state.lens.y, t: state.lens.t };
     const prevPlayer = {
       x: state.player.x,
       y: state.player.y,
-      anchor: state.player.anchor ? cloneData(state.player.anchor) : null
+      support: state.player.support ? cloneData(state.player.support) : null
     };
+    const prevCarry = state.dragCarry ? cloneData(state.dragCarry) : null;
 
+    // Determine current ownership at L0
+    const g0 = NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
+    const node0 = NavGraph.findStandingNode(g0, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    const sup0 = node0 ? NavGraph.resolveFootSupport(node0, prevPlayer.x) : prevPlayer.support;
+    const isCarried = !!(sup0 && sup0.carriedByLive);
+
+    if (isCarried) {
+      if (!state.dragCarry || state.dragCarry.sourceId !== sup0.sourceId || state.dragCarry.layer !== sup0.layer) {
+        state.dragCarry = {
+          sourceId: sup0.sourceId,
+          layer: sup0.layer,
+          qx: prevLens.x + (prevPlayer.x - prevLens.x) / state.lens.m,
+          qy: prevLens.y + (prevPlayer.y - prevLens.y) / state.lens.m
+        };
+      }
+    } else {
+      state.dragCarry = null;
+    }
+
+    // Advance lens to L1
     state.lens.x = nx;
     state.lens.y = ny;
     if (nt !== undefined) state.lens.t = nt;
 
-    // Case A: Player is actively anchored to live lens!
-    if (prevPlayer.anchor) {
-      const carried = Optics.liveAnchorToScreen(prevPlayer.anchor.qx, prevPlayer.anchor.qy, state.lens);
+    // Case A: Independent Platform inside live lens -> carried along same point (qx, qy)
+    if (isCarried && state.dragCarry) {
+      const carried = Optics.liveAnchorToScreen(state.dragCarry.qx, state.dragCarry.qy, state.lens);
       const distCenter = Math.hypot(carried.x - nx, carried.y - ny);
-      const footMaxDist = Math.max(
-        Math.hypot(carried.x - NavGraph.HALF_FOOT - nx, carried.y - ny),
-        Math.hypot(carried.x + NavGraph.HALF_FOOT - nx, carried.y - ny)
-      );
+      const g1 = NavGraph.buildNavGraph(state, activeLv, carried.x);
 
-      const g = NavGraph.buildNavGraph(state, level, carried.x);
-
-      // Solve the actual crossing along this linear microstep. The finger's
-      // event rate must not decide whether a safe bank is reachable.
+      // Subcase A1: Foot center crossed the circular lens rim during this micro-step
       if (distCenter > state.lens.r + 1e-7) {
-        const ax = prevPlayer.x - prevLens.x, ay = prevPlayer.y - prevLens.y;
-        const dx = carried.x - nx - ax, dy = carried.y - ny - ay;
-        let lo = 0, hi = 1;
-        for (let i = 0; i < 24; i++) {
-          const t = (lo + hi) / 2;
+        const ax = prevPlayer.x - prevLens.x;
+        const ay = prevPlayer.y - prevLens.y;
+        const dx = carried.x - nx - ax;
+        const dy = carried.y - ny - ay;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 28; i++) {
+          const t = (lo + hi) * 0.5;
           if (Math.hypot(ax + t * dx, ay + t * dy) <= state.lens.r) lo = t;
           else hi = t;
         }
-        const x = prevPlayer.x + (carried.x - prevPlayer.x) * lo;
-        const y = prevPlayer.y + (carried.y - prevPlayer.y) * lo;
-        const outer = NavGraph.findStandingNode(g, x, y, NavGraph.FLAT_TOL);
-        if (outer && !isPointInsideLive(x, outer.y, state.lens)) {
-          state.player.x = x;
-          state.player.y = outer.y;
-          state.passiveStandY = outer.y;
-          state.player.anchor = null;
-          state.player.lastSafeStand = { x, y: outer.y };
-          refreshPassiveFlag(state);
+        const xRim = prevPlayer.x + (carried.x - prevPlayer.x) * lo;
+        const yRim = prevPlayer.y + (carried.y - prevPlayer.y) * lo;
+
+        const outerNode = NavGraph.findStandingNode(g1, xRim, yRim, NavGraph.FLAT_TOL);
+        if (outerNode) {
+          state.player.x = xRim;
+          state.player.y = outerNode.y;
+          state.player.lastSafeStand = { x: xRim, y: outerNode.y };
+          state.player.support = NavGraph.resolveFootSupport(outerNode, xRim);
+          if (!state.player.support || !state.player.support.carriedByLive) {
+            state.dragCarry = null;
+          }
           return { ok: true, handedOff: true };
         }
-        rollbackMicro(state, prevLens, prevPlayer);
+
+        // Did outer handoff fail due to overhead/sidewall solid collision or missing floor?
+        const rawTread = NavGraph.hasRawFootTreadAt(g1, xRim, yRim, NavGraph.FLAT_TOL);
+        const bodyClear = NavGraph.bodyBoxClearAt(xRim, rawTread ? rawTread.y : yRim, state, activeLv);
+        if (rawTread || !bodyClear) {
+          const hit = diagnoseHeadOrBodyBlock(xRim, rawTread ? rawTread.y : yRim, state, activeLv);
+          rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+          return {
+            ok: false,
+            failureKind: "body_blocked",
+            reason: "镜缘交接处净空不足或受墙体阻挡",
+            rimPoint: hit
+          };
+        }
+
+        if (!allowSupportLoss) {
+          rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+          return { ok: false, failureKind: "support_lost", rimPoint: { x: xRim, y: yRim } };
+        }
         return {
           ok: false,
-          reason: "镜缘限位：外侧无接岸平路（可退回重选登台站位）",
-          rimPoint: { x, y }
+          failureKind: "support_lost",
+          prevLens,
+          prevPlayer,
+          prevCarry,
+          dropX: xRim,
+          dropY: yRim,
+          reason: "拖镜限位：再移动会使学徒在镜缘外悬空",
+          rimPoint: { x: xRim, y: yRim }
         };
       }
 
-      // If foot edge approaches rim (footMaxDist > R - 0.5), only allow if merged node in g still supports carried!
-      const standNode = NavGraph.findStandingNode(g, carried.x, carried.y, 2.0);
-      if (!standNode) {
-        rollbackMicro(state, prevLens, prevPlayer);
-        const reason =
-          footMaxDist > state.lens.r - 2
-            ? "镜缘限位：脚点抵达圆框边缘且外侧悬空（建议换到石台中心登台）"
-            : "空间受阻：移动镜子会导致头顶撞墙或失去踏面";
+      // Subcase A2: Foot center still inside lens
+      const standNode = NavGraph.findStandingNode(g1, carried.x, carried.y, 2.5);
+      if (standNode) {
+        state.player.x = carried.x;
+        state.player.y = standNode.y;
+        state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+        state.player.support = NavGraph.resolveFootSupport(standNode, carried.x);
+        if (!state.player.support || !state.player.support.carriedByLive) {
+          state.dragCarry = null;
+        }
+        return { ok: true };
+      }
+
+      // Failed while carried inside lens: distinguish overhead beam squeeze vs platform edge/rim support loss!
+      const rawTread = NavGraph.hasRawFootTreadAt(g1, carried.x, carried.y, 2.5);
+      const bodyClear = NavGraph.bodyBoxClearAt(carried.x, rawTread ? rawTread.y : carried.y, state, activeLv);
+      if (rawTread || !bodyClear) {
+        const hit = diagnoseHeadOrBodyBlock(carried.x, rawTread ? rawTread.y : carried.y, state, activeLv);
+        rollbackMicro(state, prevLens, prevPlayer, prevCarry);
         return {
           ok: false,
-          reason,
-          rimPoint: { x: carried.x, y: carried.y }
+          failureKind: "body_blocked",
+          reason: "拖镜限位：再移动会使学徒触碰低梁或侧墙",
+          rimPoint: hit
         };
       }
 
-      // Valid carried step!
-      state.player.x = carried.x;
-      state.player.y = standNode.y;
-      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
-      return { ok: true };
-    }
-
-    // Case B: Passive Sweep (unanchored stationary player keeps fixed screen X!)
-    const g = NavGraph.buildNavGraph(state, level, prevPlayer.x);
-    const passiveNode = NavGraph.findStandingNode(g, prevPlayer.x, state.passiveStandY ?? prevPlayer.y, 1e-5);
-    if (!passiveNode) {
-      rollbackMicro(state, prevLens, prevPlayer);
+      if (!allowSupportLoss) {
+        rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+        return { ok: false, failureKind: "support_lost", rimPoint: { x: carried.x, y: carried.y } };
+      }
       return {
         ok: false,
-        reason: "被动限位：不能抽走学徒脚下支撑或压低门洞撞头",
-        rimPoint: { x: prevPlayer.x, y: prevPlayer.y }
+        failureKind: "support_lost",
+        prevLens,
+        prevPlayer,
+        prevCarry,
+        dropX: carried.x,
+        dropY: carried.y,
+        reason: "拖镜限位：再移动会使脚下平台不足双脚宽度",
+        rimPoint: { x: carried.x, y: carried.y }
       };
     }
 
-    state.player.y = passiveNode.y;
-    state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
-    refreshPassiveFlag(state);
-    return { ok: true };
+    // Case B: Fixed Terrain (or outside live lens) -> keep horizontal X, follow continuous top surface elevation
+    const g1 = NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
+    const fixedNode = NavGraph.findStandingNode(g1, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    if (fixedNode) {
+      state.player.y = fixedNode.y;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      state.player.support = NavGraph.resolveFootSupport(fixedNode, state.player.x);
+      return { ok: true };
+    }
+
+    // Failed on fixed terrain: check if floor still exists (head/wall collision) vs floor retracted (support lost)
+    const rawTread = NavGraph.hasRawFootTreadAt(g1, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    const testY = rawTread ? rawTread.y : prevPlayer.y;
+    const bodyClear = NavGraph.bodyBoxClearAt(prevPlayer.x, testY, state, activeLv);
+    if (rawTread || !bodyClear) {
+      const hit = diagnoseHeadOrBodyBlock(prevPlayer.x, testY, state, activeLv);
+      rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+      return {
+        ok: false,
+        failureKind: "body_blocked",
+        reason: "拖镜限位：再移动会压低梁底或使墙体撞到学徒",
+        rimPoint: hit
+      };
+    }
+
+    if (!allowSupportLoss) {
+      rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+      return { ok: false, failureKind: "support_lost", rimPoint: { x: prevPlayer.x, y: prevPlayer.y } };
+    }
+    return {
+      ok: false,
+      failureKind: "support_lost",
+      prevLens,
+      prevPlayer,
+      prevCarry,
+      dropX: prevPlayer.x,
+      dropY: prevPlayer.y,
+      reason: "拖镜限位：再移动会抽走学徒脚下路面",
+      rimPoint: { x: prevPlayer.x, y: prevPlayer.y }
+    };
   }
 
-  function rollbackMicro(state, prevLens, prevPlayer) {
+  function rollbackMicro(state, prevLens, prevPlayer, prevCarry) {
     state.lens.x = prevLens.x;
     state.lens.y = prevLens.y;
     state.lens.t = prevLens.t;
     state.player.x = prevPlayer.x;
     state.player.y = prevPlayer.y;
-    state.player.anchor = prevPlayer.anchor;
+    state.player.support = prevPlayer.support;
+    state.dragCarry = prevCarry;
+  }
+
+  /**
+   * Handles support loss at current state (first unsupported lens position or discrete stow/mount).
+   * - If vertical drop finds a valid landing: commits preSnap to history, locks lens, starts vertical fall!
+   * - Else: auto-restores preSnap with zero history entry and highlights the exact hazard!
+   */
+  function handleSupportLoss(state, level, activeLv, preSnap, dropX, dropY) {
+    const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+    const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, dropX, dropY);
+
+    if (dropRes.ok) {
+      pushSnapshotToHistory(state, preSnap);
+      state.dragPreSnapshot = null;
+      state.dragCarry = null;
+      state.dragTerminated = true;
+      state.lens.dragging = false;
+      state.navGraph = fullGraph;
+      state.player.x = dropX;
+      state.player.y = dropY;
+      state.player.waypoints = [{ x: dropX, y: dropRes.landY, kind: "fall" }];
+      state.player.walking = true;
+      state.player.falling = true;
+      state.player.support = null;
+      state.feedback.conflict = null;
+      state.feedback.blockedMarker = null;
+      state.feedback.snapPreview = null;
+      return { ok: true, startedFall: true, landY: dropRes.landY };
+    }
+
+    // No valid landing -> auto-restore to pre-operation snapshot without leaving a half-step undo entry!
+    restoreSnapshot(state, preSnap, level);
+    state.dragTerminated = true;
+    state.feedback.conflict = {
+      kind: dropRes.kind === "abyss" ? "lack_support" : "obstructed_drop",
+      reason: `失去支撑已自动恢复：${dropRes.reason}`,
+      rimPoint: dropRes.hazardPoint || { x: dropX, y: dropY },
+      breakPoint: { x: dropX, y: dropY },
+      highlightPlayer: true
+    };
+    return {
+      ok: false,
+      autoRestored: true,
+      reason: state.feedback.conflict.reason
+    };
   }
 
   function updateLensDrag(state, level, targetX, targetY) {
-    level = roomLevel(level, state.room);
-    if (!Optics.isLiveActive(state.lens) || state.won) return { ok: false };
-    if (!state.lens.dragging) return { ok: false };
-    state.feedback.conflict = null;
+    if (!Optics.isLiveActive(state.lens) || state.won || isLensLocked(state)) return { ok: false };
+    if (!state.lens.dragging || state.dragTerminated) return { ok: false };
 
-    const mount = getMountById(level, state.lens.mountId);
+    const activeLv = roomLevel(level, state.room);
+    state.feedback.conflict = null;
+    const mount = getMountById(activeLv, state.lens.mountId);
 
     if (mount && mount.kind === "rail") {
       const proj = Optics.projectPointToRail(mount, targetX, targetY);
       const railLen = Optics.getRailLength(mount);
       const dtTotal = proj.t - state.lens.t;
       const pxDist = Math.abs(dtTotal) * railLen;
-      const steps = Math.max(1, Math.ceil(pxDist / 0.8));
+      const steps = Math.max(1, Math.ceil(pxDist / 0.5));
 
       const startT = state.lens.t;
       for (let i = 1; i <= steps; i++) {
         const nextT = startT + (dtTotal * i) / steps;
         const pt = Optics.getRailPoint(mount, nextT);
-        const res = tryMicroStepLens(state, level, pt.x, pt.y, pt.t);
+        const res = tryMicroStepLens(state, activeLv, pt.x, pt.y, pt.t, true);
         if (!res.ok) {
+          if (res.failureKind === "support_lost") {
+            // Only drop if a valid lower landing platform exists directly below;
+            // otherwise clamp firm right at the safe limit (do NOT bounce back to drag start!)
+            const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+            const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, res.dropX, res.dropY);
+            if (dropRes.ok) {
+              const fallRes = handleSupportLoss(
+                state,
+                level,
+                activeLv,
+                state.dragPreSnapshot,
+                res.dropX,
+                res.dropY
+              );
+              return {
+                ok: true,
+                blocked: false,
+                startedFall: !!fallRes.startedFall,
+                autoRestored: false
+              };
+            }
+            rollbackMicro(state, res.prevLens, res.prevPlayer, res.prevCarry);
+            state.feedback.conflict = {
+              kind: "lack_support",
+              reason: res.reason,
+              rimPoint: res.rimPoint,
+              pullTarget: { x: proj.x, y: proj.y },
+              highlightPlayer: true
+            };
+            break;
+          }
           state.feedback.conflict = {
+            kind: "low_ceiling",
             reason: res.reason,
             rimPoint: res.rimPoint,
+            pullTarget: { x: proj.x, y: proj.y },
             highlightPlayer: true
           };
           break;
         }
       }
     } else {
-      // Free handheld 2D drag with swept subdivision & per-axis tangent sliding
+      // Free handheld 2D drag with <= 0.5px swept subdivision
       const clampedX = Math.max(20, Math.min(Optics.LOGIC_W - 20, targetX));
       const clampedY = Math.max(20, Math.min(Optics.LOGIC_H - 20, targetY));
       const dxTotal = clampedX - state.lens.x;
       const dyTotal = clampedY - state.lens.y;
       const dist = Math.hypot(dxTotal, dyTotal);
-      const steps = Math.max(1, Math.ceil(dist / 1.0));
+      const steps = Math.max(1, Math.ceil(dist / 0.5));
       const stepX = dxTotal / steps;
       const stepY = dyTotal / steps;
+      let lastBlock = null;
+      const playerOnFixed = !(state.player.support && state.player.support.carriedByLive);
+      const baseFloorY = playerOnFixed
+        ? Optics.screenToBase(state.player.x, state.player.y, state.lens, state.stamp).y
+        : state.player.y;
+      const horizIntent = Math.abs(dxTotal) >= Math.abs(dyTotal) * 1.25;
+      const targetCloseToFloor =
+        playerOnFixed && horizIntent && Math.abs(clampedY - baseFloorY) <= NavGraph.FLAT_TOL;
 
       for (let i = 0; i < steps; i++) {
-        const resFull = tryMicroStepLens(state, level, state.lens.x + stepX, state.lens.y + stepY, state.lens.t);
-        if (resFull.ok) continue;
-
-        // A nearly horizontal sweep can meet the foot at a slight angle.
-        // Ease the lens onto the standing line, checking every pixel before
-        // sliding across. Never move the passive player to make it fit.
-        const offset = state.player.y - state.lens.y;
-        const rimDistance = Math.abs(state.player.x - state.lens.x) - state.lens.r;
-        if (!state.player.anchor && Math.abs(rimDistance) <= NavGraph.HALF_FOOT + 2 &&
-            Math.abs(stepX) > Math.abs(stepY) && Math.abs(offset) > 1e-5 &&
-            Math.abs(offset) <= NavGraph.FLAT_TOL) {
-          const stepsY = Math.ceil(Math.abs(offset));
-          const startY = state.lens.y;
-          for (let j = 1; j <= stepsY; j++) {
-            if (!tryMicroStepLens(state, level, state.lens.x, startY + offset * j / stepsY, state.lens.t).ok) break;
+        // Gentle horizontal rim tolerance on continuous fixed ground:
+        // when dragging nearly horizontally with small vertical jitter (<= FLAT_TOL),
+        // smoothly steer lens.y toward the TRUE base floor height (never player.y inside a lens!)
+        // so inner and outer surfaces align flush before the circular rim crosses the foot.
+        let stepTargetX = state.lens.x + stepX;
+        let stepTargetY = state.lens.y + stepY;
+        const rimDist = Math.abs(Math.hypot(state.player.x - stepTargetX, baseFloorY - stepTargetY) - state.lens.r);
+        if (targetCloseToFloor && rimDist <= NavGraph.FOOT_W + 12) {
+          const dyToFloor = baseFloorY - state.lens.y;
+          if (Math.abs(dyToFloor) > 0.05) {
+            stepTargetY = state.lens.y + Math.sign(dyToFloor) * Math.min(Math.abs(dyToFloor), 0.5);
+          } else {
+            stepTargetY = baseFloorY;
           }
         }
 
-        // Try per-axis tangent sliding (自由镜受阻时可沿安全切向滑动)
+        const resFull = tryMicroStepLens(state, activeLv, stepTargetX, stepTargetY, state.lens.t, true);
+        if (resFull.ok) {
+          lastBlock = null;
+          continue;
+        }
+
+        // If the requested micro-step hit a small rim height mismatch on fixed flat ground,
+        // smoothly step lens.y onto baseFloorY before treating it as a block.
+        if (
+          targetCloseToFloor &&
+          Math.abs(state.lens.y - baseFloorY) <= NavGraph.FLAT_TOL + 0.5 &&
+          Math.abs(state.lens.y - baseFloorY) > 1e-4
+        ) {
+          const easeSteps = Math.max(1, Math.ceil(Math.abs(baseFloorY - state.lens.y) / 0.5));
+          const sy = state.lens.y;
+          const easeDy = baseFloorY - sy;
+          let eased = true;
+          for (let j = 1; j <= easeSteps; j++) {
+            const re = tryMicroStepLens(state, activeLv, state.lens.x, sy + (easeDy * j) / easeSteps, state.lens.t, false);
+            if (!re.ok) {
+              eased = false;
+              break;
+            }
+          }
+          if (eased) {
+            const retryX = tryMicroStepLens(state, activeLv, state.lens.x + stepX, state.lens.y, state.lens.t, true);
+            if (retryX.ok) {
+              lastBlock = null;
+              continue;
+            }
+          }
+        }
+
+        if (resFull.failureKind === "support_lost") {
+          const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+          const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, resFull.dropX, resFull.dropY);
+          if (dropRes.ok) {
+            const fallRes = handleSupportLoss(
+              state,
+              level,
+              activeLv,
+              state.dragPreSnapshot,
+              resFull.dropX,
+              resFull.dropY
+            );
+            return {
+              ok: true,
+              blocked: false,
+              startedFall: !!fallRes.startedFall,
+              autoRestored: false
+            };
+          }
+          // No valid lower platform -> clamp firm at safe micro-step L0 (do NOT bounce back to drag start!)
+          rollbackMicro(state, resFull.prevLens, resFull.prevPlayer, resFull.prevCarry);
+          lastBlock = {
+            kind: "lack_support",
+            reason: resFull.reason,
+            rimPoint: resFull.rimPoint
+          };
+        } else {
+          lastBlock = {
+            kind: "low_ceiling",
+            reason: resFull.reason,
+            rimPoint: resFull.rimPoint
+          };
+        }
+
+        // Allow safe tangent sliding along the unblocked axis while preserving block feedback!
         let slid = false;
         if (Math.abs(stepX) > 1e-4) {
-          const rx = tryMicroStepLens(state, level, state.lens.x + stepX, state.lens.y, state.lens.t);
+          const rx = tryMicroStepLens(state, activeLv, state.lens.x + stepX, state.lens.y, state.lens.t, false);
           if (rx.ok) slid = true;
         }
-        if (!slid && Math.abs(stepY) > 1e-4) {
-          const ry = tryMicroStepLens(state, level, state.lens.x, state.lens.y + stepY, state.lens.t);
+        if (!slid && Math.abs(stepY) > 1e-4 && !targetCloseToFloor) {
+          const ry = tryMicroStepLens(state, activeLv, state.lens.x, state.lens.y + stepY, state.lens.t, false);
           if (ry.ok) slid = true;
         }
-        if (!slid) {
-          state.feedback.conflict = {
-            reason: resFull.reason,
-            rimPoint: resFull.rimPoint,
-            highlightPlayer: true
-          };
-          break;
-        }
+        if (!slid) break;
+      }
+
+      if (lastBlock && Math.hypot(clampedX - state.lens.x, clampedY - state.lens.y) > 0.6) {
+        state.feedback.conflict = {
+          kind: lastBlock.kind,
+          reason: lastBlock.reason,
+          rimPoint: lastBlock.rimPoint,
+          pullTarget: { x: clampedX, y: clampedY },
+          highlightPlayer: true
+        };
       }
     }
 
     rebuildDerived(state, level);
+    refreshSupportState(state);
     state.feedback.snapPreview = computeSnapCandidate(state, level);
     return { ok: true, blocked: !!state.feedback.conflict };
   }
 
   function endLensDrag(state, level) {
+    if (state.dragTerminated) {
+      state.dragTerminated = false;
+      return { ok: true, snapped: false, terminatedEarly: true };
+    }
     if (!state.lens.dragging) return { ok: false };
-    // Apply +-6px release snap if a valid snap candidate exists (max 12px lens correction)
+
+    const priorConflict = state.feedback.conflict ? cloneData(state.feedback.conflict) : null;
+    if (priorConflict) delete priorConflict.pullTarget;
+
     let snapped = false;
     const cand = computeSnapCandidate(state, level);
     if (cand && cand.dist > 1e-6 && cand.dist <= 12.01) {
       updateLensDrag(state, level, cand.x, cand.y);
-      snapped = Math.hypot(state.lens.x - cand.x, state.lens.y - cand.y) < 1e-5;
+      snapped = Math.hypot(state.lens.x - cand.x, state.lens.y - cand.y) < 1e-4;
+    }
+
+    if (state.dragTerminated) {
+      state.dragTerminated = false;
+      return { ok: true, snapped: false, terminatedEarly: true };
+    }
+
+    if (!snapped && priorConflict && !state.feedback.conflict) {
+      state.feedback.conflict = priorConflict;
+    } else if (state.feedback.conflict && state.feedback.conflict.pullTarget) {
+      delete state.feedback.conflict.pullTarget;
     }
 
     rebuildDerived(state, level);
+    refreshSupportState(state);
     state.feedback.snapPreview = computeSnapCandidate(state, level);
 
     state.lens.dragging = false;
-    state.passiveStandY = null;
-    // Only commit history entry if lens or player actually changed vs dragPreSnapshot
+    state.dragCarry = null;
+
     if (state.dragPreSnapshot) {
       const moved =
-        Math.hypot(state.lens.x - state.dragPreSnapshot.lens.x, state.lens.y - state.dragPreSnapshot.lens.y) > 1e-6 ||
+        Math.hypot(state.lens.x - state.dragPreSnapshot.lens.x, state.lens.y - state.dragPreSnapshot.lens.y) > 1e-5 ||
         Math.hypot(state.player.x - state.dragPreSnapshot.player.x, state.player.y - state.dragPreSnapshot.player.y) >
-          1e-6;
+          1e-5;
       if (moved) {
-        state.history.push(state.dragPreSnapshot);
-        if (state.history.length > 80) state.history.shift();
+        pushSnapshotToHistory(state, state.dragPreSnapshot);
       }
       state.dragPreSnapshot = null;
     }
@@ -1865,12 +2857,11 @@ button { touch-action: manipulation; }
 
   // ---------------- +-6px True-Connectivity Snap Solver ----------------
   function computeSnapCandidate(state, level) {
-    level = roomLevel(level, state.room);
-    if (!Optics.isLiveActive(state.lens)) return null;
+    const activeLv = roomLevel(level, state.room);
+    if (!Optics.isLiveActive(state.lens) || state.player.falling) return null;
 
-    // Check if current lens position ALREADY has live rim connections at zero error
-    const currStars = state.navGraph ? state.navGraph.rimConnections.filter(st => st.exact) : [];
-    const mount = getMountById(level, state.lens.mountId);
+    const currStars = state.navGraph ? state.navGraph.rimConnections.filter((st) => st.exact) : [];
+    const mount = getMountById(activeLv, state.lens.mountId);
     const candidates = [];
 
     if (currStars.length > 0) {
@@ -1892,15 +2883,13 @@ button { touch-action: manipulation; }
       const maxDt = 12 / railLen;
       const testTs = new Set();
 
-      // Analytical Y alignment points along rail: Ly_exact = (yOut - M * yBase) / (1 - M)
       if (Math.abs(1 - M) > 1e-5) {
-        const yVals = collectLevelElevations(level);
+        const yVals = collectLevelElevations(activeLv);
         for (const yOut of yVals) {
           for (const yBase of yVals) {
             const yInNow = Ly + M * (yBase - Ly);
             if (Math.abs(yInNow - yOut) <= NavGraph.FLAT_TOL + 1e-6) {
               const lyExact = (yOut - M * yBase) / (1 - M);
-              // Project (Lx, lyExact) onto rail
               const p = Optics.projectPointToRail(mount, Lx, lyExact);
               testTs.add(p.t);
             }
@@ -1908,10 +2897,8 @@ button { touch-action: manipulation; }
         }
       }
 
-      // Only horizontal tracks need to search laterally for a contact.
-      // Never promote a merely close vertical join to an exact one.
       if (mount.y1 === mount.y2) {
-        for (const x of contactCentersX(state.lens, level, Ly)) {
+        for (const x of contactCentersX(state.lens, activeLv, Ly)) {
           testTs.add(Optics.projectPointToRail(mount, x, Ly).t);
         }
       }
@@ -1921,16 +2908,15 @@ button { touch-action: manipulation; }
         const pt = Optics.getRailPoint(mount, tc);
         const dist = Math.hypot(pt.x - Lx, pt.y - Ly);
         if (dist > 12.01) continue;
-        const check = simulateSnapSafetyAndStars(state, level, pt.x, pt.y, pt.t);
+        const check = simulateSnapSafetyAndStars(state, activeLv, pt.x, pt.y, pt.t);
         if (check.ok && check.stars.length > 0) {
           candidates.push({ x: pt.x, y: pt.y, t: pt.t, dist, stars: check.stars });
         }
       }
     } else {
-      // Free handheld 2D snap candidates within <= 12px correction radius
-      const dySet = new Set();
+      const dySet = new Set([0]);
       if (Math.abs(1 - M) > 1e-5) {
-        const yVals = collectLevelElevations(level);
+        const yVals = collectLevelElevations(activeLv);
         for (const yOut of yVals) {
           for (const yBase of yVals) {
             const yInNow = Ly + M * (yBase - Ly);
@@ -1945,11 +2931,11 @@ button { touch-action: manipulation; }
       }
 
       for (const dy of dySet) {
-        for (const x of contactCentersX(state.lens, level, Ly + dy)) {
+        for (const x of contactCentersX(state.lens, activeLv, Ly + dy)) {
           const dx = x - Lx;
           const dist = Math.hypot(dx, dy);
           if (dist > 12.01 || (dx === 0 && dy === 0)) continue;
-          const check = simulateSnapSafetyAndStars(state, level, Lx + dx, Ly + dy, state.lens.t);
+          const check = simulateSnapSafetyAndStars(state, activeLv, Lx + dx, Ly + dy, state.lens.t);
           if (check.ok && check.stars.length > 0) {
             candidates.push({ x: Lx + dx, y: Ly + dy, t: state.lens.t, dist, stars: check.stars });
           }
@@ -1959,7 +2945,6 @@ button { touch-action: manipulation; }
 
     if (candidates.length === 0) return null;
 
-    // Prefer more connected stars (e.g. bridging both rims in 3-1) or minimum correction distance
     candidates.sort((a, b) => {
       if (b.stars.length !== a.stars.length) return b.stars.length - a.stars.length;
       return a.dist - b.dist;
@@ -1968,15 +2953,15 @@ button { touch-action: manipulation; }
     return candidates[0];
   }
 
-  // Exact lateral contacts, including fractional mouse/touch coordinates.
-  // At a rim the base edge is one half-chord from the lens center.
-  // A magnified edge needs only halfChord / m in source coordinates.
   function contactCentersX(lens, level, ly) {
     const xs = new Set([lens.x]);
     for (const rect of level.solids) {
       if (rect.disabled || rect.nonWalkable) continue;
       const top = lens.m > 0 ? rect.y : rect.y + rect.h;
-      for (const [y, scale] of [[rect.y, 1], [ly + lens.m * (top - ly), lens.m]]) {
+      for (const [y, scale] of [
+        [rect.y, 1],
+        [ly + lens.m * (top - ly), lens.m]
+      ]) {
         const chord = Optics.circleChordAtY(0, ly, lens.r, y);
         if (!chord) continue;
         for (const edge of [rect.x, rect.x + rect.w]) {
@@ -1999,78 +2984,101 @@ button { touch-action: manipulation; }
     return Array.from(s);
   }
 
-  function simulateSnapSafetyAndStars(state, level, tx, ty, tt) {
+  // Snapping only helps align seams; it must never skip gaps or trigger support-loss drops!
+  function simulateSnapSafetyAndStars(state, activeLv, tx, ty, tt) {
     const clone = {
       won: state.won,
+      room: state.room,
       player: cloneData(state.player),
       lens: cloneData(state.lens),
       stamp: cloneData(state.stamp),
       feedback: {},
-      passiveStandY: state.passiveStandY ?? state.player.y,
+      dragCarry: state.dragCarry ? cloneData(state.dragCarry) : null,
       navGraph: null
     };
-    const mount = getMountById(level, clone.lens.mountId);
-    const stride = mount && mount.kind === "rail" ? 0.8 : 1;
-    const steps = Math.max(1, Math.ceil(Math.hypot(tx - clone.lens.x, ty - clone.lens.y) / stride));
+    const steps = Math.max(1, Math.ceil(Math.hypot(tx - clone.lens.x, ty - clone.lens.y) / 0.5));
     const sx = clone.lens.x;
     const sy = clone.lens.y;
     const st = clone.lens.t;
 
     for (let i = 1; i <= steps; i++) {
       const r = i / steps;
-      const res = tryMicroStepLens(clone, level, sx + (tx - sx) * r, sy + (ty - sy) * r, st + (tt - st) * r);
+      const res = tryMicroStepLens(clone, activeLv, sx + (tx - sx) * r, sy + (ty - sy) * r, st + (tt - st) * r, false);
       if (!res.ok) return { ok: false, stars: [] };
     }
-    const g = NavGraph.buildNavGraph(clone, level);
-    return { ok: true, stars: g.rimConnections.filter(st => st.exact) };
+    const g = NavGraph.buildNavGraph(clone, activeLv);
+    return { ok: true, stars: g.rimConnections.filter((st) => st.exact) };
   }
 
-  // ---------------- Discrete Two-Step Rack & Socket Operations ----------------
-  function rackLens(state, level) {
-    level = roomLevel(level, state.room);
-    if (state.lens.inRack || state.won) return { ok: false, reason: "透镜已在镜架上" };
+  // ---------------- Discrete Rack & Socket Operations (With Support-Loss Drop!) ----------------
+  function applyDiscreteLensChange(state, level, nextLensProps) {
+    const activeLv = roomLevel(level, state.room);
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
+    }
 
-    if (state.lens.dragging) return { ok: false, reason: "请先结束拖动" };
-
-    // Pre-simulate removing live lens without moving across the scene
+    const preSnap = makeSnapshot(state);
+    const testLens = { ...state.lens, ...nextLensProps, dragging: false };
     const testState = {
-      lens: { ...state.lens, inRack: true, mountId: null },
+      lens: testLens,
       stamp: state.stamp
     };
-    const testGraph = NavGraph.buildNavGraph(testState, level);
+    const testGraph = NavGraph.buildNavGraph(testState, activeLv);
     const safeNode = NavGraph.findStandingNode(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
 
-    if (!safeNode) {
+    if (safeNode) {
+      pushSnapshotToHistory(state, preSnap);
+      Object.assign(state.lens, testLens);
+      state.player.y = safeNode.y;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      state.navGraph = testGraph;
+      refreshSupportState(state);
+      state.feedback.conflict = null;
+      state.feedback.blockedMarker = null;
+      state.feedback.snapPreview = computeSnapCandidate(state, level);
+      checkVictory(state, level);
+      return { ok: true, startedFall: false };
+    }
+
+    // Check if floor still exists under feet -> head/body crushed by solid (e.g. dwarf doorway!)
+    const rawTread = NavGraph.hasRawFootTreadAt(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+    const testY = rawTread ? rawTread.y : state.player.y;
+    const bodyClear = NavGraph.bodyBoxClearAt(state.player.x, testY, testState, activeLv);
+    if (rawTread || !bodyClear) {
+      const hit = diagnoseHeadOrBodyBlock(state.player.x, testY, testState, activeLv);
       state.feedback.conflict = {
-        reason: "无法收镜回架：学徒正站在镜中支撑或矮门内，请先走到镜外安全地面",
-        rimPoint: { x: state.player.x, y: state.player.y },
+        kind: "low_ceiling",
+        reason: nextLensProps.inRack
+          ? "无法收镜：撤去透镜后梁底或墙体会压住学徒"
+          : "无法在此处装镜：成像后的实体会压住学徒",
+        rimPoint: hit,
         highlightPlayer: true
       };
       return { ok: false, reason: state.feedback.conflict.reason };
     }
 
-    pushHistory(state);
-    state.player.walking = false;
-    state.player.waypoints = [];
-    state.lens.inRack = true;
-    state.lens.mountId = null;
-    state.lens.dragging = false;
-    state.player.y = safeNode.y;
-    state.player.anchor = null;
-    state.player.passiveInsideLive = false;
-    state.feedback.conflict = null;
-    state.feedback.snapPreview = null;
-    rebuildDerived(state, level);
-    return { ok: true };
+    // Support disappeared without body crush -> attempt vertical drop (e.g. 撤桥下落)!
+    Object.assign(state.lens, testLens);
+    const fallRes = handleSupportLoss(state, level, activeLv, preSnap, state.player.x, state.player.y);
+    return fallRes;
+  }
+
+  function rackLens(state, level) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可收镜" };
+    if (state.lens.inRack || state.won) return { ok: false, reason: "透镜已在镜架上" };
+    if (state.lens.dragging) return { ok: false, reason: "请先结束拖动" };
+
+    return applyDiscreteLensChange(state, level, { inRack: true, mountId: null });
   }
 
   function mountLens(state, level, mountId, customX, customY) {
-    level = roomLevel(level, state.room);
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换架" };
     if (!state.lens.inRack || state.won) {
       return { ok: false, reason: "请先点【回架】收起当前活镜，再装入目标位置" };
     }
 
-    const mount = getMountById(level, mountId);
+    const activeLv = roomLevel(level, state.room);
+    const mount = getMountById(activeLv, mountId);
     let mx = customX !== undefined ? customX : state.lens.x;
     let my = customY !== undefined ? customY : state.lens.y;
     let mt = 0;
@@ -2085,38 +3093,13 @@ button { touch-action: manipulation; }
       if (customY === undefined) my = mount.defaultY !== undefined ? mount.defaultY : 200;
     }
 
-    // Pre-simulate discrete appearance (passive sweep rule: does not drag player, must stay safe!)
-    const testState = {
-      lens: { ...state.lens, inRack: false, mountId, x: mx, y: my, t: mt },
-      stamp: state.stamp
-    };
-    const testGraph = NavGraph.buildNavGraph(testState, level);
-    const safeNode = NavGraph.findStandingNode(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
-
-    if (!safeNode) {
-      state.feedback.conflict = {
-        reason: "无法在此处落镜：会切断学徒脚下支撑或压低净空",
-        rimPoint: { x: state.player.x, y: state.player.y },
-        highlightPlayer: true
-      };
-      return { ok: false, reason: state.feedback.conflict.reason };
-    }
-
-    pushHistory(state);
-    state.player.walking = false;
-    state.player.waypoints = [];
-    state.lens.inRack = false;
-    state.lens.mountId = mountId;
-    state.lens.x = mx;
-    state.lens.y = my;
-    state.lens.t = mt;
-    state.player.y = safeNode.y;
-    state.player.anchor = null; // Passive sweep on mount: unanchored until active walk/click!
-    state.feedback.conflict = null;
-    rebuildDerived(state, level);
-    refreshPassiveFlag(state);
-    state.feedback.snapPreview = computeSnapCandidate(state, level);
-    return { ok: true };
+    return applyDiscreteLensChange(state, level, {
+      inRack: false,
+      mountId,
+      x: mx,
+      y: my,
+      t: mt
+    });
   }
 
   // ---------------- 60Hz Simulation Step ----------------
@@ -2127,62 +3110,167 @@ button { touch-action: manipulation; }
       state.feedback.clickRipple.age += dt;
       if (state.feedback.clickRipple.age > 0.75) state.feedback.clickRipple = null;
     }
+    if (state.feedback.dropCue) {
+      state.feedback.dropCue.age += dt;
+      if (state.feedback.dropCue.age > 0.85) state.feedback.dropCue = null;
+    }
+    if (state.player.landedTimer > 0) {
+      state.player.landedTimer = Math.max(0, state.player.landedTimer - dt);
+    }
 
     if (!state.player.walking || state.player.waypoints.length === 0) {
       state.player.walking = false;
+      state.player.falling = false;
       return;
     }
 
-    let rem = WALK_SPEED * dt;
-    while (rem > 1e-4 && state.player.waypoints.length > 0) {
+    let remTime = dt;
+    while (remTime > 1e-6 && state.player.waypoints.length > 0) {
       const wp = state.player.waypoints[0];
+      const isFallPhase = wp.kind === "stepOut" || wp.kind === "fall";
+      state.player.falling = isFallPhase;
+
+      const speed = wp.kind === "fall" ? FALL_SPEED : WALK_SPEED;
       const dx = wp.x - state.player.x;
       const dy = wp.y - state.player.y;
       const dist = Math.hypot(dx, dy);
+      const maxMove = speed * remTime;
 
-      if (Math.abs(dx) > 0.2) state.player.facing = dx > 0 ? 1 : -1;
+      if (wp.kind !== "fall" && Math.abs(dx) > 0.2) {
+        state.player.facing = dx > 0 ? 1 : -1;
+      }
 
-      if (dist <= rem) {
+      if (dist <= maxMove + 1e-6) {
         state.player.x = wp.x;
         state.player.y = wp.y;
-        rem -= dist;
+        remTime -= dist / speed;
+        const finishedKind = wp.kind;
         state.player.waypoints.shift();
 
-        // Update lastSafeStand whenever resting on a valid node
-        if (NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0)) {
+        if (finishedKind === "fall") {
+          state.player.falling = false;
+          state.player.landedTimer = 0.22;
+          state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+          refreshSupportState(state);
+          state.feedback.snapPreview = computeSnapCandidate(state, level);
+        } else if (
+          finishedKind !== "stepOut" &&
+          NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0)
+        ) {
           state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
         }
       } else {
-        // Interpolate: horizontal walk, or smooth step climb near riser
-        const r = rem / dist;
+        const r = maxMove / dist;
         state.player.x += dx * r;
         state.player.y += dy * r;
         if (wp.kind === "walk" && NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0)) {
           state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
         }
-        rem = 0;
+        remTime = 0;
       }
     }
 
-    if (state.player.waypoints.length === 0) {
+    // Update falling lock if next queued waypoint immediately begins stepOut/fall
+    if (state.player.waypoints.length > 0) {
+      const nextKind = state.player.waypoints[0].kind;
+      state.player.falling = nextKind === "stepOut" || nextKind === "fall";
+    } else {
       state.player.walking = false;
+      state.player.falling = false;
       state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
-      // Active arrival inside live lens binds anchor!
-      bindActiveAnchorIfInsideLive(state);
+      refreshSupportState(state);
+      state.feedback.snapPreview = computeSnapCandidate(state, level);
       checkVictory(state, level);
     }
   }
 
-  function checkVictory(state, level) {
-    if (state.won || state.player.walking || state.room !== (level.goal.room ?? 0)) return false;
-    level = roomLevel(level, state.room);
-    const stand = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0);
-    if (!stand) return false;
+  // ---------------- Visible Goal Threshold & Victory Check ----------------
+  /**
+   * Returns all valid, visible, unobstructed goal door thresholds in the specified room:
+   * - Original door threshold (when outside active live lens)
+   * - Imaged door threshold inside active live lens (when threshold itself lies inside circle!)
+   * Rejects doors where only the top arch is visible or where a solid occludes the threshold.
+   */
+  function getVisibleGoalThresholds(state, level, graphOverride) {
+    const goalRoom = level.goal.room ?? 0;
+    if (state.room !== goalRoom) return [];
 
-    const mapped = Optics.screenToBase(state.player.x, state.player.y - 1.0, state.lens, state.stamp);
-    if (Math.abs(mapped.x - level.goal.x) <= 16 && Math.abs(mapped.y - level.goal.y) <= 12) {
-      // Also verify full 46px doorway clearance at player's actual screen position
-      if (NavGraph.bodyBoxClearAt(state.player.x, state.player.y, state, level)) {
+    const activeLv = roomLevel(level, goalRoom);
+    const g = graphOverride || state.navGraph || NavGraph.buildNavGraph(state, activeLv);
+    const gx = level.goal.x;
+    const gy = level.goal.y;
+    const candidates = [];
+
+    // 1. Base 1x goal threshold (visible only when threshold is NOT covered by active live lens)
+    if (!isPointInsideLive(gx, gy - 0.5, state.lens)) {
+      candidates.push({ x: gx, y: gy, scale: 1.0, layer: "base" });
+    }
+
+    // 2. Live-lens imaged goal threshold (both convex and concave!)
+    if (Optics.isLiveActive(state.lens)) {
+      const L = state.lens;
+      const sx = L.x + L.m * (gx - L.x);
+      const sy = L.y + L.m * (gy - L.y);
+      // Threshold center must actually lie inside the lens circle (not clipped off leaving only door top!)
+      if (Math.hypot(sx - L.x, sy - L.y) <= L.r - 1.0) {
+        candidates.push({ x: sx, y: sy, scale: Math.abs(L.m), layer: "live" });
+      }
+    }
+
+    const valid = [];
+    for (const c of candidates) {
+      if (c.x < 0 || c.x > Optics.LOGIC_W || c.y < 0 || c.y > Optics.LOGIC_H) continue;
+
+      // Threshold must NOT be buried/occluded by solids just above threshold line!
+      const halfSpan = Math.min(10, 12 * c.scale);
+      const hCheck = Math.max(4, 14 * Math.min(1, c.scale));
+      let occluded = false;
+      for (const ox of [-halfSpan * 0.5, 0, halfSpan * 0.5]) {
+        if (Optics.isVerticalColumnBlocked(c.x + ox, c.y - hCheck, c.y - 0.2, state, activeLv)) {
+          occluded = true;
+          break;
+        }
+      }
+      if (occluded) continue;
+
+      // There must be a walkable standing node at threshold elevation (within FLAT_TOL) containing threshold
+      const floorNode = g.nodes.find(
+        (n) => Math.abs(n.y - c.y) <= NavGraph.FLAT_TOL + 0.5 && c.x >= n.sx1 + 1.0 && c.x <= n.sx2 - 1.0
+      );
+      if (!floorNode) continue;
+
+      valid.push({
+        x: c.x,
+        y: floorNode.y,
+        rawY: c.y,
+        scale: c.scale,
+        layer: c.layer,
+        nodeId: floorNode.id,
+        tolX: Math.min(24, Math.max(12, 16 * c.scale))
+      });
+    }
+    return valid;
+  }
+
+  function checkVictory(state, level) {
+    if (
+      state.won ||
+      state.player.walking ||
+      state.player.falling ||
+      state.lens.dragging ||
+      state.room !== (level.goal.room ?? 0)
+    ) {
+      return false;
+    }
+
+    const activeLv = roomLevel(level, state.room);
+    const stand = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 2.5);
+    if (!stand) return false;
+    if (!NavGraph.bodyBoxClearAt(state.player.x, state.player.y, state, activeLv)) return false;
+
+    const thresholds = getVisibleGoalThresholds(state, level, state.navGraph);
+    for (const th of thresholds) {
+      if (th.nodeId === stand.id && Math.abs(state.player.x - th.x) <= th.tolX) {
         state.won = true;
         return true;
       }
@@ -2192,6 +3280,7 @@ button { touch-action: manipulation; }
 
   return {
     WALK_SPEED,
+    FALL_SPEED,
     getMountById,
     roomLevel,
     findPassage,
@@ -2202,6 +3291,8 @@ button { touch-action: manipulation; }
     undo,
     restart,
     rebuildDerived,
+    refreshSupportState,
+    isLensLocked,
     clickSurface,
     beginLensDrag,
     cancelLensDrag,
@@ -2211,13 +3302,14 @@ button { touch-action: manipulation; }
     rackLens,
     mountLens,
     step,
+    getVisibleGoalThresholds,
     checkVictory
   };
 });
 
 </script>
   <script>
-// Minimalist Geometric Wireframe Renderer & G-Key Debug Overlay
+// Minimalist Geometric Wireframe Renderer v3.0 & G-Key Debug Overlay
 (function (root) {
   "use strict";
 
@@ -2225,13 +3317,130 @@ button { touch-action: manipulation; }
   const W = Optics.LOGIC_W;
   const H = Optics.LOGIC_H;
 
+  function drawSolidGeometry(ctx, r, insideLens) {
+    const isPlatform = Optics.resolveSolidTerrain(r) === "platform";
+
+    if (isPlatform) {
+      // Independent platform: distinct floating slab contour + local module tick marks that move with the slab
+      ctx.fillStyle = insideLens ? "#e7dcc4" : "#ece3d0";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = insideLens ? 1.15 : 1.75;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      // Distinct end-cap brackets on left and right ends
+      const capInset = Math.min(4, r.w * 0.15);
+      if (r.w >= 16 && r.h >= 8) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(27, 27, 27, 0.55)";
+        ctx.lineWidth = insideLens ? 0.9 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(r.x + capInset, r.y + 1.5);
+        ctx.lineTo(r.x + capInset, r.y + r.h - 1.5);
+        ctx.moveTo(r.x + r.w - capInset, r.y + 1.5);
+        ctx.lineTo(r.x + r.w - capInset, r.y + r.h - 1.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Platform-local module tick marks (刻痕随平台一起移动)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(r.x, r.y, r.w, r.h);
+      ctx.clip();
+      ctx.strokeStyle = "#6e4918";
+      ctx.lineWidth = insideLens ? 1.0 : 1.3;
+      const tickH = Math.min(7, Math.max(3, r.h * 0.45));
+      ctx.beginPath();
+      for (let tx = r.x + 12; tx <= r.x + r.w - 10; tx += 20) {
+        ctx.moveTo(tx, r.y);
+        ctx.lineTo(tx, r.y + tickH);
+      }
+      // Subtle center notch for clear motion tracking
+      const midX = r.x + r.w * 0.5;
+      ctx.moveTo(midX - 3, r.y + Math.min(r.h * 0.5, 6));
+      ctx.lineTo(midX + 3, r.y + Math.min(r.h * 0.5, 6));
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Fixed terrain: unified ground/wall mass.
+      // Diagonal reference hatching is drawn in a dedicated screen-space pass
+      // so fixed-ground texture NEVER slides when the lens moves!
+      ctx.fillStyle = insideLens ? "#efece4" : "#f2f0ea";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = insideLens ? 1.0 : 1.6;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+  }
+
+  /**
+   * Draws fixed-terrain diagonal reference hatching strictly in screen space
+   * (x_screen + y_screen = 12 * k). Both outside and inside the lens circle,
+   * hatch lines remain completely anchored to the paper when the lens moves,
+   * giving immediate visual contrast against independent platform ticks that move with the slab.
+   */
+  function drawFixedTerrainHatchScreenSpace(ctx, state, level, insideLens) {
+    const activeLv = level.backRoom ? root.OA.WorldState.roomLevel(level, state.room) : level;
+    const L = insideLens ? state.lens : null;
+    if (insideLens && !Optics.isLiveActive(L)) return;
+
+    const spacing = 12;
+    ctx.save();
+    ctx.strokeStyle = "rgba(27, 27, 27, 0.14)";
+    ctx.lineWidth = 1;
+
+    for (const r of activeLv.solids) {
+      if (r.disabled || Optics.resolveSolidTerrain(r) === "platform") continue;
+
+      let sx1 = r.x;
+      let sy1 = r.y;
+      let sx2 = r.x + r.w;
+      let sy2 = r.y + r.h;
+      if (L) {
+        sx1 = L.x + L.m * (r.x - L.x);
+        sy1 = L.y + L.m * (r.y - L.y);
+        sx2 = L.x + L.m * (r.x + r.w - L.x);
+        sy2 = L.y + L.m * (r.y + r.h - L.y);
+      }
+
+      const x0 = Math.max(0, Math.min(sx1, sx2));
+      const x1 = Math.min(W, Math.max(sx1, sx2));
+      const topY = Math.min(sy1, sy2);
+      const botY = Math.max(sy1, sy2);
+      const y0 = Math.max(0, topY);
+      const y1 = Math.min(H, Math.min(botY, topY + 28));
+      if (x1 <= x0 || y1 <= y0) continue;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      ctx.clip();
+
+      // Anchor every line strictly to screen coordinates (x + y = k * spacing)
+      const cMin = Math.floor((x0 + y0) / spacing) * spacing;
+      const cMax = Math.ceil((x1 + y1) / spacing) * spacing;
+      ctx.beginPath();
+      for (let c = cMin; c <= cMax; c += spacing) {
+        ctx.moveTo(c - y0, y0);
+        ctx.lineTo(c - y1, y1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawWireframeWorld(ctx, state, level, insideLens, blind) {
-    // 1. Clean high-contrast background
+    // 1. Clean warm notebook paper background
     ctx.fillStyle = insideLens ? "#f7f3e8" : "#fcfbf8";
     ctx.fillRect(-W, -H, W * 3, H * 3);
 
-    // 20px geometric scale grid inside lens (and subtle 40px base reference)
-    ctx.strokeStyle = insideLens ? "rgba(166, 109, 38, 0.22)" : "rgba(0, 0, 0, 0.055)";
+    // Subtle paper grid
+    ctx.strokeStyle = insideLens ? "rgba(166, 109, 38, 0.2)" : "rgba(0, 0, 0, 0.05)";
     ctx.lineWidth = insideLens ? 0.6 : 1;
     const step = insideLens ? 20 : 40;
     ctx.beginPath();
@@ -2246,63 +3455,42 @@ button { touch-action: manipulation; }
     ctx.stroke();
 
     if (level.backRoom) {
-      // Hint at the other room without drawing its markers, exit or footing.
+      // Faint contour of the inactive scene
       const inactive = state.room ? level : level.backRoom;
       ctx.save();
-      ctx.strokeStyle = "rgba(33, 89, 121, .28)";
-      ctx.lineWidth = insideLens ? 0.8 : 1.4;
+      ctx.strokeStyle = "rgba(33, 89, 121, .26)";
+      ctx.lineWidth = insideLens ? 0.8 : 1.35;
       ctx.setLineDash([6, 6]);
-      for (const r of inactive.solids) ctx.strokeRect(r.x, r.y, r.w, r.h);
+      for (const r of inactive.solids) {
+        if (!r.disabled) ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
       ctx.restore();
       level = root.OA.WorldState.roomLevel(level, state.room);
     }
 
-    // 2. Solids as crisp geometric wireframe blocks with diagonal hatching
-    for (const r of level.solids) {
-      ctx.fillStyle = insideLens ? "#efece4" : "#f2f0ea";
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-
-      ctx.strokeStyle = "#1b1b1b";
-      ctx.lineWidth = insideLens ? 1.0 : 1.6;
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-
-      // Subtle architectural cross-hatch lines near top edge for instant surface legibility
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(r.x, r.y, r.w, Math.min(r.h, 28));
-      ctx.clip();
-      ctx.strokeStyle = "rgba(27, 27, 27, 0.14)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      const xStart = Math.max(-500, r.x - 30);
-      const xEnd = Math.min(W + 500, r.x + r.w + 30);
-      for (let hx = xStart; hx <= xEnd; hx += 12) {
-        ctx.moveTo(hx, r.y);
-        ctx.lineTo(hx - 14, r.y + 18);
-      }
-      ctx.stroke();
-      ctx.restore();
+    // 2. Goal Door Wireframe (drawn BEFORE solids so solids occluding threshold visibly cover it!)
+    if ((level.goal.room ?? 0) === state.room) {
+      drawGoalWireframe(ctx, level.goal.x, level.goal.y);
     }
 
-    // 3. Level reference markers (rest zone, crosshair rivet on lift stone, labels)
+    // 3. Solids (Fixed Terrain vs Independent Platform)
+    for (const r of level.solids) {
+      if (r.disabled) continue;
+      drawSolidGeometry(ctx, r, insideLens);
+    }
+
+    // 4. Optional level reference markers (text suppressed inside lens and in blind mode; keep visuals minimal)
     if (level.markers) {
       for (const m of level.markers) {
         if (m.kind === "zone") {
           ctx.save();
           ctx.strokeStyle = "#3a6b4c";
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
           ctx.moveTo(m.x1, m.y - 2);
           ctx.lineTo(m.x2, m.y - 2);
           ctx.stroke();
-          ctx.setLineDash([]);
-          if (!insideLens && !blind) {
-            ctx.fillStyle = "#3a6b4c";
-            ctx.font = '12px "Microsoft YaHei", sans-serif';
-            ctx.textAlign = "center";
-            ctx.fillText(m.label, (m.x1 + m.x2) * 0.5, m.y + 22);
-          }
           ctx.restore();
         } else if (m.kind === "crosshair") {
           ctx.save();
@@ -2314,37 +3502,49 @@ button { touch-action: manipulation; }
           ctx.lineTo(m.x + 7, m.y + 6);
           ctx.stroke();
           ctx.restore();
-        } else if (m.kind === "label" && !insideLens && !blind) {
-          ctx.save();
-          ctx.fillStyle = "#66635c";
-          ctx.font = '12px "Microsoft YaHei", sans-serif';
-          ctx.textAlign = "center";
-          ctx.fillText(m.label, m.x, m.y);
-          ctx.restore();
         }
       }
-    }
-
-    // 4. Goal Door Wireframe
-    if ((level.goal.room ?? 0) === state.room) {
-      drawGoalWireframe(ctx, level.goal.x, level.goal.y);
     }
   }
 
   function drawGoalWireframe(ctx, gx, gy) {
     ctx.save();
     ctx.translate(gx, gy);
+    ctx.fillStyle = "rgba(255, 244, 214, 0.55)";
     ctx.strokeStyle = "#1b1b1b";
     ctx.lineWidth = 2;
-    ctx.strokeRect(-16, -52, 32, 52);
+
     ctx.beginPath();
-    ctx.arc(0, -52, 16, Math.PI, 0);
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(-16, -36);
+    ctx.arc(0, -36, 16, Math.PI, 0);
+    ctx.lineTo(16, 0);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#1b1b1b";
-    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText("终", 0, -26);
+    // Distinct threshold bar (原门与小门共享同一种门槛和标志)
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-19, -1);
+    ctx.lineTo(19, -1);
+    ctx.stroke();
+
+    // Wordless 4-point star emblem inside arch
+    ctx.fillStyle = "#c48422";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -37);
+    ctx.lineTo(3, -27);
+    ctx.lineTo(11, -24);
+    ctx.lineTo(3, -21);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(-3, -21);
+    ctx.lineTo(-11, -24);
+    ctx.lineTo(-3, -27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2355,7 +3555,6 @@ button { touch-action: manipulation; }
       const isMountedHere = !state.lens.inRack && state.lens.mountId === m.id;
 
       ctx.save();
-      // Double-line brass rail track
       ctx.strokeStyle = isMountedHere ? "#8c5c1f" : "#8b867b";
       ctx.lineWidth = 6;
       ctx.lineCap = "round";
@@ -2371,7 +3570,6 @@ button { touch-action: manipulation; }
       ctx.lineTo(m.x2, m.y2);
       ctx.stroke();
 
-      // End stops
       [
         [m.x1, m.y1],
         [m.x2, m.y2]
@@ -2382,26 +3580,19 @@ button { touch-action: manipulation; }
         ctx.fill();
       });
 
-      // Socket mount point (clickable when lens is in rack!)
       const sx = m.socketX !== undefined ? m.socketX : m.x1;
       const sy = m.socketY !== undefined ? m.socketY : m.y1;
       ctx.fillStyle = state.lens.inRack ? "#fff3d6" : "#fff";
       ctx.strokeStyle = state.lens.inRack ? "#a66d26" : "#1b1b1b";
       ctx.lineWidth = state.lens.inRack ? 2.5 : 1.5;
       ctx.beginPath();
-      ctx.arc(sx, sy, 12, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      ctx.fillStyle = "#1b1b1b";
-      ctx.font = '11px "Microsoft YaHei", sans-serif';
-      ctx.textAlign = "center";
-      ctx.fillText(m.label || m.id, sx, sy - 18);
       ctx.restore();
     }
   }
 
-  // Passage frames stay in screen space even when covered by the lens.
   function drawPassages(ctx, state, level) {
     if (!level.backRoom || !level.passages?.length) return;
     const ready = root.OA.WorldState.findPassage(state, level);
@@ -2427,140 +3618,322 @@ button { touch-action: manipulation; }
     }
   }
 
-  function drawApprentice(ctx, state) {
-    const p = state.player;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-
-    // Anchor / Passive Sweep foot indicator
-    if (p.anchor) {
-      // Solid short copper line under feet = Actively Boarded
-      ctx.strokeStyle = "#c2731a";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(-12, 2);
-      ctx.lineTo(12, 2);
-      ctx.stroke();
-    } else if (p.passiveInsideLive) {
-      // Dashed ring under feet = Passively swept, click feet to board in place!
-      ctx.strokeStyle = "#1d4e89";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(-14, 3);
-      ctx.lineTo(14, 3);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
-    // Minimalist geometric apprentice figure (height = 44px, foot width = 16px)
-    const walkBob = p.walking ? Math.abs(Math.sin(state.tick * 0.28)) * 2.5 : 0;
-    ctx.fillStyle = "#1b1b1b";
-    ctx.strokeStyle = "#1b1b1b";
-    ctx.lineWidth = 1.6;
-
-    // Legs (16px stance span)
-    const swing = p.walking ? Math.sin(state.tick * 0.28) * 5 : 0;
-    ctx.beginPath();
-    ctx.moveTo(-3, -16 - walkBob);
-    ctx.lineTo(-5 - swing, 0);
-    ctx.moveTo(3, -16 - walkBob);
-    ctx.lineTo(5 + swing, 0);
-    ctx.stroke();
-
-    // Torso box (width 14)
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(-7, -34 - walkBob, 14, 18);
-    ctx.strokeRect(-7, -34 - walkBob, 14, 18);
-
-    // Head circle (top at y = -44)
-    ctx.beginPath();
-    ctx.arc(0, -39 - walkBob, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Facing dot
-    ctx.fillStyle = "#1b1b1b";
-    ctx.beginPath();
-    ctx.arc(p.facing * 2.5, -39 - walkBob, 1.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  function drawLensFrameAndFeedback(ctx, state) {
+  function drawLensFrameAndSeams(ctx, state) {
     if (!Optics.isLiveActive(state.lens)) return;
     const L = state.lens;
+    const locked = !!state.player.falling;
     const conflict = state.feedback.conflict;
+    const dragBlocked = !!(conflict && (L.dragging || conflict.highlightPlayer));
 
     ctx.save();
     // Circular optical rim
     ctx.beginPath();
     ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
-    ctx.strokeStyle = conflict ? "#b83624" : L.dragging ? "#c2731a" : "#1b1b1b";
-    ctx.lineWidth = conflict ? 4.5 : L.dragging ? 3.5 : 2.5;
+    ctx.strokeStyle = locked ? "#6b6860" : L.dragging ? "#c2731a" : "#1b1b1b";
+    ctx.lineWidth = L.dragging ? 3.4 : 2.5;
     ctx.stroke();
 
-    // Center crosshair
-    ctx.strokeStyle = "rgba(27, 27, 27, 0.35)";
-    ctx.lineWidth = 1;
+    // Directional stop arc on the lens rim facing the blocked point (avoids full-circle red flash while clearly showing hard stop!)
+    if (dragBlocked) {
+      const refPt = conflict.rimPoint || { x: state.player.x, y: state.player.y - 18 };
+      const blockAng = Math.atan2(refPt.y - L.y, refPt.x - L.x);
+      ctx.save();
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, L.r, blockAng - 0.42, blockAng + 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle concave inner tick cue for 0.5x vs 2x
+    if (L.m < 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(45, 98, 145, 0.25)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, Math.max(10, L.r - 5), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Center crosshair (plus taut pull-stop T-bar when actively pulling past a hard limit!)
+    if (L.dragging && conflict && conflict.pullTarget) {
+      const dx = conflict.pullTarget.x - L.x;
+      const dy = conflict.pullTarget.y - L.y;
+      const pullDist = Math.hypot(dx, dy);
+      if (pullDist > 1.5) {
+        const ux = dx / pullDist;
+        const uy = dy / pullDist;
+        const capLen = Math.min(38, Math.max(14, pullDist * 0.45));
+        const tx = L.x + ux * capLen;
+        const ty = L.y + uy * capLen;
+
+        ctx.save();
+        ctx.strokeStyle = "#b83624";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(L.x, L.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Perpendicular hard-stop wall bar (⊣) at the end of taut vector
+        const px = -uy * 8;
+        const py = ux * 8;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - px, ty - py);
+        ctx.lineTo(tx + px, ty + py);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.strokeStyle = dragBlocked ? "#b83624" : "rgba(27, 27, 27, 0.28)";
+    ctx.lineWidth = dragBlocked ? 1.6 : 1;
     ctx.beginPath();
-    ctx.moveTo(L.x - 6, L.y);
-    ctx.lineTo(L.x + 6, L.y);
-    ctx.moveTo(L.x, L.y - 6);
-    ctx.lineTo(L.x, L.y + 6);
+    ctx.moveTo(L.x - 5, L.y);
+    ctx.lineTo(L.x + 5, L.y);
+    ctx.moveTo(L.x, L.y - 5);
+    ctx.lineTo(L.x, L.y + 5);
     ctx.stroke();
 
-    // Grab handle / knob at bottom-right rim (touch friendly)
+    // Grab handle / knob at bottom-right rim
     const ang = Math.PI * 0.25;
     const hx = L.x + Math.cos(ang) * L.r;
     const hy = L.y + Math.sin(ang) * L.r;
     const hx2 = L.x + Math.cos(ang) * (L.r + 36);
     const hy2 = L.y + Math.sin(ang) * (L.r + 36);
 
-    ctx.strokeStyle = "#1b1b1b";
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = locked ? "#6b6860" : dragBlocked ? "#b83624" : "#1b1b1b";
+    ctx.lineWidth = 6.5;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(hx, hy);
     ctx.lineTo(hx2, hy2);
     ctx.stroke();
 
-    ctx.fillStyle = L.dragging ? "#fdf5e6" : "#fff";
-    ctx.strokeStyle = "#1b1b1b";
-    ctx.lineWidth = 2;
+    ctx.fillStyle = locked ? "#e8e6e0" : dragBlocked ? "#fff0ed" : L.dragging ? "#fdf5e6" : "#fff";
+    ctx.strokeStyle = locked ? "#6b6860" : dragBlocked ? "#b83624" : "#1b1b1b";
+    ctx.lineWidth = dragBlocked ? 2.4 : 2;
     ctx.beginPath();
-    ctx.arc(hx2, hy2, 11, 0, Math.PI * 2);
+    ctx.arc(hx2, hy2, 10.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Gold alignment star(s) when within +-6px true-connectivity preview
+    // Lock pin bar across handle knob while falling, or double stop-bars (||) when drag-blocked
+    if (locked) {
+      ctx.strokeStyle = "#4c4a44";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx2 - 5, hy2);
+      ctx.lineTo(hx2 + 5, hy2);
+      ctx.moveTo(hx2, hy2 - 4);
+      ctx.lineTo(hx2, hy2 + 4);
+      ctx.stroke();
+    } else if (dragBlocked) {
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(hx2 - 3, hy2 - 4.5);
+      ctx.lineTo(hx2 - 3, hy2 + 4.5);
+      ctx.moveTo(hx2 + 3, hy2 - 4.5);
+      ctx.lineTo(hx2 + 3, hy2 + 4.5);
+      ctx.stroke();
+    }
+
+    // Seam-join closure marks (通路接上就让接缝合拢)
     const snap = state.feedback.snapPreview;
     if (snap && snap.stars && snap.stars.length > 0) {
       for (const st of snap.stars) {
-        drawGoldStar(ctx, st.x, st.y, st.exact ? 8 : 6.5);
+        drawSeamJoinMark(ctx, st.x, st.y, st.exact);
       }
     }
 
     ctx.restore();
   }
 
-  function drawGoldStar(ctx, x, y, r) {
+  function drawSeamJoinMark(ctx, x, y, exact) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = "#e6a825";
-    ctx.strokeStyle = "#1b1b1b";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const rad = i % 2 === 0 ? r : r * 0.42;
-      const a = (i * Math.PI) / 4;
-      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    if (exact) {
+      // Closed flush seam stitch + small warm star pip
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e6a825";
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      const r = 5.5;
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.42;
+        const a = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#c2731a";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    ctx.closePath();
+    ctx.restore();
+  }
+
+  /**
+   * Drawn AFTER lens frame, handle and rails so nothing ever occludes the foot-to-ground contact!
+   */
+  function drawApprentice(ctx, state) {
+    const p = state.player;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Subtle platform-coupling ticks under shoes when standing on an independent platform
+    if (!p.falling && p.support && p.support.terrain === "platform") {
+      ctx.strokeStyle = "#8c5c1f";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-9, 2.2);
+      ctx.lineTo(-4, 2.2);
+      ctx.moveTo(4, 2.2);
+      ctx.lineTo(9, 2.2);
+      ctx.stroke();
+    }
+
+    // Landing settle short lines & slight knee-bend crouch (落脚瞬间用短线或轻微屈膝表示站稳)
+    let crouch = 0;
+    if (p.landedTimer > 0) {
+      const phase = p.landedTimer / 0.22;
+      crouch = Math.sin(phase * Math.PI) * 3.5;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, phase * 1.3);
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 1.6;
+      const spread = 11 + (1 - phase) * 5;
+      ctx.beginPath();
+      ctx.moveTo(-spread - 4, 0.5);
+      ctx.lineTo(-spread, 0.5);
+      ctx.moveTo(spread, 0.5);
+      ctx.lineTo(spread + 4, 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const isHorizWalk = p.walking && !p.falling;
+    const walkBob = isHorizWalk ? Math.abs(Math.sin(state.tick * 0.28)) * 2.4 : 0;
+    const bodyDrop = crouch - walkBob;
+
+    ctx.fillStyle = "#1b1b1b";
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.lineWidth = 1.65;
+
+    // Legs (16px stance span; slight knee bend on landing or air tuck while falling)
+    const swing = isHorizWalk ? Math.sin(state.tick * 0.28) * 5 : 0;
+    ctx.beginPath();
+    if (p.falling) {
+      ctx.moveTo(-3, -16);
+      ctx.lineTo(-4, -7);
+      ctx.lineTo(-3.5, -1);
+      ctx.moveTo(3, -16);
+      ctx.lineTo(4, -7);
+      ctx.lineTo(3.5, -1);
+    } else if (crouch > 0.4) {
+      ctx.moveTo(-3, -16 + bodyDrop);
+      ctx.lineTo(-6.5, -8 + bodyDrop * 0.5);
+      ctx.lineTo(-5, 0);
+      ctx.moveTo(3, -16 + bodyDrop);
+      ctx.lineTo(6.5, -8 + bodyDrop * 0.5);
+      ctx.lineTo(5, 0);
+    } else {
+      ctx.moveTo(-3, -16 - walkBob);
+      ctx.lineTo(-5 - swing, 0);
+      ctx.moveTo(3, -16 - walkBob);
+      ctx.lineTo(5 + swing, 0);
+    }
+    ctx.stroke();
+
+    // Torso box (width 14)
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-7, -34 + bodyDrop, 14, 18);
+    ctx.strokeRect(-7, -34 + bodyDrop, 14, 18);
+
+    // Head circle (top at y = -44)
+    ctx.beginPath();
+    ctx.arc(0, -39 + bodyDrop, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Facing dot
+    ctx.fillStyle = "#1b1b1b";
+    ctx.beginPath();
+    ctx.arc(p.facing * 2.5, -39 + bodyDrop, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawCauseMarker(ctx, x, y, kind) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (kind === "low_ceiling" || kind === "wall" || kind === "high_step") {
+      // 压头/碰墙 -> 强调梁底或墙面受阻线（横杠 + 短斜齿，不用大红圈）
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      if (kind === "wall" || kind === "high_step") {
+        ctx.moveTo(0, -12);
+        ctx.lineTo(0, 12);
+        ctx.moveTo(-5, -7);
+        ctx.lineTo(0, -12);
+        ctx.moveTo(-5, 1);
+        ctx.lineTo(0, -4);
+        ctx.moveTo(-5, 9);
+        ctx.lineTo(0, 4);
+      } else {
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(12, 0);
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(-4, -5);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(4, -5);
+        ctx.moveTo(8, 0);
+        ctx.lineTo(12, -5);
+        // Upward clearance chevron below beam
+        ctx.moveTo(-5, 7);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(5, 7);
+      }
+      ctx.stroke();
+    } else {
+      // 缺支撑/断口/窄台 -> 强调断口与下坠缺口
+      ctx.strokeStyle = "#9e3b24";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, -6);
+      ctx.lineTo(-9, 2);
+      ctx.moveTo(9, -6);
+      ctx.lineTo(9, 2);
+      // Downward chevron at gap
+      ctx.moveTo(-5, 4);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(5, 4);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -2572,38 +3945,80 @@ button { touch-action: manipulation; }
       ctx.save();
       ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = rip.reachable ? "#1b1b1b" : "#8a857b";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(rip.x, rip.y, 6 + t * 22, 0, Math.PI * 2);
+      ctx.arc(rip.x, rip.y, 5 + t * 18, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Unreachable target -> gray short bar at brink (不得只靠颜色区分)
+    // 2. Active drop brief edge + landing response (主动下落时在将要迈出的边缘和目标台面短暂回应)
+    const cue = state.feedback.dropCue;
+    if (cue) {
+      const alpha = Math.max(0, 1 - cue.age / 0.85);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#1f6b52";
+      ctx.lineWidth = 2.2;
+      // Departure edge bracket
+      const dir = cue.dropX >= cue.edgeX ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(cue.edgeX - dir * 7, cue.upperY - 2);
+      ctx.lineTo(cue.edgeX, cue.upperY - 2);
+      ctx.lineTo(cue.edgeX, cue.upperY + 7);
+      // Target landing cradle on lower platform
+      ctx.moveTo(cue.dropX - 10, cue.landY - 5);
+      ctx.lineTo(cue.dropX - 10, cue.landY - 1.5);
+      ctx.lineTo(cue.dropX + 10, cue.landY - 1.5);
+      ctx.lineTo(cue.dropX + 10, cue.landY - 5);
+      ctx.stroke();
+
+      // Subtle vertical drop guide ticks
+      ctx.setLineDash([3, 5]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cue.dropX, cue.upperY + 4);
+      ctx.lineTo(cue.dropX, cue.landY - 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Blocked walk / drop marker pointing at exact cause
     const bm = state.feedback.blockedMarker;
     if (bm) {
-      ctx.save();
-      ctx.strokeStyle = "#7a766d";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(bm.x, bm.y - 10);
-      ctx.lineTo(bm.x, bm.y + 10);
-      ctx.moveTo(bm.x - 6, bm.y);
-      ctx.lineTo(bm.x + 6, bm.y);
-      ctx.stroke();
-      ctx.restore();
+      drawCauseMarker(ctx, bm.x, bm.y, bm.kind);
     }
 
-    // 3. Conflict outline around apprentice when drag/rack blocked
+    // 4. Drag / stow / passage conflict cause marker + apprentice protection frame
     const conf = state.feedback.conflict;
-    if (conf && conf.highlightPlayer) {
-      ctx.save();
-      ctx.strokeStyle = "#b83624";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(state.player.x - 13, state.player.y - 47, 26, 50);
-      ctx.setLineDash([]);
-      ctx.restore();
+    if (conf) {
+      if (conf.highlightPlayer) {
+        ctx.save();
+        ctx.strokeStyle = "#b83624";
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(state.player.x - 11, state.player.y - 46, 22, 48);
+        ctx.setLineDash([]);
+        if (conf.kind === "lack_support") {
+          // Highlight protected footing directly beneath shoes
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(state.player.x - 12, state.player.y + 3);
+          ctx.lineTo(state.player.x + 12, state.player.y + 3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (conf.rimPoint) {
+        drawCauseMarker(ctx, conf.rimPoint.x, conf.rimPoint.y, conf.kind || "lack_support");
+      }
+      if (
+        conf.breakPoint &&
+        (!conf.rimPoint ||
+          Math.hypot(conf.breakPoint.x - conf.rimPoint.x, conf.breakPoint.y - conf.rimPoint.y) > 12)
+      ) {
+        drawCauseMarker(ctx, conf.breakPoint.x, conf.breakPoint.y, "lack_support");
+      }
     }
   }
 
@@ -2613,7 +4028,6 @@ button { touch-action: manipulation; }
 
     ctx.save();
 
-    // 1. Optical Zones & Blind Ring
     if (zones.blindRing) {
       ctx.strokeStyle = "rgba(184, 54, 36, 0.45)";
       ctx.lineWidth = 1.5;
@@ -2624,7 +4038,6 @@ button { touch-action: manipulation; }
       ctx.setLineDash([]);
     }
 
-    // 2. NavGraph Blocked Headroom Segments (Red)
     if (g && g.blockedIntervals) {
       ctx.strokeStyle = "#d93025";
       ctx.lineWidth = 4;
@@ -2636,7 +4049,6 @@ button { touch-action: manipulation; }
       }
     }
 
-    // 3. NavGraph Walkable Treads (Bright Green) & Foot-Center Range (Thick Green)
     if (g && g.nodes) {
       for (const n of g.nodes) {
         ctx.strokeStyle = "rgba(24, 148, 72, 0.45)";
@@ -2653,14 +4065,12 @@ button { touch-action: manipulation; }
         ctx.lineTo(n.fx2, n.y);
         ctx.stroke();
 
-        // Node ID & endpoints
         ctx.fillStyle = "#0e5e2d";
         ctx.font = "10px Consolas, monospace";
         ctx.textAlign = "center";
         ctx.fillText(`N${n.id}[${Math.round(n.sx1)}..${Math.round(n.sx2)}]`, (n.sx1 + n.sx2) * 0.5, n.y - 6);
       }
 
-      // Edges (Seam connections)
       ctx.strokeStyle = "#0088cc";
       ctx.lineWidth = 2;
       for (const n of g.nodes) {
@@ -2675,36 +4085,26 @@ button { touch-action: manipulation; }
       }
     }
 
-    // 4. Apprentice Clearance Box (16 x 46) & Anchor Vector
+    // Apprentice Clearance Box (16 x 46)
     ctx.strokeStyle = "#1d4e89";
     ctx.lineWidth = 1.2;
     ctx.strokeRect(state.player.x - 8, state.player.y - 46, 16, 46);
-    if (state.player.anchor) {
-      ctx.strokeStyle = "#c2731a";
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(state.player.x, state.player.y);
-      ctx.lineTo(state.player.anchor.qx, state.player.anchor.qy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
 
-    // 5. Top-left Telemetry Box
     const mapped = Optics.screenToBase(pointer.x, pointer.y, state.lens, state.stamp);
+    const sup = state.player.support;
+    const supText = state.player.falling
+      ? "FALLING (LENS LOCKED)"
+      : sup
+      ? `${sup.terrain.toUpperCase()}@${sup.layer}[${sup.sourceId}]${sup.carriedByLive ? " (CARRIED)" : ""}`
+      : "NONE";
     const lines = [
-      `DEBUG (G) | Level: ${level.id} | Layer@Mouse: ${mapped.layer} (${mapped.effM}x)`,
+      `DEBUG (G) | Level: ${level.id} | Room: ${state.room} | MouseLayer: ${mapped.layer} (${mapped.effM}x)`,
       `Mouse Screen: (${Math.round(pointer.x)}, ${Math.round(pointer.y)}) -> Base: (${Math.round(mapped.x)}, ${Math.round(mapped.y)})`,
       `Lens: ${state.lens.inRack ? "IN RACK" : `mount=${state.lens.mountId} L=(${state.lens.x.toFixed(1)}, ${state.lens.y.toFixed(1)}) R=${state.lens.r} M=${state.lens.m}`}`,
-      `Player: (${state.player.x.toFixed(1)}, ${state.player.y.toFixed(1)}) | Anchor: ${
-        state.player.anchor
-          ? `ACTIVE q=(${state.player.anchor.qx.toFixed(1)}, ${state.player.anchor.qy.toFixed(1)})`
-          : state.player.passiveInsideLive
-          ? "PASSIVE_IN_LENS"
-          : "BASE_OUTSIDE"
-      }`,
+      `Player: (${state.player.x.toFixed(1)}, ${state.player.y.toFixed(1)}) | Support: ${supText}`,
       `Snap: ${
         state.feedback.snapPreview
-          ? `dist=${state.feedback.snapPreview.dist.toFixed(1)}px stars=${state.feedback.snapPreview.stars.length}`
+          ? `dist=${state.feedback.snapPreview.dist.toFixed(1)}px seams=${state.feedback.snapPreview.stars.length}`
           : "none"
       } | Conflict: ${state.feedback.conflict ? state.feedback.conflict.reason : "none"}`
     ];
@@ -2712,8 +4112,8 @@ button { touch-action: manipulation; }
     ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
     ctx.strokeStyle = "#1b1b1b";
     ctx.lineWidth = 1;
-    ctx.fillRect(10, 10, 620, 88);
-    ctx.strokeRect(10, 10, 620, 88);
+    ctx.fillRect(10, 10, 640, 88);
+    ctx.strokeRect(10, 10, 640, 88);
 
     ctx.fillStyle = "#1b1b1b";
     ctx.font = "11.5px Consolas, monospace";
@@ -2728,10 +4128,11 @@ button { touch-action: manipulation; }
   function render(ctx, state, level, opts) {
     ctx.clearRect(0, 0, W, H);
 
-    // 1. Base 1x World
+    // 1. Base 1x World + screen-space stable fixed-terrain reference hatching
     drawWireframeWorld(ctx, state, level, false, opts && opts.blind);
+    drawFixedTerrainHatchScreenSpace(ctx, state, level, false);
 
-    // 2. Live Lens Clipped World
+    // 2. Live Lens Clipped World + screen-space stable fixed-terrain reference hatching
     if (Optics.isLiveActive(state.lens)) {
       const L = state.lens;
       ctx.save();
@@ -2746,14 +4147,17 @@ button { touch-action: manipulation; }
       drawWireframeWorld(ctx, state, level, true, opts && opts.blind);
       ctx.restore();
 
+      // Fixed-terrain hatching stays anchored to screen paper even inside the lens!
+      drawFixedTerrainHatchScreenSpace(ctx, state, level, true);
+
       ctx.restore();
     }
 
-    // 3. Rails, Sockets, Apprentice, Lens Frame & Feedback
+    // 3. Rails, Passages & Lens Frame FIRST, then Apprentice IN FRONT OF Lens Frame (DESIGN_SPEC v3.0)
     drawRailsAndSockets(ctx, state, level);
     drawPassages(ctx, state, level);
+    drawLensFrameAndSeams(ctx, state);
     drawApprentice(ctx, state);
-    drawLensFrameAndFeedback(ctx, state);
     drawFeedbackOverlays(ctx, state);
 
     // 4. Optional G-key Debug Layer
@@ -2764,7 +4168,7 @@ button { touch-action: manipulation; }
     // 5. Minimal Victory Banner
     if (state.won) {
       ctx.save();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.strokeStyle = "#1b1b1b";
       ctx.lineWidth = 2;
       ctx.fillRect(W * 0.5 - 190, 26, 380, 62);
@@ -2787,7 +4191,7 @@ button { touch-action: manipulation; }
 
 </script>
   <script>
-// Client Input, Level Hot-Reload (H), Two-Step Rack/Socket & Fixed 60Hz Loop
+// Client Input v3.0: Fall Input Lock, Post-Fall Gesture Isolation, Rack/Socket & Fixed 60Hz Loop
 (function (root) {
   "use strict";
 
@@ -2829,8 +4233,7 @@ button { touch-action: manipulation; }
       const btn = document.createElement("button");
       btn.className = "tab-btn";
       btn.dataset.id = lv.id;
-      const title = String(lv.title || lv.id);
-      btn.textContent = title;
+      btn.textContent = String(lv.title || lv.id);
       btn.addEventListener("click", () => selectLevel(index));
       tabs.appendChild(btn);
     });
@@ -2843,13 +4246,15 @@ button { touch-action: manipulation; }
       btn.className = "socket-btn";
       btn.dataset.mountId = m.id;
       btn.addEventListener("click", () => {
+        if (state.player.falling) return;
         cancelGesture();
         const curLv = currentLevel();
         if (state.lens.inRack) {
           WorldState.mountLens(state, curLv, m.id);
         } else {
           state.feedback.conflict = {
-            reason: "请严格按两步换架：先点【回架收镜】，再点击目标插座装入"
+            kind: "lack_support",
+            reason: "换架请先点【回架收镜】，再选择目标插座"
           };
         }
         syncUI();
@@ -2873,35 +4278,42 @@ button { touch-action: manipulation; }
 
   function syncUI() {
     const lv = currentLevel();
-    noteText.textContent = state.won ? lv.noteClear || "已抵达终点。" : blind ? "让学徒抵达终点门。" : lv.noteIntro || "";
+    const locked = !!state.player.falling;
+    noteText.textContent = state.won ? lv.noteClear || "已抵达终点。" : blind ? "" : lv.noteIntro || "";
     if (root.OA_EDITOR_PREVIEW && state.won && !winReported) {
       root.parent.postMessage({ type: "oa-win", levelId: lv.id }, "*");
       winReported = true;
     }
     if (!state.won) winReported = false;
+
     roomPanel.hidden = !lv.backRoom;
     if (lv.backRoom) {
       roomName.textContent = state.room ? "当前 · 后景" : "当前 · 前景";
       btnRoom.textContent = state.room ? "去前景 (E)" : "去后景 (E)";
-      btnRoom.disabled = !WorldState.findPassage(state, lv);
+      btnRoom.disabled = locked || !WorldState.findPassage(state, lv);
     }
     document.getElementById("rackLensIcon").textContent = state.lens.m.toFixed(1) + "×";
     document.getElementById("btnBlind").setAttribute("aria-pressed", String(blind));
 
-    // Rack slot & button state
-    btnRack.disabled = state.lens.inRack || state.won;
+    // Rack slot & button state (locked during fall; undo/reset remain available!)
+    btnRack.disabled = locked || state.lens.inRack || state.won;
     btnRack.textContent = state.lens.inRack ? "镜已在架" : "回架收镜";
     btnRack.classList.toggle("rack-holding", state.lens.inRack);
 
     rackSlot.classList.toggle("occupied", state.lens.inRack);
-    rackStateText.textContent = state.lens.inRack ? `待取 (${state.lens.m.toFixed(1)}×)` : "使用中";
-    rackHint.textContent = state.lens.inRack
-      ? "两步式换架：请点击下方或画布中的【目标插座】装入透镜"
+    rackStateText.textContent = locked
+      ? "下落锁镜"
+      : state.lens.inRack
+      ? `待取 (${state.lens.m.toFixed(1)}×)`
+      : "使用中";
+    rackHint.textContent = locked
+      ? "下落期间透镜保持静止，落稳后可继续操作（仍可撤销或重开）"
+      : state.lens.inRack
+      ? "点击下方或画布中的插座装入透镜"
       : WorldState.getMountById(lv, state.lens.mountId)?.kind === "free"
-      ? "自由手持：拖镜框/镜柄移动，松手自动吸附接缝"
-      : "铜轨约束：拖镜沿导轨滑动；如需换轨请先点【回架收镜】";
+      ? "拖镜框或镜柄移镜，点路面或下层平台行走"
+      : "沿导轨滑动透镜；换轨请先回架收镜";
 
-    // Update existing socket buttons without destroying DOM nodes
     const btns = rackSockets.querySelectorAll(".socket-btn");
     lv.mounts.forEach((m, i) => {
       const btn = btns[i];
@@ -2909,7 +4321,7 @@ button { touch-action: manipulation; }
       const isHere = !state.lens.inRack && state.lens.mountId === m.id;
       btn.className = "socket-btn" + (isHere ? " mounted" : "");
       btn.textContent = isHere ? `● ${m.label || m.id}（当前）` : `○ 装入：${m.label || m.id}`;
-      btn.disabled = isHere || state.won;
+      btn.disabled = locked || isHere || state.won;
     });
 
     btnUndo.disabled = state.history.length === 0 && !state.lens.dragging;
@@ -2917,27 +4329,27 @@ button { touch-action: manipulation; }
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
 
-    // Status pill
+    // Status pill (kept minimal and completely non-spoiler in blind mode)
     if (state.feedback.conflict) {
-      statusPill.textContent = blind ? "操作受阻，请检查脚下和上方空间" : state.feedback.conflict.reason;
+      statusPill.textContent = blind ? "操作受阻" : state.feedback.conflict.reason;
       statusPill.classList.add("warn");
     } else if (state.feedback.blockedMarker) {
-      statusPill.textContent = blind ? "前方暂时无法通行" : state.feedback.blockedMarker.reason;
+      statusPill.textContent = blind ? "此处暂不可通行" : state.feedback.blockedMarker.reason;
       statusPill.classList.add("warn");
     } else if (state.won) {
-      statusPill.textContent = `已抵达终点！${lv.noteClear || ""}`;
+      statusPill.textContent = `已抵达终点 · ${lv.title}`;
+      statusPill.classList.remove("warn");
+    } else if (locked) {
+      statusPill.textContent = "下落中 · 镜位已锁定";
       statusPill.classList.remove("warn");
     } else if (blind) {
-      statusPill.textContent = "点路面行走 · 拖镜框或镜柄移镜";
+      statusPill.textContent = "点路行走 · 拖镜移镜";
       statusPill.classList.remove("warn");
-    } else if (state.player.passiveInsideLive) {
-      statusPill.textContent = "透镜正覆盖学徒（未绑定）：点脚下可原地登台，或直接点路面行走";
-      statusPill.classList.remove("warn");
-    } else if (state.player.anchor) {
-      statusPill.textContent = "已登台绑定（脚下亮铜线）：拖动透镜可载人移动";
+    } else if (state.player.support && state.player.support.terrain === "platform") {
+      statusPill.textContent = "当前位于独立平台（随板移动） · 点下层平台可主动迈步下落";
       statusPill.classList.remove("warn");
     } else {
-      statusPill.textContent = "点地自动寻路；拖镜框/镜柄移动透镜（松手自动吸附亮金星接缝）";
+      statusPill.textContent = "点路面或下层平台行走 · 拖镜框或镜柄移动透镜";
       statusPill.classList.remove("warn");
     }
   }
@@ -2954,25 +4366,21 @@ button { touch-action: manipulation; }
     if (!Optics.isLiveActive(state.lens)) return false;
     const L = state.lens;
     const dist = Math.hypot(px - L.x, py - L.y);
-    // Grab handle knob
     const ang = Math.PI * 0.25;
     const kx = L.x + Math.cos(ang) * (L.r + 36);
     const ky = L.y + Math.sin(ang) * (L.r + 36);
     if (Math.hypot(px - kx, py - ky) <= 22) return true;
 
-    // Rim ring band (+-18px around R so clicking inside on walkable surfaces STILL walks!)
     if (Math.abs(dist - L.r) <= 18) return true;
 
-    // For rail-mounted lenses, grabbing anywhere near the center (outside player feet) also slides comfortably
     const mnt = WorldState.getMountById(currentLevel(), L.mountId);
     if (mnt && mnt.kind === "rail" && dist <= L.r) {
       const onPlayer =
         Math.abs(px - state.player.x) <= 22 && py >= state.player.y - 52 && py <= state.player.y + 12;
       if (!onPlayer) {
-        // Check if user clicked right on a walkable surface inside lens; if not, grab lens!
         const g = state.navGraph;
         const clickedRoad = g.nodes.some(
-          (n) => px >= n.sx1 - 10 && px <= n.sx2 + 10 && Math.abs(py - n.y) <= 22
+          (n) => px >= n.sx1 - 10 && px <= n.sx2 + 10 && py >= n.y - 44 && py <= n.y + 22
         );
         if (!clickedRoad) return true;
       }
@@ -2991,21 +4399,24 @@ button { touch-action: manipulation; }
     return null;
   }
 
-  // One captured pointer owns the whole gesture. A tap on a rim crossing
-  // a road must still reach the road, even when it is close to the player.
   function onPointerDown(e) {
-    if (gesture || !e.isPrimary || e.button !== 0 || state.won) return;
+    if (gesture || !e.isPrimary || e.button !== 0 || state.won || state.player.falling) return;
     const pt = toLogicCoords(e);
     Object.assign(pointer, pt, { down: true });
     const socket = findSocketAtPointer(pt.x, pt.y);
     const mount = socket && (state.lens.inRack || state.lens.mountId !== socket.id);
     gesture = {
-      id: e.pointerId, start: pt, sx: e.clientX, sy: e.clientY,
-      lensX: state.lens.x, lensY: state.lens.y,
+      id: e.pointerId,
+      start: pt,
+      sx: e.clientX,
+      sy: e.clientY,
+      lensX: state.lens.x,
+      lensY: state.lens.y,
       socket: mount ? socket : null,
       grab: !mount && isPointerOnLensGrabZone(pt.x, pt.y),
       threshold: e.pointerType === "touch" ? 5 : 3,
-      moved: false, dragging: false
+      moved: false,
+      dragging: false
     };
     canvas.setPointerCapture(e.pointerId);
   }
@@ -3016,16 +4427,26 @@ button { touch-action: manipulation; }
     const pt = toLogicCoords(e);
     Object.assign(pointer, pt);
     if (!g) return;
+    if (state.player.falling) {
+      // Drop started -> terminate gesture so old finger movement never jumps lens after landing!
+      releasePointer();
+      return;
+    }
     if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.threshold) return;
     g.moved = true;
     if (!g.grab) return;
     const lv = currentLevel();
     if (!g.dragging) {
-      if (!WorldState.beginLensDrag(state, lv).ok) return;
+      if (!WorldState.beginLensDrag(state, lv).ok) {
+        releasePointer();
+        return;
+      }
       g.dragging = true;
     }
-    // Apply the grab offset before projecting the lens center onto the rail.
-    WorldState.updateLensDrag(state, lv, g.lensX + pt.x - g.start.x, g.lensY + pt.y - g.start.y);
+    const res = WorldState.updateLensDrag(state, lv, g.lensX + pt.x - g.start.x, g.lensY + pt.y - g.start.y);
+    if (res.startedFall || res.autoRestored || !state.lens.dragging) {
+      releasePointer();
+    }
     syncUI();
   }
 
@@ -3038,7 +4459,7 @@ button { touch-action: manipulation; }
 
   function cancelGesture(e) {
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
-    if (gesture.dragging) WorldState.cancelLensDrag(state, currentLevel());
+    if (gesture.dragging && state.lens.dragging) WorldState.cancelLensDrag(state, currentLevel());
     releasePointer();
     syncUI();
     return true;
@@ -3049,26 +4470,35 @@ button { touch-action: manipulation; }
     if (!g || g.id !== e.pointerId) return;
     const end = toLogicCoords(e);
     if (end.x !== pointer.x || end.y !== pointer.y) onPointerMove(e);
+    // onPointerMove may have already released gesture if support-loss triggered fall/restore
+    if (!gesture) {
+      syncUI();
+      return;
+    }
     releasePointer();
+    if (state.player.falling) {
+      syncUI();
+      return;
+    }
     const lv = currentLevel();
     if (g.dragging) {
       WorldState.endLensDrag(state, lv);
     } else if (!g.moved) {
       const { x, y } = g.start;
-      // A short tap targets the fixed doorway. Keep the floor itself free
-      // for boarding a lens, and preserve dragging even when the rim overlaps.
-      const door = lv.backRoom && lv.passages?.find(d =>
-        Math.abs(x - d.x) <= 23 && y >= d.y - 62 && y < d.y - 8
-      );
+      const door =
+        lv.backRoom &&
+        lv.passages?.find((d) => Math.abs(x - d.x) <= 23 && y >= d.y - 62 && y < d.y - 8);
       if (door && !(g.socket && state.lens.inRack)) {
         if (WorldState.findPassage(state, lv, door.id)) WorldState.usePassage(state, lv, door.id);
         else WorldState.clickSurface(state, lv, door.x, door.y);
       } else if (g.socket) {
         if (state.lens.inRack) WorldState.mountLens(state, lv, g.socket.id);
-        else state.feedback.conflict = { reason: "请先收镜回架，再点击目标插座" };
-      } else if (!g.grab || state.navGraph.nodes.some(n =>
-        x >= n.sx1 - 8 && x <= n.sx2 + 8 && Math.abs(y - n.y) <= 22
-      ) || (Math.abs(x - state.player.x) <= 18 && Math.abs(y - state.player.y) <= 48)) {
+        else state.feedback.conflict = { kind: "lack_support", reason: "请先收镜回架，再点击目标插座" };
+      } else if (
+        !g.grab ||
+        state.navGraph.nodes.some((n) => x >= n.sx1 - 12 && x <= n.sx2 + 12 && y >= n.y - 54 && y <= n.y + 28) ||
+        state.navGraph.raw.some((s) => x >= s.x1 - 10 && x <= s.x2 + 10 && Math.abs(y - s.y) <= 24)
+      ) {
         WorldState.clickSurface(state, lv, x, y);
       }
     }
@@ -3076,7 +4506,7 @@ button { touch-action: manipulation; }
   }
 
   function changeRoom() {
-    if (gesture || btnRoom.disabled) return;
+    if (gesture || btnRoom.disabled || state.player.falling) return;
     WorldState.usePassage(state, currentLevel());
     syncUI();
   }
@@ -3123,6 +4553,7 @@ button { touch-action: manipulation; }
     buildLevelTabs();
 
     btnRack.addEventListener("click", () => {
+      if (state.player.falling) return;
       cancelGesture();
       WorldState.rackLens(state, currentLevel());
       syncUI();
@@ -3139,8 +4570,7 @@ button { touch-action: manipulation; }
       syncUI();
     });
 
-    // The canvas handles taps via pointerup. Suppress synthetic touch clicks and flings here only.
-    canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -3171,7 +4601,6 @@ button { touch-action: manipulation; }
 
     selectLevel(0);
 
-    // Fixed 60Hz accumulator loop
     let last = performance.now();
     let acc = 0;
     const STEP = 1 / 60;
@@ -3182,9 +4611,10 @@ button { touch-action: manipulation; }
       acc += dt;
       while (acc >= STEP) {
         const wasWalking = state.player.walking;
+        const wasFalling = state.player.falling;
         const wasWon = state.won;
         WorldState.step(state, currentLevel(), STEP);
-        if ((wasWalking && !state.player.walking) || state.won !== wasWon) {
+        if (wasWalking !== state.player.walking || wasFalling !== state.player.falling || state.won !== wasWon) {
           syncUI();
         }
         acc -= STEP;

@@ -21,7 +21,16 @@
   }
 
   /**
-   * Two-step inverse mapping screenToBase(x, y) (see docs/玩法规则与测试.md)
+   * Explicit terrain classification per DESIGN_SPEC v3.0:
+   * - "platform": independent slab/lift that carries apprentice along same point
+   * - "fixed": shore/corridor/wall where apprentice holds horizontal position
+   */
+  function resolveSolidTerrain(solid) {
+    return solid && solid.terrain === "platform" ? "platform" : "fixed";
+  }
+
+  /**
+   * Two-step inverse mapping screenToBase(x, y) (see DESIGN_SPEC.md)
    * Distance == R belongs inside circle.
    */
   function screenToBase(x, y, lens, stamp) {
@@ -64,7 +73,7 @@
   }
 
   /**
-   * Forward transform for a live-anchored point q (post-stamp coordinate)
+   * Forward transform for a live-imaged point q (post-stamp coordinate)
    */
   function liveAnchorToScreen(qx, qy, lens) {
     return {
@@ -74,7 +83,7 @@
   }
 
   /**
-   * Base solid query against level.solids (and any closed dynamic gates)
+   * Base solid query against level.solids
    */
   function hitBaseSolid(x0, y0, solids) {
     for (let i = 0; i < solids.length; i++) {
@@ -91,6 +100,120 @@
     if (x < 0 || x > LOGIC_W) return true;
     const mapped = screenToBase(x, y, state.lens, state.stamp);
     return hitBaseSolid(mapped.x, mapped.y, state.activeSolids || level.solids) !== null;
+  }
+
+  function hitBaseVerticalOpenY(x0, yA, yB, solids) {
+    const lo = Math.min(yA, yB) + 1e-5;
+    const hi = Math.max(yA, yB) - 1e-5;
+    if (hi <= lo) return null;
+    let first = null;
+    let bestY = Infinity;
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled) continue;
+      if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+        const hitY = Math.max(lo, r.y);
+        if (hitY < bestY) {
+          bestY = hitY;
+          first = { solid: r, baseY: hitY };
+        }
+      }
+    }
+    return first;
+  }
+
+  /**
+   * Exact analytical check for whether ANY solid intersects the open vertical
+   * screen segment {x} x (yTop, yBottom). Lens frame itself never collides.
+   * Ensures exact 46px clearance passes while 45px (or thin mid-air beams) block.
+   */
+  function isVerticalColumnBlocked(x, yTop, yBottom, state, level) {
+    return firstVerticalColumnHit(x, yTop, yBottom, state, level) !== null;
+  }
+
+  /**
+   * Returns earliest screen Y inside open (yTop, yBottom) at column x where a
+   * visible solid appears, or null if clear.
+   */
+  function firstVerticalColumnHit(x, yTop, yBottom, state, level) {
+    if (x < 0 || x > LOGIC_W) return yTop;
+    if (yBottom - yTop <= 2e-5) return null;
+
+    const solids = state.activeSolids || level.solids;
+    const lens = state.lens;
+    const stamp = state.stamp;
+
+    if (isStampActive(stamp)) {
+      const span = yBottom - yTop;
+      const steps = Math.max(2, Math.ceil(span / 0.4));
+      for (let i = 1; i < steps; i++) {
+        const py = yTop + (span * i) / steps;
+        if (isSolidScreen(x, py, state, level)) return py;
+      }
+      if (isSolidScreen(x, yTop + 1e-4, state, level)) return yTop + 1e-4;
+      if (isSolidScreen(x, yBottom - 1e-4, state, level)) return yBottom - 1e-4;
+      return null;
+    }
+
+    if (!isLiveActive(lens)) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const dx = x - lens.x;
+    const rem = lens.r * lens.r - dx * dx;
+    if (rem <= 0) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const halfChordY = Math.sqrt(rem);
+    const cTop = lens.y - halfChordY;
+    const cBot = lens.y + halfChordY;
+
+    // 1. Upper outside-lens segment
+    const outTopEnd = Math.min(yBottom, cTop);
+    if (outTopEnd > yTop + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, yTop, outTopEnd, solids);
+      if (h) return h.baseY;
+    }
+
+    // 2. Inside-lens segment (clipped to circle chord)
+    const inStart = Math.max(yTop, cTop);
+    const inEnd = Math.min(yBottom, cBot);
+    if (inEnd > inStart + 2e-5) {
+      const x0 = lens.x + dx / lens.m;
+      const by1 = lens.y + (inStart - lens.y) / lens.m;
+      const by2 = lens.y + (inEnd - lens.y) / lens.m;
+      if (lens.m > 0) {
+        const h = hitBaseVerticalOpenY(x0, by1, by2, solids);
+        if (h) return Math.max(inStart, lens.y + lens.m * (h.baseY - lens.y));
+      } else {
+        // Negative magnification flips vertical order
+        const lo = Math.min(by1, by2) + 1e-5;
+        const hi = Math.max(by1, by2) - 1e-5;
+        let bestScreenY = Infinity;
+        for (let i = 0; i < solids.length; i++) {
+          const r = solids[i];
+          if (r.disabled) continue;
+          if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+            const baseExit = Math.min(hi, r.y + r.h);
+            const sy = Math.max(inStart, lens.y + lens.m * (baseExit - lens.y));
+            if (sy < bestScreenY) bestScreenY = sy;
+          }
+        }
+        if (bestScreenY < Infinity) return bestScreenY;
+      }
+    }
+
+    // 3. Lower outside-lens segment
+    const outBotStart = Math.max(yTop, cBot);
+    if (yBottom > outBotStart + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, outBotStart, yBottom, solids);
+      if (h) return h.baseY;
+    }
+
+    return null;
   }
 
   /**
@@ -130,10 +253,8 @@
     };
     if (zones.live) {
       if (lens.m > 1) {
-        // Convex blind ring in base space around L: [R/M, R]
         zones.blindRing = { x: lens.x, y: lens.y, rInner: lens.r / lens.m, rOuter: lens.r };
       } else if (lens.m > 0 && lens.m < 1) {
-        // Concave ghost sampling ring outside L: [R, R/M]
         zones.ghostRing = { x: lens.x, y: lens.y, rInner: lens.r, rOuter: lens.r / lens.m };
       }
     }
@@ -153,7 +274,6 @@
         t: tc
       };
     }
-    // Default: straight segment (x1,y1) -> (x2,y2)
     return {
       x: rail.x1 + (rail.x2 - rail.x1) * tc,
       y: rail.y1 + (rail.y2 - rail.y1) * tc,
@@ -171,7 +291,6 @@
 
   function projectPointToRail(rail, px, py) {
     if (rail.kind === "arc") {
-      // Sample 120 points + local refine for rock-solid monotonic projection
       let bestT = 0;
       let bestD2 = Infinity;
       const N = 120;
@@ -198,10 +317,13 @@
     LOGIC_H,
     isLiveActive,
     isStampActive,
+    resolveSolidTerrain,
     screenToBase,
     liveAnchorToScreen,
     hitBaseSolid,
     isSolidScreen,
+    isVerticalColumnBlocked,
+    firstVerticalColumnHit,
     circleChordAtY,
     getTransformedStampCircle,
     getDebugOpticalZones,

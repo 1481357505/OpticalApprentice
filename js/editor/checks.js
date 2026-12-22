@@ -1,7 +1,11 @@
-// Shared by the browser editor and the headless checks. Level data is read-only.
+// Shared by the browser editor and headless checks v3.0. Level data is read-only.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(require("../core/optics.js"), require("../core/nav-graph.js"), require("../core/world-state.js"));
+    module.exports = factory(
+      require("../core/optics.js"),
+      require("../core/nav-graph.js"),
+      require("../core/world-state.js")
+    );
   } else {
     const oa = root.OA;
     oa.EditorChecks = factory(oa.Optics, oa.NavGraph, oa.WorldState);
@@ -60,20 +64,34 @@
       point(r, tag);
       number(r.w, tag + "宽度", 1);
       number(r.h, tag + "高度", 1);
+      if (r.terrain !== undefined) {
+        check(
+          r.terrain === "fixed" || r.terrain === "platform",
+          tag + "的地形分类须为 fixed（固定地形）或 platform（独立平台）"
+        );
+      }
       for (const flag of ["disabled", "nonWalkable"]) {
         if (r[flag] !== undefined) check(typeof r[flag] === "boolean", tag + "的 " + flag + " 应为布尔值");
       }
     });
-    if (room.markers !== undefined) entries(room.markers, label + "标记", 128, (m, tag) => {
-      if (m.kind === "zone") {
-        number(m.x1, tag + "左端");
-        number(m.x2, tag + "右端");
-        number(m.y, tag + "高度");
-      } else {
-        check(m.kind === "crosshair" || m.kind === "label", tag + "类型不支持");
-        point(m, tag);
-      }
-    }, false);
+    if (room.markers !== undefined) {
+      entries(
+        room.markers,
+        label + "标记",
+        128,
+        (m, tag) => {
+          if (m.kind === "zone") {
+            number(m.x1, tag + "左端");
+            number(m.x2, tag + "右端");
+            number(m.y, tag + "高度");
+          } else {
+            check(m.kind === "crosshair" || m.kind === "label", tag + "类型不支持");
+            point(m, tag);
+          }
+        },
+        false
+      );
+    }
   }
 
   function validate(lv) {
@@ -117,24 +135,14 @@
     return lv;
   }
 
-  function connectedFloors(graph, start) {
-    if (!graph || !start) return [];
-    const queue = [start], seen = new Set([start.id]);
-    for (let i = 0; i < queue.length; i++) {
-      for (const { to } of queue[i].edges) {
-        if (seen.has(to)) continue;
-        seen.add(to);
-        queue.push(graph.nodes[to]);
-      }
-    }
-    return queue.map(n => ({ x1: n.fx1, x2: n.fx2, y: n.y }));
-  }
+  // Drop reachability preview delegates directly to Nav.computeSingleDropPreview so editor and game always agree.
 
   function inspect(lv, room = 0) {
-    const errors = [], warnings = [];
-    // Use the actual rail parameter, not the stored (possibly stale) center.
+    const errors = [];
+    const warnings = [];
     const state = World.createLevelState(lv);
-    const levels = [lv], graphs = [state.navGraph];
+    const levels = [lv];
+    const graphs = [state.navGraph];
     if (lv.backRoom) {
       const back = World.roomLevel(lv, 1);
       levels.push(back);
@@ -146,16 +154,17 @@
       return node && Nav.bodyBoxClearAt(p.x, node.y, state, levels[layer]) ? node : null;
     }
 
-    const spawn = floorAt(0, lv.start, 1e-5);
+    const spawn = floorAt(0, lv.start, 1e-4);
     if (!spawn) errors.push("初始镜位下出生点站不稳，请将脚点放在前景路面并留足头顶空间。");
-    if (!lv.solids.length) warnings.push("前景没有实体，请添加可站立的平台。");
+    if (!lv.solids.length) warnings.push("前景没有实体，请添加可站立的地形或平台。");
     if (lv.backRoom) {
       if (!lv.backRoom.solids.length) warnings.push("后景没有实体。");
       if (!lv.passages?.length) warnings.push("还没有换层门，学徒无法进入后景。");
     }
     let entrance = null;
     for (const door of lv.passages || []) {
-      const front = floorAt(0, door), back = floorAt(1, door);
+      const front = floorAt(0, door);
+      const back = floorAt(1, door);
       if (front && back) {
         if (!entrance) entrance = back;
       } else {
@@ -164,29 +173,48 @@
       }
     }
 
-    // Goals belong to the base drawing. A concave lens may show two images,
-    // whereas a convex lens can hide the goal. Only visible images count.
-    const goal = lv.goal, images = [goal];
-    if (Optics.isLiveActive(state.lens)) images.push(Optics.liveAnchorToScreen(goal.x, goal.y, state.lens));
-    const safe = images.some(p => {
-      const q = Optics.screenToBase(p.x, p.y, state.lens, state.stamp);
-      return Math.hypot(q.x - goal.x, q.y - goal.y) < 1e-5 && floorAt(goal.room ?? 0, p);
-    });
-    if (!safe) warnings.push("终点在初始镜位下不可见或缺少安全落脚点，可移动镜子后再检查。");
-    const reachable = connectedFloors(graphs[room], room === 1 ? entrance : spawn);
-    return { errors, warnings, reachable };
+    // Check goal visibility & threshold standability (including valid concave/convex door images!)
+    const goalRoom = lv.goal.room ?? 0;
+    const goalState = { ...state, room: goalRoom, navGraph: graphs[goalRoom] };
+    const thresholds = graphs[goalRoom] ? World.getVisibleGoalThresholds(goalState, lv, graphs[goalRoom]) : [];
+    const safeGoal = thresholds.some((th) => floorAt(goalRoom, { x: th.x, y: th.y }));
+    if (!safeGoal) warnings.push("终点在初始镜位下不可见、门槛被遮挡或缺少安全落脚点，可移镜后再检查。");
+
+    const startNode = room === 1 ? entrance : spawn;
+    const startPoint = room === 1 ? (lv.passages || []).find((d) => floorAt(1, d) === entrance) : lv.start;
+    const dropPreview =
+      graphs[room] && levels[room] && startNode && startPoint
+        ? Nav.computeSingleDropPreview(graphs[room], state, levels[room], startNode, startPoint.x)
+        : { walkNodes: [], floors: [], links: [] };
+    const reachable = dropPreview.walkNodes.map((n) => ({ x1: n.fx1, x2: n.fx2, y: n.y }));
+
+    return {
+      errors,
+      warnings,
+      reachable,
+      dropReachable: dropPreview.floors,
+      dropLinks: dropPreview.links
+    };
   }
 
-  // Replay only an explicitly supplied trusted route. Never read lv.solution
-  // or run tests supplied by an imported file on load, edit or inspection.
+  function settleMotion(state, lv, maxFrames = 1200) {
+    for (let frame = 0; state.player.walking && frame < maxFrames; frame++) {
+      World.step(state, lv, 1 / 60);
+    }
+    return !state.player.walking;
+  }
+
+  // Replay only an explicitly supplied trusted route.
   function replay(lv, steps) {
-    const fail = reason => ({ won: false, message: reason + "。仅检查了这条路线，其他解法仍可能成立。" });
+    const fail = (reason) => ({ won: false, message: reason + "。仅检查了这条路线，其他解法仍可能成立。" });
     if (!Array.isArray(steps) || !steps.length) return { won: false, message: "没有可供复测的原解。" };
     let index = 0;
     try {
       const state = World.createLevelState(lv);
-      if (!Nav.findStandingNode(state.navGraph, lv.start.x, lv.start.y, 1e-5) ||
-          !Nav.bodyBoxClearAt(lv.start.x, lv.start.y, state, lv)) {
+      if (
+        !Nav.findStandingNode(state.navGraph, lv.start.x, lv.start.y, 1e-4) ||
+        !Nav.bodyBoxClearAt(lv.start.x, lv.start.y, state, lv)
+      ) {
         return { won: false, message: "初始镜位下出生点站不稳，请先调整出生位置。" };
       }
       for (const s of steps) {
@@ -198,6 +226,7 @@
             if (!action.ok) break;
             const drag = World.updateLensDrag(state, lv, s.x, s.y);
             action = World.endLensDrag(state, lv);
+            if (!settleMotion(state, lv)) return fail("第 " + index + " 步下落超时");
             if (!drag.ok || (drag.blocked && !s.expectBlocked)) {
               action = { ok: false, reason: state.feedback.conflict?.reason || "移镜受阻" };
             }
@@ -205,15 +234,16 @@
           }
           case "clickWalk":
             action = World.clickSurface(state, lv, s.x, s.y);
-            for (let frame = 0; state.player.walking && frame < 1200; frame++) World.step(state, lv, 1 / 60);
-            if (state.player.walking) return fail("第 " + index + " 步行走超时");
+            if (!settleMotion(state, lv)) return fail("第 " + index + " 步行走或下落超时");
             break;
           case "rackLens":
             action = World.rackLens(state, lv);
+            if (!settleMotion(state, lv)) return fail("第 " + index + " 步收镜下落超时");
             break;
           case "mountLens":
             if (!World.getMountById(lv, s.mountId)) return fail("第 " + index + " 步所需的镜架已不存在");
             action = World.mountLens(state, lv, s.mountId, s.x, s.y);
+            if (!settleMotion(state, lv)) return fail("第 " + index + " 步装镜下落超时");
             break;
           case "usePassage":
             action = World.usePassage(state, lv, s.passageId);
