@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光学学徒手札 · 关卡编辑器</title>
+<!-- styles -->
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h25v30H3zM8 5v30M1 12h4M1 20h4M1 28h4"/><circle cx="24" cy="17" r="10" fill="#f9f7ef"/><path d="M31 24l7 7M17 18h6m4 0h4M24 10v3"/></svg><div><b>光学学徒手札</b><small>关卡编辑器</small></div></div>
+  <div class="filebar">
+    <select id="levels" aria-label="工作副本"></select>
+    <button id="branch" title="以当前布局新建一个副本" data-icon="copy">复制关卡</button>
+  </div>
+  <div class="actions">
+    <button id="open" data-icon="folder">打开</button><input id="file" type="file" accept="application/json,.json" hidden>
+    <button id="save" data-icon="save" title="另存当前关卡 JSON（Ctrl+S）">另存</button>
+    <button id="help" aria-label="操作指南" title="操作指南" data-icon="help"></button>
+    <button id="play" class="primary" data-icon="play" title="进入试玩（P）">试玩</button>
+  </div>
+</header>
+<main>
+  <aside class="left">
+    <h2>模块 <span>点击或拖入</span></h2>
+    <div id="palette"></div>
+    <h2 class="divider">场景对象 <span id="count"></span></h2>
+    <div id="objects"></div>
+  </aside>
+  <section class="studio">
+    <div id="toolbar">
+      <div class="seg"><button id="front" aria-pressed="true" data-icon="front">前景</button><button id="back" aria-pressed="false" data-icon="back">后景</button></div>
+      <label title="淡显另一层的地形"><input type="checkbox" id="ghost" checked>透看</label>
+      <div class="spacer"></div>
+      <button id="undo" title="撤销（Ctrl+Z）" aria-label="撤销" data-icon="undo"></button><button id="redo" title="重做（Ctrl+Y）" aria-label="重做" data-icon="redo"></button>
+      <select id="snap" aria-label="吸附间距" title="拖动和缩放时对齐网格">
+        <option value="1">逐像素</option><option value="5">网格 5</option><option value="10" selected>网格 10</option><option value="20">网格 20</option>
+      </select>
+    </div>
+    <div class="paper">
+      <div class="sheet">
+        <div class="caption"><span id="roomTitle">前景 · 原始布局</span><span>1280 × 720</span></div>
+        <svg id="board" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="关卡画布，直接拖动模块进行编辑">
+          <defs>
+            <pattern id="squares" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#deddd5" stroke-width="1.2"/></pattern>
+            <pattern id="hatch" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 13L13 0" stroke="#78786e" stroke-opacity=".38" stroke-width="1.4"/></pattern>
+          </defs>
+          <rect width="1280" height="720" fill="url(#squares)"/>
+          <g id="drawing"></g><g id="ghostObject"></g>
+        </svg>
+        <div class="caption"><span id="tip">拖动摆放 · 拖方点缩放</span><span id="xy">X —　Y —</span></div>
+      </div>
+    </div>
+    <footer><label><input type="checkbox" id="reach">初始可达范围</label><span id="status"></span><button id="replay" data-icon="route" title="在这个布局上复测原版通关操作">复测原解</button></footer>
+  </section>
+  <aside class="right">
+    <h2>关卡设置</h2>
+    <label class="field">名称<input id="title" maxlength="50" autocomplete="off"></label>
+    <div class="saveState" id="saveState"></div>
+    <h2 class="divider">对象属性</h2>
+    <div id="properties"></div>
+    <div class="results"><h2 class="divider">布局检查</h2><div id="checks"></div><div id="routeResult" role="status"></div></div>
+    <button class="full" id="release" data-icon="download">导出单关试玩包</button>
+    <button class="plain full" id="reset" data-icon="reset">还原此关初始布局</button>
+  </aside>
+</main>
+<section id="preview" hidden>
+  <div class="playbar"><button id="leave" class="primary" data-icon="backArrow">返回编辑</button><b id="playTitle"></b><span id="pass" role="status"></span><small>Esc 退出试玩</small></div>
+  <iframe title="当前关卡试玩" sandbox="allow-scripts"></iframe>
+</section>
+<dialog id="guide">
+  <h1>先改一处，再走一遍</h1>
+  <p>选择现有关卡，点「复制关卡」保留对照。点击模块后点画布，也可以直接拖入。选中对象后按方向键微调，Shift 加速。选中平台可拖动方点改尺寸。</p>
+  <p>编辑器显示未变形的原始布局，圆圈表示初始镜位。「初始可达范围」按透镜生效后的路面计算。前景从起点算，后景从第一扇两侧可站的门算。按 P 进入真实试玩，返回编辑时不会带回试玩进度。</p>
+  <p>切到后景，摆放平台。把「层门」放在两层都有地面的位置，选中终点可改到后景。两层共用透镜。试玩时点门走近，站稳后再点门或按 E 换层。</p>
+  <p>新导轨会装上透镜。拖端点改轨道，拖镜框沿轨滑动。透镜属性里可以换轨或改回手持。起点、终点和透镜各一件，重新放置会移动原件。</p>
+  <p>Ctrl+Z 撤销，Ctrl+Y 重做，Ctrl+D 复制对象，Delete 删除。按住 Alt 临时关掉网格吸附，Esc 取消放置或拖动。</p>
+  <p>「另存」保存当前单关 JSON。请选 D:\OpticalApprentice\data\drafts，保留原版 levels.json。「打开」会作为新工作副本载入。未另存的改动只在本窗口中保留。</p>
+  <form method="dialog"><button class="primary">知道了</button></form>
+</dialog>
+<dialog id="downloadBox"><h1>选择文件保存位置</h1><p>此浏览器将使用默认下载方式。建议将下载位置设为 D:\OpticalApprentice\data\drafts。</p><form method="dialog"><button>取消</button> <a id="downloadLink" class="primary">下载文件</a></form></dialog>
+<div role="status" id="toast" hidden></div>
+<!-- scripts -->
+</body></html>

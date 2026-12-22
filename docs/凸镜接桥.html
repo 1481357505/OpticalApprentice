@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光学学徒手札 · 机制示意</title>
+<style>
+:root{--background:#fcfbf8;--foreground:#1b1b1b;--orange:#d19330;--red:#b04031;--green:#31734b;--viz-series-1:#47759e;--viz-series-2:#aa6624}
+body{max-width:820px;margin:5vh auto;padding:0 16px;background:var(--background);color:var(--foreground);font:16px/1.6 system-ui,sans-serif}
+.viz-row,.viz-controls{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}button{cursor:pointer;font:inherit;border:1px solid #999;border-radius:6px;padding:6px 12px;background:transparent;color:inherit}button[aria-pressed=true]{background:#222;color:white}input{width:100%;accent-color:#47759e}h3{font-size:20px;margin:0 0 16px}.text-small{font-size:14px}
+</style>
+<body><h3>1-1　放大缺口与放大岸边</h3><div id="oa-crossing">
+  <div class="viz-controls" role="group" aria-label="放大镜位置">
+    <button class="btn" type="button" aria-pressed="false">原图</button>
+    <button class="btn" type="button" aria-pressed="true">对准缺口</button>
+    <button class="btn" type="button" aria-pressed="false">移到左岸</button>
+    <button class="btn" type="button" aria-pressed="false">移到右岸</button>
+  </div>
+  <svg role="img" aria-label="学徒与断桥的正面图" style="width:100%;display:block;color:var(--foreground)" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <pattern id="oa-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 34V0H34" opacity=".09"/></pattern>
+      <pattern id="oa-hatch" width="12" height="17" patternUnits="userSpaceOnUse"><path d="M-1 13L10 0M11 13L22 0" opacity=".23"/></pattern>
+      <clipPath id="oa-disc"><circle/></clipPath>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#oa-grid)" stroke="none"/>
+    <g id="oa-banks"></g>
+    <g id="oa-optical">
+      <g clip-path="url(#oa-disc)">
+        <rect width="100%" height="100%" stroke="none" fill="var(--background)"/>
+        <rect width="100%" height="100%" stroke="none" fill="color-mix(in srgb,var(--orange) 7%,var(--background))"/>
+        <rect width="100%" height="100%" stroke="none" fill="url(#oa-grid)"/>
+        <g id="oa-projected"></g>
+      </g>
+      <circle id="oa-rim" stroke-width="1.8"/>
+      <path id="oa-grip" stroke-width="3"/>
+      <circle id="oa-point" r="5" fill="var(--background)" stroke-width="1.6"/>
+      <path id="oa-center" opacity=".4"/>
+    </g>
+    <g id="oa-pupil" fill="var(--background)" stroke-width="1.7">
+      <path d="M-3 -13L-5 0M3 -13L6 0M-6 -28V-13H6V-28Z"/>
+      <circle cy="-33" r="5"/><circle cx="2" cy="-33" r=".9" fill="currentColor"/>
+    </g>
+    <path id="oa-measure" stroke-width="1.5"/>
+  </svg>
+  <div class="viz-row tabular-nums" aria-live="polite"><strong id="oa-result"></strong><span class="text-small" id="oa-status"></span></div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('oa-crossing')
+  const el=s=>root.querySelector(s), buttons=[...root.querySelectorAll('button')], svg=el('svg')
+  let stage=1
+  const modes=[null,905,755,1055]
+  function render(){
+    const w=Math.max(1,root.clientWidth), scale=Math.min(.78,w/880), h=Math.round(412*scale+28)
+    const x=p=>w/2+(p-905)*scale, y=Math.round(h*.5), r=scale*200
+    svg.setAttribute('viewBox',[0,0,w,h].join(' '))
+    svg.setAttribute('height',h)
+    function banks(target,a,b){
+      const left=x(a),right=x(b)
+      target.innerHTML='<path stroke-width="1.5" fill="color-mix(in srgb,var(--foreground) 5%,var(--background))" d="M-2 '+y+'H'+left+'V'+(h+1)+'H-2Z M'+(w+2)+' '+y+'H'+right+'V'+(h+1)+'H'+(w+2)+'Z"/><path fill="url(#oa-hatch)" stroke="none" d="M0 '+y+'H'+left+'v14H0Z M'+w+' '+y+'H'+right+'v14H'+w+'Z"/>'
+    }
+    banks(el('#oa-banks'),860,950)
+    el('#oa-pupil').setAttribute('transform','translate('+x(520)+' '+y+') scale('+Math.max(.65,scale*1.16)+')')
+    el('#oa-optical').style.display=stage?'':'none'
+    const center=modes[stage], cx=x(center), arm=r*.7071, tip=arm+13
+    if(stage){
+      banks(el('#oa-projected'),1720-center,1900-center)
+      for(const c of [el('#oa-disc circle'),el('#oa-rim')]){
+        c.setAttribute('cx',cx);c.setAttribute('cy',y);c.setAttribute('r',r)
+      }
+      el('#oa-center').setAttribute('d','M'+cx+' '+(y-7)+'v14')
+      const dir=stage===3?-1:1
+      el('#oa-grip').setAttribute('d','M'+(cx+dir*arm)+' '+(y+arm)+'l'+(dir*13)+' 13')
+      el('#oa-point').setAttribute('cx',cx+dir*tip)
+      el('#oa-point').setAttribute('cy',y+tip)
+    }
+    const gap=[90,180,0,0][stage], line=el('#oa-measure')
+    line.setAttribute('stroke',gap?'var(--red)':'var(--green)')
+    const join=x(stage===2?955:855)
+    line.setAttribute('d',gap?'M'+x(905-gap/2)+' '+(y-11)+'v-8v4h'+gap*scale+'v4v-8':'M'+(join-7)+' '+(y-17)+'l5 5 10 -12')
+    el('#oa-result').textContent=gap?'缺口 '+gap+' px':'两岸接通'
+    el('#oa-status').textContent=['原始路面','镜内的空白也扩大了','左岸向右伸出','右岸向左伸出'][stage]
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stage)))
+  }
+  buttons.forEach((b,i)=>b.addEventListener('click',()=>{stage=i;render()}))
+  new ResizeObserver(render).observe(root)
+  render()
+})()
+</script></body></html>

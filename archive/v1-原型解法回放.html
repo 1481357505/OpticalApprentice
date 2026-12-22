@@ -1,0 +1,1143 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光学学徒手札 · 原型解法回放</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#181613;color:#f8e8ce;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{width:min(96vw,1160px,max(720px,calc((100vh - 222px)*1.778)));margin:14px auto}header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:12px}h1{font-size:19px;margin:0;font-weight:600}button{font:inherit;font-size:14px;padding:6px 12px;border-radius:5px;border:1px solid #635542;color:inherit;background:#25211c;cursor:pointer}button[aria-pressed=true],button:hover{background:#e2bd80;color:#1d1811}canvas{display:block;width:100%;border-radius:5px}footer{margin:10px 0 7px}input{flex:auto;min-width:80px;accent-color:#e2bd80}output{font-variant-numeric:tabular-nums;font-size:13px}strong{color:#f2c787}p{margin:4px 0}small{color:#baa991;display:block;font-size:13px} @media(max-width:680px){body{font-size:14px}button{padding:6px 8px}}
+</style><main><header><h1>光学学徒手札　·　原型解法回放</h1>
+<nav><button id="one">01　原尺寸跳石</button><button id="three">03　不拓印过关</button></nav></header>
+<canvas id="view" width="1280" height="720"></canvas>
+<footer><button id="play">暂停</button><button id="restart">重播</button><button id="speed">0.5×</button><input id="seek" type="range" min="0" step="1" value="0" aria-label="回放帧"><output id="count"></output></footer>
+<p><strong id="event"></strong>　<span id="note"></span></p>
+<small id="question"></small>
+<small>v1 原型 · 固定 60 步/秒，默认半速回放。脚本按角色位置输入右移、跳跃与镜心目标，沿用原版物理和胜利判定。拖动进度条可逐帧查看。</small>
+</main><script>// 《移镜寻真》 — 放大镜光学空间解谜可玩原型
+(function () {
+  const W = 1280;
+  const H = 720;
+  const M_CONVEX = 2.4;
+  const M_CONCAVE = 0.45;
+
+  // ---------------- 1. Minimal Procedural WebAudio ----------------
+  const SFX = {
+    ctx: null,
+    muted: false,
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+    tone(f1, dur, type = "sine", vol = 0.11, f2 = null) {
+      const c = this.ensure();
+      if (!c) return;
+      const t = c.currentTime;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f1, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    },
+    jump() {
+      this.tone(300, 0.13, "sine", 0.11, 560);
+    },
+    flip(isConcave) {
+      this.tone(isConcave ? 620 : 380, 0.12, "triangle", 0.12, isConcave ? 360 : 640);
+    },
+    stamp(placed) {
+      if (placed) {
+        this.tone(170, 0.12, "triangle", 0.16, 85);
+        setTimeout(() => this.tone(660, 0.14, "sine", 0.09), 35);
+      } else {
+        this.tone(440, 0.09, "sine", 0.09, 260);
+      }
+    },
+    bump() {
+      this.tone(150, 0.07, "square", 0.05, 110);
+    },
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+        setTimeout(() => this.tone(n, 0.3, "sine", 0.1), i * 75);
+      });
+    },
+    hurt() {
+      this.tone(190, 0.2, "sawtooth", 0.08, 75);
+    }
+  };
+
+  // ---------------- 2. Five Progressive Optical Levels ----------------
+  const LEVELS = [
+    {
+      name: "1 · 扩隙伸崖",
+      cue: "移放大镜罩住墙底【矮鼠洞】可撑大成拱门；压住【断崖边缘】或【小碎石】可把路伸向对岸",
+      allowStamp: false,
+      allowConcave: false,
+      start: { x: 110, y: 540 },
+      goal: { x: 1110, y: 540 },
+      annotations: [
+        { x: 340, y: 492, text: "22px 窄隙" },
+        { x: 678, y: 515, text: "压崖边或放大碎石" }
+      ],
+      rects: [
+        // Left floor
+        { x: -600, y: 540, w: 1160, h: 1200 },
+        // Wall with 22px mousehole at bottom (518..540)
+        { x: 312, y: -600, w: 56, h: 1118 },
+        // Tiny pebble in chasm
+        { x: 668, y: 544, w: 28, h: 16 },
+        // Right floor
+        { x: 800, y: 540, w: 1200, h: 1200 }
+      ]
+    },
+    {
+      name: "2 · 反向借高",
+      cue: "反向光学杠杆：先把镜心放在浮石【上方】将石像压低跳上去；再把镜子【往下拉】将自己托上高崖！",
+      allowStamp: false,
+      allowConcave: false,
+      start: { x: 140, y: 550 },
+      goal: { x: 1080, y: 340 },
+      annotations: [{ x: 616, y: 418, text: "镜在上→像下沉；镜在下→像升起" }],
+      rects: [
+        { x: -600, y: 550, w: 1100, h: 1200 },
+        // Single mid-air stone: 105px above ground & 105px below cliff (unjumpable raw!)
+        { x: 576, y: 445, w: 78, h: 20 },
+        // High cliff
+        { x: 745, y: 340, w: 1200, h: 1400 }
+      ]
+    },
+    {
+      name: "3 · 定焦拓印",
+      cue: "按【左键 / F】把此刻镜中放大的地形拓印在纸上！定格第一块跳板，腾出活镜去托高第二块与撑开窄门",
+      allowStamp: true,
+      allowConcave: false,
+      start: { x: 110, y: 555 },
+      goal: { x: 1160, y: 385 },
+      annotations: [
+        { x: 478, y: 475, text: "① 放大并左键拓印" },
+        { x: 735, y: 412, text: "② 活镜接力借高" },
+        { x: 1038, y: 340, text: "③ 活镜扩门" }
+      ],
+      rects: [
+        { x: -600, y: 555, w: 935, h: 1200 },
+        // Two distant small pebbles across a 575px abyss
+        { x: 458, y: 502, w: 42, h: 18 },
+        { x: 714, y: 442, w: 44, h: 18 },
+        // High right platform
+        { x: 910, y: 385, w: 1100, h: 1400 },
+        // Mousehole gate (363..385 = 22px gap)
+        { x: 1012, y: -600, w: 54, h: 963 }
+      ]
+    },
+    {
+      name: "4 · 凹凸双面",
+      cue: "按【右键 / E】切换凹凸镜！凹透镜(0.45×)可把【高墙缩矮、宽谷吸窄】；凸透镜(2.4×)可把【鼠洞撑大】",
+      allowStamp: false,
+      allowConcave: true,
+      start: { x: 105, y: 540 },
+      goal: { x: 1150, y: 540 },
+      annotations: [
+        { x: 325, y: 360, text: "凹透镜缩矮高墙" },
+        { x: 680, y: 505, text: "凹透镜吸拢两岸" },
+        { x: 1010, y: 492, text: "切回凸透镜扩洞" }
+      ],
+      rects: [
+        // Continuous left floor -600..545
+        { x: -600, y: 540, w: 1145, h: 1200 },
+        // Solid 155px tall wall (no hole!)
+        { x: 300, y: 385, w: 52, h: 155 },
+        // Empty 270px wide canyon (545..815), then continuous right floor 815..2000
+        { x: 815, y: 540, w: 1200, h: 1200 },
+        // Mousehole wall (518..540 = 22px gap)
+        { x: 985, y: -600, w: 54, h: 1118 }
+      ]
+    },
+    {
+      name: "5 · 双镜合璧",
+      cue: "终章试炼：综合运用【凹透缩谷越柱】+【凸透借高】+【左键拓印定格】+【扩洞入阁】",
+      allowStamp: true,
+      allowConcave: true,
+      start: { x: 95, y: 550 },
+      goal: { x: 1175, y: 335 },
+      annotations: [
+        { x: 435, y: 515, text: "凹透缩谷" },
+        { x: 705, y: 362, text: "凹透缩柱" },
+        { x: 885, y: 412, text: "凸透借高+拓印" }
+      ],
+      rects: [
+        { x: -600, y: 550, w: 900, h: 1200 },
+        // Deep grounded middle island (570..835) extending 1200px into earth!
+        { x: 570, y: 550, w: 265, h: 1200 },
+        // Tall pillar on middle island (160px tall)
+        { x: 682, y: 390, w: 48, h: 160 },
+        // Floating stepping stone before final high cliff
+        { x: 868, y: 442, w: 48, h: 18 },
+        // High Goal Cliff
+        { x: 965, y: 335, w: 1100, h: 1400 },
+        // Final Mousehole Gate (313..335 = 22px gap)
+        { x: 1048, y: -600, w: 52, h: 913 }
+      ]
+    }
+  ];
+
+  // ---------------- 3. State ----------------
+  let lvIdx = 0;
+  let time = 0;
+  let scalePlayerRule = false; // false = Rule A (only world scales), true = Rule B (player also scales)
+  let won = false;
+  let winTimer = 0;
+  let warnText = "";
+  let warnTimer = 0;
+
+  const lens = {
+    x: 420,
+    y: 480,
+    targetX: 420,
+    targetY: 480,
+    r: 145,
+    concave: false,
+    get m() {
+      return this.concave ? M_CONCAVE : M_CONVEX;
+    },
+    bumpFlash: 0
+  };
+
+  // Optional frozen optical snapshot ("拓印")
+  let stamp = null; // { x, y, r, m, concave }
+
+  const player = {
+    x: 110,
+    y: 540,
+    vx: 0,
+    vy: 0,
+    scale: 1.0,
+    facing: 1,
+    onGround: false,
+    coyote: 0,
+    walkPhase: 0
+  };
+
+  const keys = {};
+  const justPressed = {};
+  let pointerInside = false;
+
+  // Offscreen paper background cache
+  let paperBg = null;
+
+  // DOM refs
+  let canvas, ctx;
+  let hudCue, btnRule, btnReset, btnMute, btnLensMode, btnStamp, radiusSlider;
+
+  // ---------------- 4. Exact Optical Coordinate Field ----------------
+  function isSolidBase(u, v, rects) {
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (u >= r.x && u <= r.x + r.w && v >= r.y && v <= r.y + r.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isSolidScreen(x, y, testLens = lens, testStamp = stamp) {
+    if (x < 0 || x > W) return true;
+    const rects = LEVELS[lvIdx].rects;
+
+    // 1. Live lens overrides space inside its circular aperture
+    if (testLens) {
+      const dx = x - testLens.x;
+      const dy = y - testLens.y;
+      if (dx * dx + dy * dy <= testLens.r * testLens.r) {
+        const invM = 1 / testLens.m;
+        return isSolidBase(testLens.x + dx * invM, testLens.y + dy * invM, rects);
+      }
+    }
+
+    // 2. Stamped snapshot overrides base paper outside live lens
+    if (testStamp) {
+      const dx = x - testStamp.x;
+      const dy = y - testStamp.y;
+      if (dx * dx + dy * dy <= testStamp.r * testStamp.r) {
+        const invM = 1 / testStamp.m;
+        return isSolidBase(testStamp.x + dx * invM, testStamp.y + dy * invM, rects);
+      }
+    }
+
+    // 3. Unmagnified base world
+    return isSolidBase(x, y, rects);
+  }
+
+  function getScaleFactorAt(x, y) {
+    const dx = x - lens.x;
+    const dy = y - lens.y;
+    if (dx * dx + dy * dy <= lens.r * lens.r) {
+      return lens.concave ? 0.54 : 2.05;
+    }
+    if (stamp) {
+      const sx = x - stamp.x;
+      const sy = y - stamp.y;
+      if (sx * sx + sy * sy <= stamp.r * stamp.r) {
+        return stamp.concave ? 0.54 : 2.05;
+      }
+    }
+    return 1.0;
+  }
+
+  function playerDims(sc = player.scale) {
+    return {
+      hw: 8 * sc,
+      h: 44 * sc
+    };
+  }
+
+  // Test if player torso/head overlaps solid at (px, py)
+  function bodyBlocked(px, py, sc = player.scale, testLens = lens, testStamp = stamp) {
+    const { hw, h } = playerDims(sc);
+    const left = px - hw + 1.5;
+    const right = px + hw - 1.5;
+    const top = py - h + 2;
+    const bot = py - 3;
+
+    // Sample a dense perimeter grid so thin magnified walls never slip through
+    const rows = 5;
+    for (let r = 0; r <= rows; r++) {
+      const sy = top + ((bot - top) * r) / rows;
+      if (
+        isSolidScreen(left, sy, testLens, testStamp) ||
+        isSolidScreen(px, sy, testLens, testStamp) ||
+        isSolidScreen(right, sy, testLens, testStamp)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function screenToBase(x, y) {
+    const dx = x - lens.x;
+    const dy = y - lens.y;
+    if (dx * dx + dy * dy <= lens.r * lens.r) {
+      return { x: lens.x + dx / lens.m, y: lens.y + dy / lens.m };
+    }
+    if (stamp) {
+      const sx = x - stamp.x;
+      const sy = y - stamp.y;
+      if (sx * sx + sy * sy <= stamp.r * stamp.r) {
+        return { x: stamp.x + sx / stamp.m, y: stamp.y + sy / stamp.m };
+      }
+    }
+    return { x, y };
+  }
+
+  function groundBeneath(px, py, sc = player.scale) {
+    const { hw } = playerDims(sc);
+    return (
+      isSolidScreen(px - hw + 2, py + 1.5) ||
+      isSolidScreen(px, py + 1.5) ||
+      isSolidScreen(px + hw - 2, py + 1.5)
+    );
+  }
+
+  function soleHitsSolid(px, py, sc = player.scale) {
+    const { hw } = playerDims(sc);
+    return (
+      isSolidScreen(px - hw + 2, py) ||
+      isSolidScreen(px, py) ||
+      isSolidScreen(px + hw - 2, py)
+    );
+  }
+
+  function warn(msg) {
+    warnText = msg;
+    warnTimer = 1.6;
+    lens.bumpFlash = 1.0;
+    SFX.bump();
+  }
+
+  // ---------------- 5. Lens Actions (Flip & Stamp) with Anti-Crush ----------------
+  function tryToggleConcave() {
+    const lv = LEVELS[lvIdx];
+    if (!lv.allowConcave) return;
+
+    const nextLens = {
+      x: lens.x,
+      y: lens.y,
+      r: lens.r,
+      concave: !lens.concave,
+      m: !lens.concave ? M_CONCAVE : M_CONVEX
+    };
+
+    // Check if flipping right now would crush player inside a collapsed hole
+    if (bodyBlocked(player.x, player.y, player.scale, nextLens, stamp)) {
+      let rescued = false;
+      for (let lift = 1; lift <= 22; lift++) {
+        if (!bodyBlocked(player.x, player.y - lift, player.scale, nextLens, stamp)) {
+          player.y -= lift;
+          rescued = true;
+          break;
+        }
+      }
+      if (!rescued) {
+        warn("小人正处在镜中窄隙内，走出障碍后再翻转凹凸镜！");
+        return;
+      }
+    }
+
+    lens.concave = !lens.concave;
+    SFX.flip(lens.concave);
+    syncButtons();
+  }
+
+  function tryStamp() {
+    const lv = LEVELS[lvIdx];
+    if (!lv.allowStamp) return;
+
+    const candidate = {
+      x: lens.x,
+      y: lens.y,
+      r: lens.r,
+      concave: lens.concave,
+      m: lens.m
+    };
+
+    // If clicking right on existing stamp while holding Shift or clicking button when already stamped at very close spot -> replace or place new stamp!
+    // Wait: check that replacing the old stamp doesn't crush the player if player was inside the old stamp!
+    if (bodyBlocked(player.x, player.y, player.scale, lens, candidate)) {
+      warn("此处拓印会卡住小人，换个位置再印！");
+      return;
+    }
+
+    stamp = candidate;
+    SFX.stamp(true);
+    syncButtons();
+  }
+
+  function clearStamp() {
+    if (!stamp) return;
+    if (bodyBlocked(player.x, player.y, player.scale, lens, null)) {
+      warn("小人正处于拓片窄洞内，先走出来再揭去拓片！");
+      return;
+    }
+    stamp = null;
+    SFX.stamp(false);
+    syncButtons();
+  }
+
+  // ---------------- 6. Update Loop ----------------
+  function loadLevel(idx) {
+    lvIdx = (idx + LEVELS.length) % LEVELS.length;
+    const lv = LEVELS[lvIdx];
+    time = 0;
+    won = false;
+    winTimer = 0;
+    warnTimer = 0;
+    stamp = null;
+
+    lens.concave = false;
+    lens.x = lv.start.x + 210;
+    lens.y = lv.start.y - 30;
+    if (!pointerInside) {
+      lens.targetX = lens.x;
+      lens.targetY = lens.y;
+    }
+
+    player.x = lv.start.x;
+    player.y = lv.start.y - 1;
+    player.vx = 0;
+    player.vy = 0;
+    player.scale = 1.0;
+    player.facing = 1;
+    player.onGround = true;
+    player.coyote = 0;
+    player.walkPhase = 0;
+
+    document.querySelectorAll(".lv-tab").forEach((b, i) => {
+      b.classList.toggle("active", i === lvIdx);
+    });
+    syncButtons();
+  }
+
+  function update(dt) {
+    const lv = LEVELS[lvIdx];
+    time += dt;
+    if (warnTimer > 0) warnTimer = Math.max(0, warnTimer - dt);
+    if (lens.bumpFlash > 0) lens.bumpFlash = Math.max(0, lens.bumpFlash - dt * 3);
+
+    if (justPressed["KeyR"]) {
+      loadLevel(lvIdx);
+      return;
+    }
+    if (justPressed["KeyM"]) {
+      SFX.muted = !SFX.muted;
+      btnMute.textContent = SFX.muted ? "音效：关" : "音效：开";
+    }
+    for (let i = 0; i < 5; i++) {
+      if (justPressed["Digit" + (i + 1)]) {
+        loadLevel(i);
+        return;
+      }
+    }
+
+    if (won) {
+      winTimer += dt;
+      if (winTimer > 1.55) {
+        loadLevel(lvIdx < LEVELS.length - 1 ? lvIdx + 1 : 0);
+      }
+      return;
+    }
+
+    if (justPressed["KeyE"]) tryToggleConcave();
+    if (justPressed["KeyF"]) tryStamp();
+    if (justPressed["KeyC"]) clearStamp();
+
+    // 1. Substep-Move Live Lens with Anti-Crush & Optical Floor-Lift!
+    const dxTotal = (lens.targetX - lens.x) * Math.min(1, dt * 20);
+    const dyTotal = (lens.targetY - lens.y) * Math.min(1, dt * 20);
+    const dist = Math.hypot(dxTotal, dyTotal);
+    const steps = Math.max(1, Math.ceil(dist / 4));
+
+    for (let s = 0; s < steps; s++) {
+      const nx = lens.x + dxTotal / steps;
+      const ny = lens.y + dyTotal / steps;
+      const candidateLens = { x: nx, y: ny, r: lens.r, concave: lens.concave, m: lens.m };
+
+      if (!bodyBlocked(player.x, player.y, player.scale, candidateLens, stamp)) {
+        lens.x = nx;
+        lens.y = ny;
+      } else {
+        // Can we lift the player smoothly onto the rising magnified floor?
+        let resolved = false;
+        for (let lift = 1; lift <= 14; lift++) {
+          if (!bodyBlocked(player.x, player.y - lift, player.scale, candidateLens, stamp)) {
+            player.y -= lift;
+            if (player.vy > 0) player.vy = 0;
+            lens.x = nx;
+            lens.y = ny;
+            resolved = true;
+            break;
+          }
+        }
+        // Or gently nudge horizontally out of an expanding side wall
+        if (!resolved) {
+          for (let push = 1; push <= 9; push++) {
+            if (!bodyBlocked(player.x - push, player.y, player.scale, candidateLens, stamp)) {
+              player.x -= push;
+              lens.x = nx;
+              lens.y = ny;
+              resolved = true;
+              break;
+            }
+            if (!bodyBlocked(player.x + push, player.y, player.scale, candidateLens, stamp)) {
+              player.x += push;
+              lens.x = nx;
+              lens.y = ny;
+              resolved = true;
+              break;
+            }
+          }
+        }
+        if (!resolved) {
+          // Lens rim catches against player inside narrow gap!
+          lens.bumpFlash = 0.75;
+          if (warnTimer <= 0) {
+            warnText = "镜框边缘抵住小人（先让小人走出窄洞再移开镜子）";
+            warnTimer = 0.9;
+          }
+          break;
+        }
+      }
+    }
+
+    // 2. Optional Rule B: Scale Player When Inside Lens ("对比实验：人随镜变")
+    const desiredScale = scalePlayerRule ? getScaleFactorAt(player.x, player.y - 20 * player.scale) : 1.0;
+    if (Math.abs(desiredScale - player.scale) > 0.005) {
+      const nextScale = player.scale + (desiredScale - player.scale) * Math.min(1, dt * 12);
+      if (nextScale <= player.scale || !bodyBlocked(player.x, player.y, nextScale)) {
+        player.scale = nextScale;
+      }
+    }
+
+    // 3. Player Movement & Platforming Physics
+    let moveAxis = 0;
+    if (keys["KeyA"] || keys["ArrowLeft"]) moveAxis -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) moveAxis += 1;
+    if (moveAxis !== 0) player.facing = moveAxis;
+
+    const speedMult = scalePlayerRule ? 0.45 + 0.55 * player.scale : 1.0;
+    const targetVx = moveAxis * 245 * speedMult;
+    player.vx += (targetVx - player.vx) * Math.min(1, dt * 16);
+
+    player.onGround = groundBeneath(player.x, player.y);
+    if (player.onGround) player.coyote = 0.11;
+    else player.coyote = Math.max(0, player.coyote - dt);
+
+    const jumpHit = justPressed["Space"] || justPressed["KeyW"] || justPressed["ArrowUp"];
+    if (jumpHit && player.coyote > 0) {
+      // Under Rule B, scaling jumpVel by sqrt(scale) scales max jump height linearly with player.scale!
+      const jumpMult = scalePlayerRule ? Math.sqrt(player.scale) : 1.0;
+      player.vy = -455 * jumpMult;
+      player.onGround = false;
+      player.coyote = 0;
+      SFX.jump();
+    }
+
+    player.vy += 1080 * dt;
+    if (player.vy > 680) player.vy = 680;
+
+    // Horizontal substeps with auto-step-up (up to 11px for smooth curved lens rims!)
+    const dxMove = player.vx * dt;
+    const hSteps = Math.max(1, Math.ceil(Math.abs(dxMove) / 2));
+    for (let i = 0; i < hSteps; i++) {
+      const stepX = dxMove / hSteps;
+      const tx = player.x + stepX;
+      if (!bodyBlocked(tx, player.y)) {
+        player.x = tx;
+        // Glue gently to downward slope when grounded
+        if (player.onGround && player.vy >= 0) {
+          for (let drop = 1; drop <= 4; drop++) {
+            if (groundBeneath(player.x, player.y + drop) && !bodyBlocked(player.x, player.y + drop)) {
+              // check right above
+            }
+          }
+        }
+      } else {
+        // Try stepping up small rise (curved lens chord / seam!)
+        let stepped = false;
+        for (let up = 1; up <= 11; up++) {
+          if (!bodyBlocked(tx, player.y - up)) {
+            player.x = tx;
+            player.y -= up;
+            stepped = true;
+            break;
+          }
+        }
+        if (!stepped) {
+          player.vx = 0;
+          break;
+        }
+      }
+    }
+
+    // Vertical substeps
+    const dyMove = player.vy * dt;
+    const vSteps = Math.max(1, Math.ceil(Math.abs(dyMove) / 1.5));
+    for (let i = 0; i < vSteps; i++) {
+      const stepY = dyMove / vSteps;
+      const ty = player.y + stepY;
+      if (stepY > 0) {
+        if (!soleHitsSolid(player.x, ty) && !bodyBlocked(player.x, ty)) {
+          player.y = ty;
+        } else {
+          while (soleHitsSolid(player.x, player.y) || bodyBlocked(player.x, player.y)) {
+            player.y -= 0.5;
+          }
+          player.vy = 0;
+          player.onGround = true;
+          break;
+        }
+      } else {
+        if (!bodyBlocked(player.x, ty)) {
+          player.y = ty;
+        } else {
+          player.vy = 0;
+          break;
+        }
+      }
+    }
+
+    if (player.onGround && Math.abs(player.vx) > 15) {
+      player.walkPhase = (player.walkPhase + dt * 2.8) % 1;
+    }
+
+    // Respawn if fallen into abyss
+    if (player.y > H + 60) {
+      SFX.hurt();
+      player.x = lv.start.x;
+      player.y = lv.start.y - 1;
+      player.vx = 0;
+      player.vy = 0;
+      player.scale = 1.0;
+      return;
+    }
+
+    // Goal check in optical space so touching a magnified/reduced goal archway matches visuals!
+    const baseP = screenToBase(player.x, player.y - 22 * player.scale);
+    if (Math.hypot(baseP.x - lv.goal.x, baseP.y - (lv.goal.y - 28)) < 34) {
+      won = true;
+      winTimer = 0;
+      SFX.win();
+    }
+
+    // Update bottom cue
+    if (won) {
+      hudCue.textContent = "过关！即将进入下一关…";
+    } else if (warnTimer > 0) {
+      hudCue.textContent = warnText;
+    } else {
+      hudCue.textContent = lv.cue;
+    }
+  }
+
+  // ---------------- 7. Rendering ----------------
+  function buildPaperCache() {
+    paperBg = document.createElement("canvas");
+    paperBg.width = W;
+    paperBg.height = H;
+    const g = paperBg.getContext("2d");
+
+    g.fillStyle = "#ead9b7";
+    g.fillRect(0, 0, W, H);
+
+    // Subtle fibers
+    for (let i = 0; i < 1500; i++) {
+      const x = Math.random() * W;
+      const y = Math.random() * H;
+      const len = 10 + Math.random() * 32;
+      const a = (Math.random() - 0.5) * 0.7;
+      g.strokeStyle = Math.random() > 0.5 ? "rgba(255,248,232,0.16)" : "rgba(130,96,55,0.07)";
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+      g.stroke();
+    }
+  }
+
+  function drawWorldScene(ctx, lv, tintMode) {
+    // 1. Paper tint + Optical Drafting Grid (24px squares — makes 2.4x & 0.45x scaling immediately visible!)
+    if (tintMode === "convex") {
+      ctx.fillStyle = "#f4e6c6";
+      ctx.fillRect(-W, -H, W * 3, H * 3);
+    } else if (tintMode === "concave") {
+      ctx.fillStyle = "#dce6ea";
+      ctx.fillRect(-W, -H, W * 3, H * 3);
+    } else if (tintMode === "stamp") {
+      ctx.fillStyle = "#efe0c4";
+      ctx.fillRect(-W, -H, W * 3, H * 3);
+    } else {
+      ctx.drawImage(paperBg, 0, 0);
+    }
+
+    // Drafting grid lines (scale WITH the optical transform!)
+    ctx.strokeStyle =
+      tintMode === "concave" ? "rgba(58, 102, 128, 0.16)" : "rgba(138, 98, 54, 0.14)";
+    ctx.lineWidth = 1;
+    const step = 24;
+    ctx.beginPath();
+    for (let x = -480; x <= W + 480; x += step) {
+      ctx.moveTo(x, -360);
+      ctx.lineTo(x, H + 360);
+    }
+    for (let y = -360; y <= H + 360; y += step) {
+      ctx.moveTo(-480, y);
+      ctx.lineTo(W + 480, y);
+    }
+    ctx.stroke();
+
+    // 2. Terrain Blocks (Woodcut / Ink Engraving Style)
+    for (const r of lv.rects) {
+      ctx.fillStyle = tintMode === "concave" ? "#1e2933" : "#221c1a";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      // Inner woodcut highlight line
+      ctx.strokeStyle =
+        tintMode === "concave" ? "rgba(165, 214, 242, 0.45)" : "rgba(238, 198, 134, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(r.x + 2.5, r.y + 2.5, Math.max(0, r.w - 5), Math.max(0, r.h - 5));
+    }
+
+    // 3. Level Annotations (only on base layer so they don't clutter lens)
+    if (tintMode === "base" && lv.annotations) {
+      ctx.save();
+      ctx.font = '13px "Songti SC", "Microsoft YaHei", serif';
+      ctx.fillStyle = "rgba(105, 68, 36, 0.78)";
+      ctx.textAlign = "center";
+      for (const a of lv.annotations) {
+        ctx.fillText(a.text, a.x, a.y);
+      }
+      ctx.restore();
+    }
+
+    // 4. Goal Archway
+    if (tintMode === "base") {
+      drawGoal(ctx, lv.goal.x, lv.goal.y);
+    }
+  }
+
+  function drawGoal(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    const glow = ctx.createRadialGradient(0, -34, 4, 0, -34, 52);
+    glow.addColorStop(0, "rgba(218, 82, 42, 0.42)");
+    glow.addColorStop(1, "rgba(218, 82, 42, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -34, 52, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#221a18";
+    ctx.fillRect(-20, -58, 5, 58);
+    ctx.fillRect(15, -58, 5, 58);
+    ctx.beginPath();
+    ctx.moveTo(-30, -56);
+    ctx.quadraticCurveTo(0, -78, 30, -56);
+    ctx.lineTo(24, -50);
+    ctx.quadraticCurveTo(0, -64, -24, -50);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#b83620";
+    ctx.fillRect(-11, -43, 22, 22);
+    ctx.fillStyle = "#fff1d9";
+    ctx.font = 'bold 13px "Songti SC", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("终", 0, -32);
+    ctx.restore();
+  }
+
+  function drawCharacter(ctx) {
+    const sc = player.scale;
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.scale(player.facing * sc, sc);
+
+    const moving = Math.abs(player.vx) > 15 ? 1 : 0;
+    const bob = !player.onGround ? -2 : Math.abs(Math.sin(player.walkPhase * Math.PI * 2)) * 3 * moving;
+    const stride = !player.onGround ? 0.45 : Math.sin(player.walkPhase * Math.PI * 2) * 0.6 * moving;
+
+    // Red scarf
+    ctx.fillStyle = "#c43b25";
+    ctx.beginPath();
+    ctx.moveTo(-2, -33 + bob);
+    ctx.quadraticCurveTo(-15, -28 + bob, -20 - moving * 4, -22 + bob + Math.sin(time * 8) * 2.5);
+    ctx.lineTo(-4, -26 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Legs
+    ctx.strokeStyle = "#1b1719";
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-1, -15 + bob);
+    ctx.lineTo(-Math.sin(stride) * 8, -1);
+    ctx.moveTo(1, -15 + bob);
+    ctx.lineTo(Math.sin(stride) * 8, -1);
+    ctx.stroke();
+
+    // Body tunic
+    ctx.fillStyle = "#1b1719";
+    ctx.beginPath();
+    ctx.moveTo(-6, -34 + bob);
+    ctx.lineTo(6, -34 + bob);
+    ctx.lineTo(8, -14 + bob);
+    ctx.lineTo(-8, -14 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Head & conical hat
+    ctx.beginPath();
+    ctx.arc(0.5, -40 + bob, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f5dfba";
+    ctx.beginPath();
+    ctx.arc(3, -40.5 + bob, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1b1719";
+    ctx.beginPath();
+    ctx.moveTo(-12, -42 + bob);
+    ctx.quadraticCurveTo(0.5, -53 + bob, 13, -42 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass joint rivet
+    ctx.fillStyle = "#dfa95e";
+    ctx.beginPath();
+    ctx.arc(0, -24 + bob, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawOpticalAperture(ctx, lv, obj, isLive) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(obj.x, obj.y, obj.r, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Optical Magnification Transform around lens center (obj.x, obj.y)!
+    ctx.save();
+    ctx.translate(obj.x, obj.y);
+    ctx.scale(obj.m, obj.m);
+    ctx.translate(-obj.x, -obj.y);
+    drawWorldScene(ctx, lv, isLive ? (obj.concave ? "concave" : "convex") : "stamp");
+    // Also draw goal inside lens so it doesn't vanish when covered
+    drawGoal(ctx, lv.goal.x, lv.goal.y);
+    ctx.restore();
+
+    // Subtle spherical glass inner shading & specular reflection
+    if (isLive) {
+      const innerGrad = ctx.createRadialGradient(obj.x, obj.y, obj.r * 0.55, obj.x, obj.y, obj.r);
+      innerGrad.addColorStop(0, "rgba(255,255,255,0)");
+      innerGrad.addColorStop(
+        1,
+        obj.concave ? "rgba(42, 98, 138, 0.24)" : "rgba(185, 118, 42, 0.22)"
+      );
+      ctx.fillStyle = innerGrad;
+      ctx.fillRect(obj.x - obj.r, obj.y - obj.r, obj.r * 2, obj.r * 2);
+
+      // Curved glass highlight arc
+      ctx.strokeStyle = "rgba(255, 252, 240, 0.42)";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.r - 12, -Math.PI * 0.78, -Math.PI * 0.44);
+      ctx.stroke();
+    } else {
+      // Stamped snapshot paper texture tint
+      ctx.fillStyle = "rgba(184, 58, 36, 0.07)";
+      ctx.fillRect(obj.x - obj.r, obj.y - obj.r, obj.r * 2, obj.r * 2);
+    }
+
+    ctx.restore();
+
+    // Draw Rim / Handle outside clip
+    ctx.save();
+    if (isLive) {
+      // Wooden & Brass Magnifier Handle pointing toward bottom-right
+      const ang = Math.PI * 0.27;
+      const hx1 = obj.x + Math.cos(ang) * obj.r;
+      const hy1 = obj.y + Math.sin(ang) * obj.r;
+      const hx2 = obj.x + Math.cos(ang) * (obj.r + 95);
+      const hy2 = obj.y + Math.sin(ang) * (obj.r + 95);
+
+      ctx.strokeStyle = "rgba(0,0,0,0.32)";
+      ctx.lineWidth = 15;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(hx1 + 3, hy1 + 5);
+      ctx.lineTo(hx2 + 3, hy2 + 5);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#3b2316";
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(hx1, hy1);
+      ctx.lineTo(hx2, hy2);
+      ctx.stroke();
+
+      // Brass collar on handle
+      ctx.strokeStyle = "#d9a75c";
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(hx1, hy1);
+      ctx.lineTo(obj.x + Math.cos(ang) * (obj.r + 16), obj.y + Math.sin(ang) * (obj.r + 16));
+      ctx.stroke();
+
+      // Drop shadow of brass rim
+      ctx.beginPath();
+      ctx.arc(obj.x + 2, obj.y + 4, obj.r, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      // Main Brass / Blue-Steel Frame Rim
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.r, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        lens.bumpFlash > 0.1
+          ? "#e85234"
+          : obj.concave
+          ? "#5ca6cc"
+          : "#cfa05a";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.r - 3.5, 0, Math.PI * 2);
+      ctx.strokeStyle = obj.concave ? "#bde6ff" : "#fae0ad";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Center optical crosshair + Magnification badge
+      ctx.strokeStyle = obj.concave ? "rgba(45, 95, 128, 0.45)" : "rgba(140, 88, 32, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(obj.x - 8, obj.y);
+      ctx.lineTo(obj.x + 8, obj.y);
+      ctx.moveTo(obj.x, obj.y - 8);
+      ctx.lineTo(obj.x, obj.y + 8);
+      ctx.stroke();
+
+      ctx.fillStyle = obj.concave ? "#1d3545" : "#3b2615";
+      ctx.font = 'bold 12px Consolas, "Microsoft YaHei", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(obj.concave ? "凹 0.45×" : "凸 2.4×", obj.x, obj.y - obj.r + 18);
+    } else {
+      // Stamped Snapshot Vermilion Seal Border ("定焦拓片")
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "#b83a24";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(obj.x, obj.y, obj.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Small red seal tag on rim
+      ctx.fillStyle = "#b83a24";
+      ctx.fillRect(obj.x - 24, obj.y - obj.r - 11, 48, 20);
+      ctx.fillStyle = "#fff1dc";
+      ctx.font = 'bold 11px "Songti SC", serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(obj.concave ? "拓·0.45×" : "拓·2.4×", obj.x, obj.y - obj.r - 1);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    const lv = LEVELS[lvIdx];
+
+    // 1. Base 1x Drafting Paper World
+    drawWorldScene(ctx, lv, "base");
+
+    // 2. Stamped Snapshot Layer (if placed)
+    if (stamp) {
+      drawOpticalAperture(ctx, lv, stamp, false);
+    }
+
+    // 3. Live Moving Lens Layer
+    drawOpticalAperture(ctx, lv, lens, true);
+
+    // 4. Vignette around drafting table edges
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, 360, W * 0.5, H * 0.5, 780);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(18, 12, 8, 0.48)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // 5. Character (drawn on top so always clearly visible!)
+    drawCharacter(ctx);
+
+    // 6. Victory Stamp Overlay
+    if (won) {
+      const a = Math.min(1, winTimer * 3.5);
+      ctx.save();
+      ctx.fillStyle = `rgba(14, 10, 8, ${0.38 * a})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.translate(W / 2, H / 2 - 10);
+      ctx.rotate(-0.05);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#b5341e";
+      ctx.fillRect(-68, -68, 136, 136);
+      ctx.strokeStyle = "#f7e3c0";
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(-59, -59, 118, 118);
+      ctx.fillStyle = "#fff1d9";
+      ctx.font = 'bold 38px "Songti SC", serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("明察", 0, -18);
+      ctx.fillText("过关", 0, 26);
+      ctx.restore();
+    }
+  }
+
+  // ---------------- 8. UI & Input Wiring ----------------
+  function syncButtons() {
+    const lv = LEVELS[lvIdx];
+
+    btnRule.textContent = scalePlayerRule
+      ? "规则：人随镜变 (对比实验)"
+      : "规则：人不变·只变地形 (推荐)";
+    btnRule.classList.toggle("rule-alt", scalePlayerRule);
+
+    btnLensMode.disabled = !lv.allowConcave;
+    btnLensMode.textContent = lv.allowConcave
+      ? lens.concave
+        ? "当前镜片：凹透缩小 0.45× (右键 / E)"
+        : "当前镜片：凸透放大 2.4× (右键 / E)"
+      : "当前镜片：凸透放大 2.4× (第4关解锁凹透)";
+    btnLensMode.classList.toggle("concave-mode", lens.concave);
+
+    btnStamp.disabled = !lv.allowStamp;
+    btnStamp.textContent = lv.allowStamp
+      ? stamp
+        ? "已拓印！(左键重印 / C 清除)"
+        : "定焦拓印：未拓印 (左键 / F)"
+      : "定焦拓印 (第3关解锁)";
+    btnStamp.classList.toggle("stamped-mode", !!stamp);
+  }
+
+
+const $=id=>document.getElementById(id);
+canvas=$('view');ctx=canvas.getContext('2d');
+hudCue=btnRule=btnStamp=btnLensMode={classList:{toggle(){}}};
+SFX.muted=true;
+buildPaperCache();
+let which,steps,total,playing,rate=.5,events,nextJump,nextMove;
+function reset(){
+ pointerInside=false;
+ loadLevel(which);
+ keys.KeyD=true;
+ steps=nextJump=nextMove=0;
+ events=[];
+ aim(...(which===0?[340,540]:[780,442]));
+}
+function aim(x,y){lens.targetX=x;lens.targetY=y;events.push('镜心目标 ('+x+', '+y+')')}
+function advance(){
+ if(won)return;
+ const jump=(which===0?[480,688]:[296,485,720])[nextJump];
+ const move=which===2 && [[670,720,460],[820,1040,385]][nextMove];
+ if(move && player.x>=move[0]){aim(move[1],move[2]);nextMove++}
+ justPressed.Space=!!(player.onGround && player.x>=jump);
+ if(justPressed.Space)events.push('第 '+(++nextJump)+' 次跳跃');
+ update(1/60);steps++;
+}
+function paint(){
+ render();
+ $('seek').value=steps;
+ $('count').textContent=steps+' / '+total+' 帧';
+ $('play').textContent=playing?'暂停':won?'再看一次':'播放';
+ $('event').textContent=won?'已过关':events[events.length-1];
+ $('note').textContent=which===0?(steps<95?'镜子只对准矮门，断崖和碎石保持原尺寸。':steps<=145?'第一跳落在原宽 28 px 的碎石上。':'第二跳抵达右岸，镜子始终留在门口。'):(steps<135?'提前对准第二块浮石，把落点向左拉近。':steps<173?'落脚后移动活镜，借升高的浮石起跳。':'把活镜转移到终点前的矮门。全程拓印次数为 0。');
+}
+function select(i){
+ which=i;reset();
+ while(!won && steps<420)advance();
+ if(!won)throw Error('回放未通关');
+ total=steps;$('seek').max=total;
+ $('one').setAttribute('aria-pressed',i===0);$('three').setAttribute('aria-pressed',i===2);
+ $('question').textContent=i===0?'设计取舍　如果要教会伸桥，可以在去掉跳跃后单独测这一段，观察玩家能否主动把镜子从门口移走。':'设计取舍　如果要教会拓印，让两处机关必须同时维持。若鼓励技巧解，可保留这条路线，另设一关检查拓印。';
+ reset();playing=true;paint();
+}
+$('one').onclick=()=>select(0);$('three').onclick=()=>select(2);
+$('restart').onclick=()=>select(which);
+$('play').onclick=()=>{if(won)reset();playing=!playing;paint()};
+$('speed').onclick=()=>{rate=rate===1?.25:rate*2;$('speed').textContent=rate+'×'};
+$('seek').oninput=e=>{const to=+e.target.value;playing=false;reset();while(steps<to)advance();paint()};
+let last=performance.now(),acc=0;
+function frame(t){
+ if(playing){
+ acc+=Math.min(100,t-last)*.06*rate;
+ while(acc>=1 && !won){advance();acc--}
+ if(won){playing=false;acc=0}
+ paint();
+ }
+ last=t;requestAnimationFrame(frame);
+}
+select(2);requestAnimationFrame(frame);
+})();
+</script></html>

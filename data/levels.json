@@ -1,0 +1,210 @@
+{
+  "version": "2.3",
+  "canvas": { "width": 1280, "height": 720 },
+  "levels": [
+    {
+      "key": "gate-bridge",
+      "id": "1-1",
+      "chapter": "第一章 · 放大",
+      "title": "1-1 矮门与断桥",
+      "noteIntro": "门太低了。试试把镜框挪到门边。",
+      "noteClear": "放大门洞能让学徒通过，放大空白也会把两岸推远。",
+      "capabilities": {
+        "rack": true,
+        "flip": false,
+        "stamp": false
+      },
+      "start": { "x": 40, "y": 440 },
+      "goal": { "x": 1260, "y": 440 },
+      "initialLens": {
+        "inRack": false,
+        "mountId": "free",
+        "x": 520,
+        "y": 440,
+        "t": 0,
+        "r": 200,
+        "m": 2.0
+      },
+      "mounts": [
+        {
+          "id": "free",
+          "kind": "free",
+          "label": "手持镜架",
+          "defaultX": 520,
+          "defaultY": 440
+        }
+      ],
+      "solids": [
+        { "id": "left_floor", "x": -400, "y": 440, "w": 1260, "h": 900 },
+        { "id": "door_lintel", "x": 264, "y": -500, "w": 24, "h": 916 },
+        { "id": "right_floor", "x": 950, "y": 440, "w": 800, "h": 900 }
+      ],
+      "markers": [
+        { "kind": "zone", "x1": 485, "x2": 555, "y": 440, "label": "休息区 (520)" },
+        { "kind": "label", "x": 276, "y": 404, "label": "24px 矮门" },
+        { "kind": "label", "x": 905, "y": 462, "label": "90px 断崖" }
+      ],
+      "solution": [
+        { "op": "dragLens", "x": 276, "y": 440 },
+        { "op": "clickWalk", "x": 520, "y": 440 },
+        { "op": "dragLens", "x": 765, "y": 440 },
+        { "op": "clickWalk", "x": 1260, "y": 440 }
+      ],
+      "altSolutions": [
+        {
+          "name": "右岸伸桥接通 (x=1045)",
+          "steps": [
+            { "op": "dragLens", "x": 276, "y": 440 },
+            { "op": "clickWalk", "x": 520, "y": 440 },
+            { "op": "dragLens", "x": 1045, "y": 440 },
+            { "op": "clickWalk", "x": 1260, "y": 440 }
+          ]
+        }
+      ],
+      "antiBypassTests": [
+        {
+          "name": "起点不移镜直点终点应受阻于24px矮门前",
+          "steps": [{ "op": "clickWalk", "x": 1260, "y": 440 }],
+          "expectWon": false,
+          "expectMaxPlayerX": 264,
+          "expectBlockedKind": "low_ceiling"
+        },
+        {
+          "name": "镜心停在断崖正中(x=905)应把空洞一并放大且无法过河",
+          "steps": [
+            { "op": "dragLens", "x": 276, "y": 440 },
+            { "op": "clickWalk", "x": 520, "y": 440 },
+            { "op": "dragLens", "x": 905, "y": 440 },
+            { "op": "clickWalk", "x": 1260, "y": 440 }
+          ],
+          "expectWon": false,
+          "expectMaxPlayerX": 860
+        },
+        {
+          "name": "学徒站在放大矮门正下方时禁止收镜回架",
+          "steps": [
+            { "op": "dragLens", "x": 276, "y": 440 },
+            { "op": "clickWalk", "x": 276, "y": 440 },
+            { "op": "rackLens", "expectReject": true }
+          ],
+          "expectWon": false
+        }
+      ]
+    },
+    {
+      "key": "boarding-lift",
+      "id": "1-3",
+      "chapter": "第一章 · 放大",
+      "title": "1-3 登台换位",
+      "noteIntro": "试试站上镜内的平台，看看镜子和小人各往哪边走。",
+      "noteClear": "换个站位，学徒就能在镜内走得更远。",
+      "capabilities": {
+        "rack": true,
+        "flip": false,
+        "stamp": false
+      },
+      "start": { "x": 110, "y": 440 },
+      "goal": { "x": 875, "y": 364 },
+      "initialLens": {
+        "inRack": false,
+        "mountId": "rail_h",
+        "x": 300,
+        "y": 440,
+        "t": 0,
+        "r": 120,
+        "m": 2.0
+      },
+      "mounts": [
+        {
+          "id": "rail_h",
+          "kind": "rail",
+          "label": "横轨插座 A",
+          "x1": 300,
+          "y1": 440,
+          "x2": 212,
+          "y2": 440,
+          "socketX": 300,
+          "socketY": 440,
+          "defaultT": 0
+        },
+        {
+          "id": "rail_v",
+          "kind": "rail",
+          "label": "竖轨插座 B",
+          "x1": 700,
+          "y1": 392,
+          "x2": 700,
+          "y2": 468,
+          "socketX": 700,
+          "socketY": 392,
+          "defaultT": 0
+        }
+      ],
+      "solids": [
+        { "id": "left_bank", "x": -300, "y": 440, "w": 496, "h": 900 },
+        { "id": "ferry_stone", "x": 238, "y": 440, "w": 72, "h": 16 },
+        { "id": "balcony", "x": 320, "y": 440, "w": 280, "h": 900 },
+        { "id": "lift_stone", "x": 640, "y": 416, "w": 95, "h": 12 },
+        { "id": "high_cliff", "x": 748, "y": 364, "w": 800, "h": 900 }
+      ],
+      "markers": [
+        { "kind": "zone", "x1": 320, "x2": 600, "y": 440, "label": "镜外中转阳台" },
+        { "kind": "crosshair", "x": 700, "y": 416, "label": "中心刻纹" }
+      ],
+      "solution": [
+        { "op": "clickWalk", "x": 230, "y": 440 },
+        { "op": "dragLens", "x": 212, "y": 440 },
+        { "op": "clickWalk", "x": 464, "y": 440 },
+        { "op": "rackLens" },
+        { "op": "mountLens", "mountId": "rail_v" },
+        { "op": "clickWalk", "x": 700, "y": 440 },
+        { "op": "dragLens", "x": 700, "y": 468 },
+        { "op": "clickWalk", "x": 875, "y": 364 }
+      ],
+      "antiBypassTests": [
+        {
+          "name": "学徒站在横渡浮石上未下阳台时拒绝收镜回架",
+          "steps": [
+            { "op": "clickWalk", "x": 230, "y": 440 },
+            { "op": "rackLens", "expectReject": true }
+          ],
+          "expectWon": false
+        },
+        {
+          "name": "在升降台偏左缘(x=610)登台后下拉应在半途触及圆框限位且无法登顶",
+          "steps": [
+            { "op": "clickWalk", "x": 230, "y": 440 },
+            { "op": "dragLens", "x": 212, "y": 440 },
+            { "op": "clickWalk", "x": 464, "y": 440 },
+            { "op": "rackLens" },
+            { "op": "mountLens", "mountId": "rail_v" },
+            { "op": "clickWalk", "x": 610, "y": 440 },
+            { "op": "dragLens", "x": 700, "y": 468, "expectBlocked": true },
+            { "op": "clickWalk", "x": 875, "y": 364 }
+          ],
+          "expectWon": false,
+          "expectMaxLensY": 456
+        }
+      ],
+      "restoreTests": [
+        {
+          "name": "左缘x=610受阻后反拖回低处重选中心x=700站位即可顺利登顶",
+          "steps": [
+            { "op": "clickWalk", "x": 230, "y": 440 },
+            { "op": "dragLens", "x": 212, "y": 440 },
+            { "op": "clickWalk", "x": 464, "y": 440 },
+            { "op": "rackLens" },
+            { "op": "mountLens", "mountId": "rail_v" },
+            { "op": "clickWalk", "x": 610, "y": 440 },
+            { "op": "dragLens", "x": 700, "y": 468, "expectBlocked": true },
+            { "op": "dragLens", "x": 700, "y": 392 },
+            { "op": "clickWalk", "x": 700, "y": 440 },
+            { "op": "dragLens", "x": 700, "y": 468 },
+            { "op": "clickWalk", "x": 875, "y": 364 }
+          ],
+          "expectWon": true
+        }
+      ]
+    }
+  ]
+}
