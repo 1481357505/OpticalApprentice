@@ -13,11 +13,10 @@
 
   const pointer = { x: 640, y: 360, down: false };
   let gesture = null;
-  let blind = false;
   let winReported = false;
   let roomPanel, roomName, btnRoom;
 
-  let canvas, ctx, statusPill, noteText, rackSlot, rackStateText, rackHint, rackSockets, btnRack, btnUndo, btnDebug;
+  let canvas, ctx, statusPill, rackSlot, rackStateText, rackSockets, btnRack, btnUndo, btnDebug;
 
   async function loadLevelsFromSource() {
     if (root.OA_INLINE_LEVELS) {
@@ -86,7 +85,6 @@
   function syncUI() {
     const lv = currentLevel();
     const locked = !!state.player.falling;
-    noteText.textContent = state.won ? lv.noteClear || "已抵达终点。" : blind ? "" : lv.noteIntro || "";
     if (root.OA_EDITOR_PREVIEW && state.won && !winReported) {
       root.parent.postMessage({ type: "oa-win", levelId: lv.id }, "*");
       winReported = true;
@@ -100,7 +98,6 @@
       btnRoom.disabled = locked || !WorldState.findPassage(state, lv);
     }
     document.getElementById("rackLensIcon").textContent = state.lens.m.toFixed(1) + "×";
-    document.getElementById("btnBlind").setAttribute("aria-pressed", String(blind));
 
     // Rack slot & button state (locked during fall; undo/reset remain available!)
     btnRack.disabled = locked || state.lens.inRack || state.won;
@@ -113,13 +110,6 @@
       : state.lens.inRack
       ? `待取 (${state.lens.m.toFixed(1)}×)`
       : "使用中";
-    rackHint.textContent = locked
-      ? "下落期间透镜保持静止，落稳后可继续操作（仍可撤销或重开）"
-      : state.lens.inRack
-      ? "点击下方或画布中的插座装入透镜"
-      : WorldState.getMountById(lv, state.lens.mountId)?.kind === "free"
-      ? "拖镜框或镜柄移镜，点路面或下层平台行走"
-      : "沿导轨滑动透镜；换轨请先回架收镜";
 
     const btns = rackSockets.querySelectorAll(".socket-btn");
     lv.mounts.forEach((m, i) => {
@@ -132,33 +122,13 @@
     });
 
     btnUndo.disabled = state.history.length === 0 && !state.lens.dragging;
-    btnDebug.disabled = blind;
+    btnDebug.disabled = false;
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
 
-    // Status pill (kept minimal and completely non-spoiler in blind mode)
-    if (state.feedback.conflict) {
-      statusPill.textContent = blind ? "操作受阻" : state.feedback.conflict.reason;
-      statusPill.classList.add("warn");
-    } else if (state.feedback.blockedMarker) {
-      statusPill.textContent = blind ? "此处暂不可通行" : state.feedback.blockedMarker.reason;
-      statusPill.classList.add("warn");
-    } else if (state.won) {
-      statusPill.textContent = `已抵达终点 · ${lv.title}`;
-      statusPill.classList.remove("warn");
-    } else if (locked) {
-      statusPill.textContent = "下落中 · 镜位已锁定";
-      statusPill.classList.remove("warn");
-    } else if (blind) {
-      statusPill.textContent = "点路行走 · 拖镜移镜";
-      statusPill.classList.remove("warn");
-    } else if (state.player.support && state.player.support.terrain === "platform") {
-      statusPill.textContent = "当前位于独立平台（随板移动） · 点下层平台可主动迈步下落";
-      statusPill.classList.remove("warn");
-    } else {
-      statusPill.textContent = "点路面或下层平台行走 · 拖镜框或镜柄移动透镜";
-      statusPill.classList.remove("warn");
-    }
+    // Keep gameplay completely free of hint/failure popup text; rely on visual feedback on canvas.
+    statusPill.hidden = true;
+    statusPill.textContent = "";
   }
 
   function toLogicCoords(e) {
@@ -342,10 +312,8 @@
     canvas = document.getElementById("stageCanvas");
     ctx = canvas.getContext("2d");
     statusPill = document.getElementById("statusPill");
-    noteText = document.getElementById("noteText");
     rackSlot = document.getElementById("rackSlot");
     rackStateText = document.getElementById("rackStateText");
-    rackHint = document.getElementById("rackHint");
     rackSockets = document.getElementById("rackSockets");
     btnRack = document.getElementById("btnRack");
     btnUndo = document.getElementById("btnUndo");
@@ -367,11 +335,6 @@
     });
     btnUndo.addEventListener("click", undoOrCancel);
     document.getElementById("btnReset").addEventListener("click", reset);
-    document.getElementById("btnBlind").addEventListener("click", () => {
-      blind = !blind;
-      if (blind) debugOn = false;
-      syncUI();
-    });
     btnDebug.addEventListener("click", () => {
       debugOn = !debugOn;
       syncUI();
@@ -398,7 +361,7 @@
         undoOrCancel();
       } else if (e.code === "KeyR") {
         reset();
-      } else if (e.code === "KeyG" && !blind) {
+      } else if (e.code === "KeyG") {
         debugOn = !debugOn;
         syncUI();
       } else if (e.code === "KeyH") {
@@ -406,7 +369,7 @@
       }
     });
 
-    selectLevel(0);
+    selectLevel(levelsData.levels.findIndex(lv => lv.id === location.hash.slice(1)));
 
     let last = performance.now();
     let acc = 0;
@@ -427,7 +390,7 @@
         acc -= STEP;
       }
 
-      Renderer.render(ctx, state, currentLevel(), { debug: debugOn, pointer, blind });
+      Renderer.render(ctx, state, currentLevel(), { debug: debugOn, pointer, blind: true });
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -439,7 +402,7 @@
       console.error(err);
       if (statusPill) {
         statusPill.textContent = "加载关卡失败：" + err.message;
-        statusPill.classList.add("warn");
+        statusPill.hidden = false;
       }
     });
   });

@@ -244,20 +244,17 @@
       const isMountedHere = !state.lens.inRack && state.lens.mountId === m.id;
 
       ctx.save();
-      ctx.strokeStyle = isMountedHere ? "#8c5c1f" : "#8b867b";
-      ctx.lineWidth = 6;
+      // A rail spanning open air should not read as another walkable edge.
+      ctx.strokeStyle = isMountedHere ? "#9a6118" : "#888379";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 7]);
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(m.x1, m.y1);
       ctx.lineTo(m.x2, m.y2);
       ctx.stroke();
 
-      ctx.strokeStyle = "#fcfbf8";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(m.x1, m.y1);
-      ctx.lineTo(m.x2, m.y2);
-      ctx.stroke();
+      ctx.setLineDash([]);
 
       [
         [m.x1, m.y1],
@@ -860,16 +857,15 @@
       ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.strokeStyle = "#1b1b1b";
       ctx.lineWidth = 2;
-      ctx.fillRect(W * 0.5 - 190, 26, 380, 62);
-      ctx.strokeRect(W * 0.5 - 190, 26, 380, 62);
-
-      ctx.fillStyle = "#1b1b1b";
       ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(`过关 · ${level.title}`, W * 0.5, 52);
-      ctx.font = '12.5px "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = "#66635c";
-      ctx.fillText(level.noteClear || "", W * 0.5, 75);
+      ctx.textBaseline = "middle";
+      const title = "过关 · " + (level.title || level.id);
+      const width = Math.min(W - 64, ctx.measureText(title).width + 56);
+      ctx.fillRect((W - width) / 2, 26, width, 46);
+      ctx.strokeRect((W - width) / 2, 26, width, 46);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.fillText(title, W / 2, 49, width - 32);
       ctx.restore();
     }
   }

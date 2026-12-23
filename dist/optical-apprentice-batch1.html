@@ -168,12 +168,12 @@ html, body {
 
 .status-pill {
   position: absolute;
-  bottom: 12px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(255, 255, 255, 0.94);
-  border: 1.5px solid var(--ink);
-  color: var(--ink);
+  background: #fff5f3;
+  border: 1px solid var(--danger);
+  color: var(--danger);
   padding: 5px 16px;
   border-radius: 18px;
   font-size: 13px;
@@ -183,11 +183,7 @@ html, body {
   pointer-events: none;
 }
 
-.status-pill.warn {
-  border-color: var(--danger);
-  color: var(--danger);
-  background: #fff5f3;
-}
+.status-pill[hidden] { display: none; }
 
 .side-rack {
   width: 230px;
@@ -214,7 +210,6 @@ html, body {
   padding-bottom: 8px;
 }
 
-#roomPanel small { grid-column: 1 / -1; font-size: 12px; }
 #btnRoom { background: #215979; border-color: #215979; color: white; padding-inline: 8px; }
 #btnRoom:hover:not(:disabled) { background: #124361; }
 
@@ -270,12 +265,6 @@ html, body {
   font-weight: 700;
 }
 
-.rack-hint {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ink-muted);
-}
-
 .rack-sockets {
   display: flex;
   flex-direction: column;
@@ -310,40 +299,15 @@ html, body {
   cursor: not-allowed;
 }
 
-.note-box {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-}
-
-.note-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-muted);
-  margin-bottom: 4px;
-}
-
-.note-box p {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--ink);
-}
-
 @media (max-width: 1020px) {
   .side-rack {
     width: 195px;
   }
 }
 
-.note-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 5px;
-}
-.note-header .note-label { margin: 0; }
 #btnBlind {
+  margin-top: auto;
+  align-self: flex-end;
   font: inherit;
   font-size: 12px;
   padding: 5px 8px;
@@ -353,6 +317,26 @@ html, body {
   border-radius: 4px;
 }
 #btnBlind[aria-pressed="true"] { background: var(--ink); color: white; }
+@media (min-width: 901px) and (min-height: 650px) and (orientation: landscape) {
+  .app-shell { width: min(100%, max(912px, calc((100dvh - 158px) * 16 / 9 + 28px))); justify-content: center; }
+  .desk-area { flex: 0 1 auto; flex-direction: column; }
+  .stage-box { flex: 0 1 auto; aspect-ratio: 16 / 9; background: var(--desk-bg); }
+  #stageCanvas { width: 100%; border: none; box-shadow: none; }
+  .side-rack { flex-direction: row; width: 100%; align-items: center; gap: 12px; padding: 7px 12px; }
+  .rack-slot { padding: 0; border: 0; background: transparent; gap: 8px; }
+  .rack-slot.occupied { background: var(--accent-bg); }
+  .rack-title { display: none; }
+  .rack-lens-icon { width: 38px; height: 38px; font-size: 12px; }
+  .rack-slot:not(.occupied) .rack-lens-icon { opacity: .8; }
+  .rack-sockets { flex-direction: row; flex-wrap: wrap; }
+  .socket-btn { width: auto; min-height: 34px; padding-inline: 16px; }
+  .socket-btn.mounted { opacity: 1; }
+  #btnBlind { align-self: center; margin: 0 0 0 auto; }
+  #roomPanel { border: 0; padding: 0; }
+}
+@media (max-width: 1020px) and (orientation: landscape) {
+  .brand { display: none; }
+}
 @media (max-width: 900px), (max-height: 540px) {
   .app-shell { padding: 6px; gap: 6px; height: 100dvh; }
   .brand { display: none; }
@@ -362,10 +346,13 @@ html, body {
   .desk-area { gap: 6px; }
   .side-rack { padding: 7px; gap: 6px; overflow-y: auto; }
   .rack-title, .rack-slot { display: none; }
-  .note-box { padding-top: 6px; }
-  .status-pill { bottom: 4px; padding: 3px 9px; font-size: 12px; }
+  .status-pill { top: 4px; padding: 3px 9px; font-size: 12px; }
 }
-@media (orientation: portrait) and (max-width: 1020px), (max-width: 640px) {
+@media (orientation: landscape) and (max-width: 700px) {
+  .side-rack { width: 146px; }
+  .ctrl-btn, .tab-btn { padding-inline: 4px; }
+}
+@media (orientation: portrait) and (max-width: 1020px), (max-width: 479px) {
   html, body { height: auto; overflow: auto; }
   .app-shell { height: auto; min-height: 100dvh; padding: 8px; gap: 8px; }
   .brand { display: flex; padding: 4px 0; }
@@ -376,22 +363,15 @@ html, body {
   .desk-area { flex: none; flex-direction: column; gap: 8px; }
   .stage-box { flex: none; flex-direction: column; }
   #stageCanvas { width: 100%; max-height: none; }
-  .status-pill {
-    position: static;
-    transform: none;
-    border: none;
-    border-radius: 0;
-    width: 100%;
-    max-width: 100%;
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-  }
   .side-rack { width: 100%; gap: 10px; padding: 12px; }
   .rack-title { display: block; }
   .rack-sockets { display: flex; flex-direction: row; flex-wrap: wrap; }
   .socket-btn { flex: 1 1 140px; min-height: 44px; text-align: center; }
   #btnBlind { min-height: 36px; }
+}
+@media (orientation: landscape) and (min-width: 480px) {
+  .stage-box { container-type: size; }
+  #stageCanvas { width: min(100%, calc(100cqh * 16 / 9)); max-width: 100%; }
 }
 button { touch-action: manipulation; }
 
@@ -401,54 +381,42 @@ button { touch-action: manipulation; }
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">灰盒</span>
         <h1>光学学徒手札</h1>
       </div>
 
       <nav class="level-tabs" id="levelTabs" aria-label="切换关卡"></nav>
 
       <div class="actions">
-        <button class="ctrl-btn" id="btnRack" title="两步式换架：先收镜回架，再点插座装入">回架收镜</button>
-        <button class="ctrl-btn" id="btnUndo" title="撤销上一步 (Z)">撤销 (Z)</button>
-        <button class="ctrl-btn" id="btnReset" title="重开本关 (R)">重开 (R)</button>
-        <button class="ctrl-btn" id="btnDebug" title="显示光学分区、NavGraph、锚点与阻断调试层 (G)">调试层: 关 (G)</button>
+        <button class="ctrl-btn" id="btnRack">回架收镜</button>
+        <button class="ctrl-btn" id="btnUndo">撤销 (Z)</button>
+        <button class="ctrl-btn" id="btnReset">重开 (R)</button>
+        <button class="ctrl-btn" id="btnDebug">调试层: 关 (G)</button>
       </div>
     </header>
 
     <main class="desk-area">
       <div class="stage-box">
         <canvas id="stageCanvas" width="1280" height="720"></canvas>
-        <div class="status-pill" id="statusPill">点地行走；按住镜框或滑块拖动透镜，松手吸附并驻留</div>
+        <div class="status-pill" id="statusPill" role="status" hidden></div>
       </div>
 
       <aside class="side-rack" id="sideRack">
         <section id="roomPanel" hidden>
           <span id="roomName" aria-live="polite"></span>
           <button type="button" class="ctrl-btn" id="btnRoom" disabled></button>
-          <small>点蓝色门框走到门口，再点门框或按 E 换层。</small>
         </section>
         <div class="rack-title">审图台镜架</div>
         <div class="rack-slot" id="rackSlot">
           <div class="rack-lens-icon" id="rackLensIcon">2.0×</div>
           <div class="rack-state-text" id="rackStateText">使用中</div>
         </div>
-        <div class="rack-hint" id="rackHint">
-          自由手持镜：直接拖动镜框或镜柄
-        </div>
         <div class="rack-sockets" id="rackSockets"></div>
-        <div class="note-box">
-          <div class="note-header">
-            <div class="note-label">学徒手札</div>
-            <button type="button" id="btnBlind" aria-pressed="false" title="隐藏解法提示与场景数字">盲测模式</button>
-          </div>
-          <p id="noteText"></p>
-        </div>
       </aside>
     </main>
   </div>
 
   <!-- Optional inline data injected by build-standalone.js; dev server fetches data/levels.json -->
-  <script>window.OA_INLINE_LEVELS = {"version":"3.0","canvas":{"width":1280,"height":720},"levels":[{"key":"gate-bridge","id":"1-1","chapter":"第一章 · 放大","title":"1-1 矮门与断桥","noteIntro":"门太低了。试试把镜框挪到门边。","noteClear":"放大门洞能让学徒通过，放大空白也会把两岸推远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":40,"y":440},"goal":{"x":1260,"y":440},"initialLens":{"inRack":false,"mountId":"free","x":520,"y":440,"t":0,"r":200,"m":2},"mounts":[{"id":"free","kind":"free","label":"手持镜架","defaultX":520,"defaultY":440}],"solids":[{"id":"left_floor","terrain":"fixed","x":-400,"y":440,"w":1260,"h":900},{"id":"door_lintel","terrain":"fixed","x":264,"y":-500,"w":24,"h":916},{"id":"right_floor","terrain":"fixed","x":950,"y":440,"w":800,"h":900}],"markers":[{"kind":"zone","x1":485,"x2":555,"y":440,"label":"休息区 (520)"},{"kind":"label","x":276,"y":404,"label":"24px 矮门"},{"kind":"label","x":905,"y":462,"label":"90px 断崖"}],"solution":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":765,"y":440},{"op":"clickWalk","x":1260,"y":440}],"altSolutions":[{"name":"右岸伸桥接通 (x=1045)","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":1045,"y":440},{"op":"clickWalk","x":1260,"y":440}]}],"antiBypassTests":[{"name":"起点不移镜直点终点应受阻于24px矮门前","steps":[{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":264,"expectBlockedKind":"low_ceiling"},{"name":"镜心停在断崖正中(x=905)应把空洞一并放大且无法过河","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":905,"y":440},{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":860},{"name":"学徒站在放大矮门正下方时禁止收镜回架","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":276,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false}]},{"key":"boarding-lift","id":"1-3","chapter":"第一章 · 放大","title":"1-3 登台换位","noteIntro":"试试站上镜内的平台，看看镜子和小人各往哪边走。","noteClear":"换个站位，学徒就能在镜内走得更远。","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":110,"y":440},"goal":{"x":875,"y":364},"initialLens":{"inRack":false,"mountId":"rail_h","x":300,"y":440,"t":0,"r":120,"m":2},"mounts":[{"id":"rail_h","kind":"rail","label":"横轨插座 A","x1":300,"y1":440,"x2":212,"y2":440,"socketX":300,"socketY":440,"defaultT":0},{"id":"rail_v","kind":"rail","label":"竖轨插座 B","x1":700,"y1":392,"x2":700,"y2":468,"socketX":700,"socketY":392,"defaultT":0}],"solids":[{"id":"left_bank","terrain":"fixed","x":-300,"y":440,"w":496,"h":900},{"id":"ferry_stone","terrain":"platform","x":238,"y":440,"w":72,"h":16},{"id":"balcony","terrain":"fixed","x":320,"y":440,"w":280,"h":900},{"id":"lift_stone","terrain":"platform","x":640,"y":416,"w":95,"h":12},{"id":"high_cliff","terrain":"fixed","x":748,"y":364,"w":800,"h":900}],"markers":[{"kind":"zone","x1":320,"x2":600,"y":440,"label":"镜外中转阳台"},{"kind":"crosshair","x":700,"y":416,"label":"中心刻纹"}],"solution":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"antiBypassTests":[{"name":"学徒站在横渡浮石上未下阳台时拒绝收镜回架","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false},{"name":"在升降台偏左缘(x=610)登台后下拉应在半途触及圆框限位且无法登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"clickWalk","x":875,"y":364}],"expectWon":false,"expectMaxLensY":456}],"restoreTests":[{"name":"左缘x=610受阻后反拖回低处重选中心x=700站位即可顺利登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"dragLens","x":700,"y":392},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"expectWon":true}]}]};</script>
+  <script>window.OA_INLINE_LEVELS = {"version":"3.0","canvas":{"width":1280,"height":720},"levels":[{"key":"gate-bridge","id":"1-1","chapter":"第一章 · 放大","title":"1-1 矮门与断桥","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":40,"y":440},"goal":{"x":1260,"y":440},"initialLens":{"inRack":false,"mountId":"free","x":520,"y":440,"t":0,"r":200,"m":2},"mounts":[{"id":"free","kind":"free","label":"手持镜架","defaultX":520,"defaultY":440}],"solids":[{"id":"left_floor","terrain":"fixed","x":-400,"y":440,"w":1260,"h":900},{"id":"door_lintel","terrain":"fixed","x":264,"y":-500,"w":24,"h":916},{"id":"right_floor","terrain":"fixed","x":950,"y":440,"w":800,"h":900}],"markers":[],"solution":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":765,"y":440},{"op":"clickWalk","x":1260,"y":440}],"altSolutions":[{"name":"右岸伸桥接通 (x=1045)","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":1045,"y":440},{"op":"clickWalk","x":1260,"y":440}]}],"antiBypassTests":[{"name":"起点不移镜直点终点应受阻于24px矮门前","steps":[{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":264,"expectBlockedKind":"low_ceiling"},{"name":"镜心停在断崖正中(x=905)应把空洞一并放大且无法过河","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":520,"y":440},{"op":"dragLens","x":905,"y":440},{"op":"clickWalk","x":1260,"y":440}],"expectWon":false,"expectMaxPlayerX":860},{"name":"学徒站在放大矮门正下方时禁止收镜回架","steps":[{"op":"dragLens","x":276,"y":440},{"op":"clickWalk","x":276,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false}]},{"key":"under-bridge","id":"1-2","chapter":"第一章 · 放大","title":"1-2 桥下的门","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":212,"y":242},"goal":{"x":212,"y":506},"initialLens":{"inRack":false,"mountId":"upper","x":810,"y":242,"t":1,"r":212,"m":2},"mounts":[{"id":"upper","kind":"rail","label":"上轨","x1":654,"y1":242,"x2":810,"y2":242,"socketX":654,"socketY":242,"defaultT":1},{"id":"lower","kind":"rail","label":"下轨","x1":890,"y1":506,"x2":490,"y2":506,"socketX":890,"socketY":506,"defaultT":0.2}],"solids":[{"id":"highway","name":"西桥面","terrain":"fixed","x":-20,"y":242,"w":780,"h":34},{"id":"beam","name":"吊闸","terrain":"fixed","x":696,"y":88,"w":64,"h":126},{"id":"pier","name":"西墩","terrain":"fixed","x":56,"y":276,"w":48,"h":230},{"id":"exit_post","name":"门柱","terrain":"fixed","x":330,"y":276,"w":36,"h":230},{"id":"cap","name":"柱头","terrain":"fixed","x":308,"y":276,"w":80,"h":22},{"id":"far","name":"东桥面","terrain":"fixed","x":860,"y":242,"w":440,"h":34},{"id":"east","name":"东墩","terrain":"fixed","x":1092,"y":276,"w":56,"h":504},{"id":"east_cap","name":"东墩柱头","terrain":"fixed","x":1070,"y":276,"w":100,"h":22},{"id":"foot","name":"西墩底座","terrain":"fixed","x":40,"y":542,"w":80,"h":238},{"id":"post","name":"门柱底座","terrain":"fixed","x":316,"y":542,"w":64,"h":238},{"id":"bracket","name":"廊柱","terrain":"fixed","x":588,"y":542,"w":62,"h":238},{"id":"dock","name":"桥下回廊","terrain":"fixed","x":-20,"y":506,"w":720,"h":36},{"id":"shuttle","name":"浮板","terrain":"platform","x":768,"y":506,"w":84,"h":22}],"markers":[],"solution":[{"op":"dragLens","x":654,"y":242},{"op":"clickWalk","x":810,"y":242},{"op":"rackLens","expectFall":true},{"op":"mountLens","mountId":"lower"},{"op":"dragLens","x":890,"y":506},{"op":"clickWalk","x":470,"y":506},{"op":"dragLens","x":490,"y":506},{"op":"clickWalk","x":212,"y":506}],"altSolutions":[{"name":"半桥主动下落","steps":[{"op":"dragLens","x":720,"y":242},{"op":"clickWalk","x":810,"y":506,"expectDrop":true},{"op":"rackLens"},{"op":"mountLens","mountId":"lower"},{"op":"dragLens","x":890,"y":506},{"op":"clickWalk","x":470,"y":506},{"op":"dragLens","x":490,"y":506},{"op":"clickWalk","x":212,"y":506}]},{"name":"过桥后从东岸登上浮板","steps":[{"op":"dragLens","x":654,"y":242},{"op":"clickWalk","x":1100,"y":242},{"op":"rackLens"},{"op":"mountLens","mountId":"lower"},{"op":"clickWalk","x":810,"y":506,"expectDrop":true},{"op":"dragLens","x":890,"y":506},{"op":"clickWalk","x":470,"y":506},{"op":"dragLens","x":490,"y":506},{"op":"clickWalk","x":212,"y":506}]}],"antiBypassTests":[{"name":"从桥面点正下方的门不能穿过桥面","steps":[{"op":"clickWalk","x":212,"y":506}],"expectWon":false,"expectMaxPlayerX":212},{"name":"从起点直接换到下轨不能越过吊闸","steps":[{"op":"rackLens"},{"op":"mountLens","mountId":"lower"},{"op":"dragLens","x":890,"y":506},{"op":"clickWalk","x":470,"y":506}],"expectWon":false,"expectMaxPlayerX":212}],"restoreTests":[{"name":"吊闸下收镜被拒后可调整站位，浮板反向拖到限位后可返回","steps":[{"op":"dragLens","x":654,"y":242},{"op":"clickWalk","x":748,"y":242},{"op":"rackLens","expectReject":true},{"op":"clickWalk","x":810,"y":242},{"op":"rackLens","expectFall":true},{"op":"mountLens","mountId":"lower"},{"op":"dragLens","x":490,"y":506,"expectBlocked":true},{"op":"dragLens","x":890,"y":506},{"op":"clickWalk","x":470,"y":506},{"op":"dragLens","x":490,"y":506},{"op":"clickWalk","x":212,"y":506}],"expectWon":true}]},{"key":"boarding-lift","id":"1-3","chapter":"第一章 · 放大","title":"1-3 登台换位","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":110,"y":440},"goal":{"x":875,"y":364},"initialLens":{"inRack":false,"mountId":"rail_h","x":300,"y":440,"t":0,"r":120,"m":2},"mounts":[{"id":"rail_h","kind":"rail","label":"横轨插座 A","x1":300,"y1":440,"x2":212,"y2":440,"socketX":300,"socketY":440,"defaultT":0},{"id":"rail_v","kind":"rail","label":"竖轨插座 B","x1":700,"y1":392,"x2":700,"y2":468,"socketX":700,"socketY":392,"defaultT":0}],"solids":[{"id":"left_bank","terrain":"fixed","x":-300,"y":440,"w":496,"h":900},{"id":"ferry_stone","terrain":"platform","x":238,"y":440,"w":72,"h":16},{"id":"balcony","terrain":"fixed","x":320,"y":440,"w":280,"h":900},{"id":"lift_stone","terrain":"platform","x":640,"y":416,"w":95,"h":12},{"id":"high_cliff","terrain":"fixed","x":748,"y":364,"w":800,"h":900}],"markers":[{"kind":"crosshair","x":700,"y":416}],"solution":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"antiBypassTests":[{"name":"学徒站在横渡浮石上未下阳台时拒绝收镜回架","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"rackLens","expectReject":true}],"expectWon":false},{"name":"在升降台偏左缘(x=610)登台后下拉应在半途触及圆框限位且无法登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"clickWalk","x":875,"y":364}],"expectWon":false,"expectMaxLensY":456}],"restoreTests":[{"name":"左缘x=610受阻后反拖回低处重选中心x=700站位即可顺利登顶","steps":[{"op":"clickWalk","x":230,"y":440},{"op":"dragLens","x":212,"y":440},{"op":"clickWalk","x":464,"y":440},{"op":"rackLens"},{"op":"mountLens","mountId":"rail_v"},{"op":"clickWalk","x":610,"y":440},{"op":"dragLens","x":700,"y":468,"expectBlocked":true},{"op":"dragLens","x":700,"y":392},{"op":"clickWalk","x":700,"y":440},{"op":"dragLens","x":700,"y":468},{"op":"clickWalk","x":875,"y":364}],"expectWon":true}]}]};</script>
 <script>
 // Pure Optical Coordinate Field & Rail Geometry (Zero DOM/Canvas dependencies)
 (function (root, factory) {
@@ -3555,20 +3523,17 @@ button { touch-action: manipulation; }
       const isMountedHere = !state.lens.inRack && state.lens.mountId === m.id;
 
       ctx.save();
-      ctx.strokeStyle = isMountedHere ? "#8c5c1f" : "#8b867b";
-      ctx.lineWidth = 6;
+      // A rail spanning open air should not read as another walkable edge.
+      ctx.strokeStyle = isMountedHere ? "#9a6118" : "#888379";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 7]);
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(m.x1, m.y1);
       ctx.lineTo(m.x2, m.y2);
       ctx.stroke();
 
-      ctx.strokeStyle = "#fcfbf8";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(m.x1, m.y1);
-      ctx.lineTo(m.x2, m.y2);
-      ctx.stroke();
+      ctx.setLineDash([]);
 
       [
         [m.x1, m.y1],
@@ -4171,16 +4136,15 @@ button { touch-action: manipulation; }
       ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.strokeStyle = "#1b1b1b";
       ctx.lineWidth = 2;
-      ctx.fillRect(W * 0.5 - 190, 26, 380, 62);
-      ctx.strokeRect(W * 0.5 - 190, 26, 380, 62);
-
-      ctx.fillStyle = "#1b1b1b";
       ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText(`过关 · ${level.title}`, W * 0.5, 52);
-      ctx.font = '12.5px "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = "#66635c";
-      ctx.fillText(level.noteClear || "", W * 0.5, 75);
+      ctx.textBaseline = "middle";
+      const title = "过关 · " + (level.title || level.id);
+      const width = Math.min(W - 64, ctx.measureText(title).width + 56);
+      ctx.fillRect((W - width) / 2, 26, width, 46);
+      ctx.strokeRect((W - width) / 2, 26, width, 46);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.fillText(title, W / 2, 49, width - 32);
       ctx.restore();
     }
   }
@@ -4206,11 +4170,10 @@ button { touch-action: manipulation; }
 
   const pointer = { x: 640, y: 360, down: false };
   let gesture = null;
-  let blind = false;
   let winReported = false;
   let roomPanel, roomName, btnRoom;
 
-  let canvas, ctx, statusPill, noteText, rackSlot, rackStateText, rackHint, rackSockets, btnRack, btnUndo, btnDebug;
+  let canvas, ctx, statusPill, rackSlot, rackStateText, rackSockets, btnRack, btnUndo, btnDebug;
 
   async function loadLevelsFromSource() {
     if (root.OA_INLINE_LEVELS) {
@@ -4279,7 +4242,6 @@ button { touch-action: manipulation; }
   function syncUI() {
     const lv = currentLevel();
     const locked = !!state.player.falling;
-    noteText.textContent = state.won ? lv.noteClear || "已抵达终点。" : blind ? "" : lv.noteIntro || "";
     if (root.OA_EDITOR_PREVIEW && state.won && !winReported) {
       root.parent.postMessage({ type: "oa-win", levelId: lv.id }, "*");
       winReported = true;
@@ -4293,7 +4255,6 @@ button { touch-action: manipulation; }
       btnRoom.disabled = locked || !WorldState.findPassage(state, lv);
     }
     document.getElementById("rackLensIcon").textContent = state.lens.m.toFixed(1) + "×";
-    document.getElementById("btnBlind").setAttribute("aria-pressed", String(blind));
 
     // Rack slot & button state (locked during fall; undo/reset remain available!)
     btnRack.disabled = locked || state.lens.inRack || state.won;
@@ -4306,13 +4267,6 @@ button { touch-action: manipulation; }
       : state.lens.inRack
       ? `待取 (${state.lens.m.toFixed(1)}×)`
       : "使用中";
-    rackHint.textContent = locked
-      ? "下落期间透镜保持静止，落稳后可继续操作（仍可撤销或重开）"
-      : state.lens.inRack
-      ? "点击下方或画布中的插座装入透镜"
-      : WorldState.getMountById(lv, state.lens.mountId)?.kind === "free"
-      ? "拖镜框或镜柄移镜，点路面或下层平台行走"
-      : "沿导轨滑动透镜；换轨请先回架收镜";
 
     const btns = rackSockets.querySelectorAll(".socket-btn");
     lv.mounts.forEach((m, i) => {
@@ -4325,33 +4279,13 @@ button { touch-action: manipulation; }
     });
 
     btnUndo.disabled = state.history.length === 0 && !state.lens.dragging;
-    btnDebug.disabled = blind;
+    btnDebug.disabled = false;
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
 
-    // Status pill (kept minimal and completely non-spoiler in blind mode)
-    if (state.feedback.conflict) {
-      statusPill.textContent = blind ? "操作受阻" : state.feedback.conflict.reason;
-      statusPill.classList.add("warn");
-    } else if (state.feedback.blockedMarker) {
-      statusPill.textContent = blind ? "此处暂不可通行" : state.feedback.blockedMarker.reason;
-      statusPill.classList.add("warn");
-    } else if (state.won) {
-      statusPill.textContent = `已抵达终点 · ${lv.title}`;
-      statusPill.classList.remove("warn");
-    } else if (locked) {
-      statusPill.textContent = "下落中 · 镜位已锁定";
-      statusPill.classList.remove("warn");
-    } else if (blind) {
-      statusPill.textContent = "点路行走 · 拖镜移镜";
-      statusPill.classList.remove("warn");
-    } else if (state.player.support && state.player.support.terrain === "platform") {
-      statusPill.textContent = "当前位于独立平台（随板移动） · 点下层平台可主动迈步下落";
-      statusPill.classList.remove("warn");
-    } else {
-      statusPill.textContent = "点路面或下层平台行走 · 拖镜框或镜柄移动透镜";
-      statusPill.classList.remove("warn");
-    }
+    // Keep gameplay completely free of hint/failure popup text; rely on visual feedback on canvas.
+    statusPill.hidden = true;
+    statusPill.textContent = "";
   }
 
   function toLogicCoords(e) {
@@ -4535,10 +4469,8 @@ button { touch-action: manipulation; }
     canvas = document.getElementById("stageCanvas");
     ctx = canvas.getContext("2d");
     statusPill = document.getElementById("statusPill");
-    noteText = document.getElementById("noteText");
     rackSlot = document.getElementById("rackSlot");
     rackStateText = document.getElementById("rackStateText");
-    rackHint = document.getElementById("rackHint");
     rackSockets = document.getElementById("rackSockets");
     btnRack = document.getElementById("btnRack");
     btnUndo = document.getElementById("btnUndo");
@@ -4560,11 +4492,6 @@ button { touch-action: manipulation; }
     });
     btnUndo.addEventListener("click", undoOrCancel);
     document.getElementById("btnReset").addEventListener("click", reset);
-    document.getElementById("btnBlind").addEventListener("click", () => {
-      blind = !blind;
-      if (blind) debugOn = false;
-      syncUI();
-    });
     btnDebug.addEventListener("click", () => {
       debugOn = !debugOn;
       syncUI();
@@ -4591,7 +4518,7 @@ button { touch-action: manipulation; }
         undoOrCancel();
       } else if (e.code === "KeyR") {
         reset();
-      } else if (e.code === "KeyG" && !blind) {
+      } else if (e.code === "KeyG") {
         debugOn = !debugOn;
         syncUI();
       } else if (e.code === "KeyH") {
@@ -4599,7 +4526,7 @@ button { touch-action: manipulation; }
       }
     });
 
-    selectLevel(0);
+    selectLevel(levelsData.levels.findIndex(lv => lv.id === location.hash.slice(1)));
 
     let last = performance.now();
     let acc = 0;
@@ -4620,7 +4547,7 @@ button { touch-action: manipulation; }
         acc -= STEP;
       }
 
-      Renderer.render(ctx, state, currentLevel(), { debug: debugOn, pointer, blind });
+      Renderer.render(ctx, state, currentLevel(), { debug: debugOn, pointer, blind: true });
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -4632,7 +4559,7 @@ button { touch-action: manipulation; }
       console.error(err);
       if (statusPill) {
         statusPill.textContent = "加载关卡失败：" + err.message;
-        statusPill.classList.add("warn");
+        statusPill.hidden = false;
       }
     });
   });

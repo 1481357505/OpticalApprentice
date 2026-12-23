@@ -19,13 +19,13 @@ function assert(cond, msg) {
   }
 }
 
-function settleWalk(state, level, maxFrames = 600) {
+function settleMotion(state, level, maxFrames = 600) {
   let frames = 0;
-  while (state.player.walking && frames < maxFrames) {
+  while ((state.player.walking || state.player.falling) && frames < maxFrames) {
     WorldState.step(state, level, 1 / 60);
     frames++;
   }
-  assert(!state.player.walking, `Walk did not settle within ${maxFrames} frames`);
+  assert(!state.player.walking && !state.player.falling, `Motion did not settle within ${maxFrames} frames`);
 }
 
 function runSteps(state, level, steps) {
@@ -44,13 +44,14 @@ function runSteps(state, level, steps) {
     } else if (s.op === "clickWalk") {
       const c = WorldState.clickSurface(state, level, s.x, s.y);
       assert(c.ok, `Step ${i} clickWalk(${s.x}, ${s.y}) failed: ${c.reason}`);
-      settleWalk(state, level);
+      if (s.expectDrop) assert(c.activeDrop, `Step ${i} must step off the edge`);
     } else if (s.op === "rackLens") {
       const r = WorldState.rackLens(state, level);
       if (s.expectReject) {
         assert(!r.ok, `Step ${i} expected rackLens to be rejected, but it succeeded`);
       } else {
         assert(r.ok, `Step ${i} rackLens failed: ${r.reason}`);
+        if (s.expectFall) assert(r.startedFall, `Step ${i} must fall when the bridge is removed`);
       }
     } else if (s.op === "mountLens") {
       const m = WorldState.mountLens(state, level, s.mountId, s.x, s.y);
@@ -62,6 +63,8 @@ function runSteps(state, level, steps) {
     } else {
       throw new Error("Unknown step op: " + s.op);
     }
+    // A lens action can start a fall just as a click can start a walk.
+    settleMotion(state, level);
   }
 }
 

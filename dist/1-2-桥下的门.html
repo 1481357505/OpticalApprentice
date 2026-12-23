@@ -1,0 +1,4590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>光学学徒手札 · 关卡试玩</title>
+  <style>
+:root {
+  --desk-bg: #eceae4;
+  --panel-bg: #f6f5f0;
+  --ink: #1b1b1b;
+  --ink-muted: #66635c;
+  --border: #c5c1b8;
+  --accent: #a66d26;
+  --accent-bg: #fdf5e6;
+  --danger: #b83624;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--desk-bg);
+  color: var(--ink);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  overflow: hidden;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--panel-bg);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 7px 12px;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border: 1.5px solid var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  background: #fff;
+}
+
+.brand h1 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.level-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.level-tabs, .actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab-btn, .ctrl-btn {
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 34px;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tab-btn:hover, .ctrl-btn:hover:not(:disabled) {
+  background: #eae7df;
+}
+
+.tab-btn.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.ctrl-btn.active-on {
+  background: #1d4e89;
+  border-color: #1d4e89;
+  color: #fff;
+}
+
+.ctrl-btn.rack-holding {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: #6e4410;
+  font-weight: 700;
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.desk-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.stage-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dfddd6;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#stageCanvas {
+  width: min(100%, calc((100vh - 90px) * 16 / 9));
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #fcfbf8;
+  border: 1px solid #bbb6aa;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  cursor: grab;
+  touch-action: none;
+}
+
+#stageCanvas:active { cursor: grabbing; }
+
+.status-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff5f3;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  padding: 5px 16px;
+  border-radius: 18px;
+  font-size: 13px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.status-pill[hidden] { display: none; }
+
+.side-rack {
+  width: 230px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+  background: var(--panel-bg);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#roomPanel:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  color: #215979;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+#btnRoom { background: #215979; border-color: #215979; color: white; padding-inline: 8px; }
+#btnRoom:hover:not(:disabled) { background: #124361; }
+
+.rack-title {
+  font-size: 14px;
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--ink);
+  padding-bottom: 6px;
+}
+
+.rack-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #fff;
+  border: 1.5px dashed #8a857b;
+  border-radius: 6px;
+}
+
+.rack-slot.occupied {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.rack-lens-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.rack-slot.occupied .rack-lens-icon {
+  border-color: var(--accent);
+  color: #6e4410;
+}
+
+.rack-slot:not(.occupied) .rack-lens-icon {
+  opacity: 0.3;
+  border-style: dashed;
+}
+
+.rack-state-text {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rack-sockets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.socket-btn {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.socket-btn:hover:not(:disabled) {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.socket-btn.mounted {
+  background: var(--ink);
+  color: #fff;
+}
+
+.socket-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1020px) {
+  .side-rack {
+    width: 195px;
+  }
+}
+
+#btnBlind {
+  margin-top: auto;
+  align-self: flex-end;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 8px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel-bg);
+  border-radius: 4px;
+}
+#btnBlind[aria-pressed="true"] { background: var(--ink); color: white; }
+@media (min-width: 901px) and (min-height: 650px) and (orientation: landscape) {
+  .app-shell { width: min(100%, max(912px, calc((100dvh - 158px) * 16 / 9 + 28px))); justify-content: center; }
+  .desk-area { flex: 0 1 auto; flex-direction: column; }
+  .stage-box { flex: 0 1 auto; aspect-ratio: 16 / 9; background: var(--desk-bg); }
+  #stageCanvas { width: 100%; border: none; box-shadow: none; }
+  .side-rack { flex-direction: row; width: 100%; align-items: center; gap: 12px; padding: 7px 12px; }
+  .rack-slot { padding: 0; border: 0; background: transparent; gap: 8px; }
+  .rack-slot.occupied { background: var(--accent-bg); }
+  .rack-title { display: none; }
+  .rack-lens-icon { width: 38px; height: 38px; font-size: 12px; }
+  .rack-slot:not(.occupied) .rack-lens-icon { opacity: .8; }
+  .rack-sockets { flex-direction: row; flex-wrap: wrap; }
+  .socket-btn { width: auto; min-height: 34px; padding-inline: 16px; }
+  .socket-btn.mounted { opacity: 1; }
+  #btnBlind { align-self: center; margin: 0 0 0 auto; }
+  #roomPanel { border: 0; padding: 0; }
+}
+@media (max-width: 1020px) and (orientation: landscape) {
+  .brand { display: none; }
+}
+@media (max-width: 900px), (max-height: 540px) {
+  .app-shell { padding: 6px; gap: 6px; height: 100dvh; }
+  .brand { display: none; }
+  .topbar { padding: 5px; gap: 6px; }
+  .actions, .level-tabs { gap: 4px; }
+  .tab-btn, .ctrl-btn { padding: 5px 7px; font-size: 12px; }
+  .desk-area { gap: 6px; }
+  .side-rack { padding: 7px; gap: 6px; overflow-y: auto; }
+  .rack-title, .rack-slot { display: none; }
+  .status-pill { top: 4px; padding: 3px 9px; font-size: 12px; }
+}
+@media (orientation: landscape) and (max-width: 700px) {
+  .side-rack { width: 146px; }
+  .ctrl-btn, .tab-btn { padding-inline: 4px; }
+}
+@media (orientation: portrait) and (max-width: 1020px), (max-width: 479px) {
+  html, body { height: auto; overflow: auto; }
+  .app-shell { height: auto; min-height: 100dvh; padding: 8px; gap: 8px; }
+  .brand { display: flex; padding: 4px 0; }
+  .topbar { justify-content: center; }
+  .actions, .level-tabs { width: 100%; }
+  .actions { flex-wrap: wrap; }
+  .ctrl-btn, .tab-btn { flex: 1; padding: 4px; min-height: 40px; }
+  .desk-area { flex: none; flex-direction: column; gap: 8px; }
+  .stage-box { flex: none; flex-direction: column; }
+  #stageCanvas { width: 100%; max-height: none; }
+  .side-rack { width: 100%; gap: 10px; padding: 12px; }
+  .rack-title { display: block; }
+  .rack-sockets { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .socket-btn { flex: 1 1 140px; min-height: 44px; text-align: center; }
+  #btnBlind { min-height: 36px; }
+}
+@media (orientation: landscape) and (min-width: 480px) {
+  .stage-box { container-type: size; }
+  #stageCanvas { width: min(100%, calc(100cqh * 16 / 9)); max-width: 100%; }
+}
+button { touch-action: manipulation; }
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">灰盒</span>
+        <h1>光学学徒手札</h1>
+      </div>
+
+      <nav class="level-tabs" id="levelTabs" aria-label="切换关卡"></nav>
+
+      <div class="actions">
+        <button class="ctrl-btn" id="btnRack" title="两步式换架：先收镜回架，再点插座装入">回架收镜</button>
+        <button class="ctrl-btn" id="btnUndo" title="撤销上一步 (Z)">撤销 (Z)</button>
+        <button class="ctrl-btn" id="btnReset" title="重开本关 (R)">重开 (R)</button>
+        <button class="ctrl-btn" id="btnDebug" title="显示光学分区、NavGraph、锚点与阻断调试层 (G)">调试层: 关 (G)</button>
+      </div>
+    </header>
+
+    <main class="desk-area">
+      <div class="stage-box">
+        <canvas id="stageCanvas" width="1280" height="720"></canvas>
+        <div class="status-pill" id="statusPill" role="status" hidden></div>
+      </div>
+
+      <aside class="side-rack" id="sideRack">
+        <section id="roomPanel" hidden>
+          <span id="roomName" aria-live="polite"></span>
+          <button type="button" class="ctrl-btn" id="btnRoom" disabled></button>
+        </section>
+        <div class="rack-title">审图台镜架</div>
+        <div class="rack-slot" id="rackSlot">
+          <div class="rack-lens-icon" id="rackLensIcon">2.0×</div>
+          <div class="rack-state-text" id="rackStateText">使用中</div>
+        </div>
+        <div class="rack-sockets" id="rackSockets"></div>
+        <button type="button" id="btnBlind" aria-pressed="false" title="关闭调试层和受阻文字，保留画面反馈">盲测模式</button>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Optional inline data injected by build-standalone.js; dev server fetches data/levels.json -->
+  <script>window.OA_INLINE_LEVELS = {"version":"3.0","canvas":{"width":1280,"height":720},"levels":[{"key":"under-bridge","id":"1-2","chapter":"第一章 · 放大","title":"1-2 桥下的门","capabilities":{"rack":true,"flip":false,"stamp":false},"start":{"x":212,"y":242},"goal":{"x":212,"y":506},"initialLens":{"inRack":false,"mountId":"upper","x":810,"y":242,"t":1,"r":212,"m":2},"mounts":[{"id":"upper","kind":"rail","label":"上轨","x1":654,"y1":242,"x2":810,"y2":242,"socketX":654,"socketY":242,"defaultT":1},{"id":"lower","kind":"rail","label":"下轨","x1":890,"y1":506,"x2":490,"y2":506,"socketX":890,"socketY":506,"defaultT":0.2}],"solids":[{"id":"highway","name":"西桥面","terrain":"fixed","x":-20,"y":242,"w":780,"h":34},{"id":"beam","name":"吊闸","terrain":"fixed","x":696,"y":88,"w":64,"h":126},{"id":"pier","name":"西墩","terrain":"fixed","x":56,"y":276,"w":48,"h":230},{"id":"exit_post","name":"门柱","terrain":"fixed","x":330,"y":276,"w":36,"h":230},{"id":"cap","name":"柱头","terrain":"fixed","x":308,"y":276,"w":80,"h":22},{"id":"far","name":"东桥面","terrain":"fixed","x":860,"y":242,"w":440,"h":34},{"id":"east","name":"东墩","terrain":"fixed","x":1092,"y":276,"w":56,"h":504},{"id":"east_cap","name":"东墩柱头","terrain":"fixed","x":1070,"y":276,"w":100,"h":22},{"id":"foot","name":"西墩底座","terrain":"fixed","x":40,"y":542,"w":80,"h":238},{"id":"post","name":"门柱底座","terrain":"fixed","x":316,"y":542,"w":64,"h":238},{"id":"bracket","name":"廊柱","terrain":"fixed","x":588,"y":542,"w":62,"h":238},{"id":"dock","name":"桥下回廊","terrain":"fixed","x":-20,"y":506,"w":720,"h":36},{"id":"shuttle","name":"浮板","terrain":"platform","x":768,"y":506,"w":84,"h":22}],"markers":[],"passages":[],"editorSourceKey":"under-bridge"}]};</script>
+<script>
+// Pure Optical Coordinate Field & Rail Geometry (Zero DOM/Canvas dependencies)
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.OA = root.OA || {};
+    root.OA.Optics = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const LOGIC_W = 1280;
+  const LOGIC_H = 720;
+
+  function isLiveActive(lens) {
+    return !!(lens && !lens.inRack && lens.r > 0 && lens.m !== 0);
+  }
+
+  function isStampActive(stamp) {
+    return !!(stamp && stamp.active && stamp.r > 0 && stamp.m !== 0);
+  }
+
+  /**
+   * Explicit terrain classification per DESIGN_SPEC v3.0:
+   * - "platform": independent slab/lift that carries apprentice along same point
+   * - "fixed": shore/corridor/wall where apprentice holds horizontal position
+   */
+  function resolveSolidTerrain(solid) {
+    return solid && solid.terrain === "platform" ? "platform" : "fixed";
+  }
+
+  /**
+   * Two-step inverse mapping screenToBase(x, y) (see DESIGN_SPEC.md)
+   * Distance == R belongs inside circle.
+   */
+  function screenToBase(x, y, lens, stamp) {
+    let x1 = x;
+    let y1 = y;
+    let inLive = false;
+    let inStamp = false;
+    let effM = 1.0;
+
+    if (isLiveActive(lens)) {
+      const dx = x - lens.x;
+      const dy = y - lens.y;
+      if (dx * dx + dy * dy <= lens.r * lens.r + 1e-9) {
+        inLive = true;
+        x1 = lens.x + dx / lens.m;
+        y1 = lens.y + dy / lens.m;
+        effM *= lens.m;
+      }
+    }
+
+    let x0 = x1;
+    let y0 = y1;
+    if (isStampActive(stamp)) {
+      const sx = x1 - stamp.x;
+      const sy = y1 - stamp.y;
+      if (sx * sx + sy * sy <= stamp.r * stamp.r + 1e-9) {
+        inStamp = true;
+        x0 = stamp.x + sx / stamp.m;
+        y0 = stamp.y + sy / stamp.m;
+        effM *= stamp.m;
+      }
+    }
+
+    let layer = "base";
+    if (inLive && inStamp) layer = "live+stamp";
+    else if (inLive) layer = "live";
+    else if (inStamp) layer = "stamp";
+
+    return { x: x0, y: y0, xAfterStamp: x1, yAfterStamp: y1, layer, effM };
+  }
+
+  /**
+   * Forward transform for a live-imaged point q (post-stamp coordinate)
+   */
+  function liveAnchorToScreen(qx, qy, lens) {
+    return {
+      x: lens.x + lens.m * (qx - lens.x),
+      y: lens.y + lens.m * (qy - lens.y)
+    };
+  }
+
+  /**
+   * Base solid query against level.solids
+   */
+  function hitBaseSolid(x0, y0, solids) {
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled) continue;
+      if (x0 >= r.x && x0 <= r.x + r.w && y0 >= r.y && y0 <= r.y + r.h) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function isSolidScreen(x, y, state, level) {
+    if (x < 0 || x > LOGIC_W) return true;
+    const mapped = screenToBase(x, y, state.lens, state.stamp);
+    return hitBaseSolid(mapped.x, mapped.y, state.activeSolids || level.solids) !== null;
+  }
+
+  function hitBaseVerticalOpenY(x0, yA, yB, solids) {
+    const lo = Math.min(yA, yB) + 1e-5;
+    const hi = Math.max(yA, yB) - 1e-5;
+    if (hi <= lo) return null;
+    let first = null;
+    let bestY = Infinity;
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled) continue;
+      if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+        const hitY = Math.max(lo, r.y);
+        if (hitY < bestY) {
+          bestY = hitY;
+          first = { solid: r, baseY: hitY };
+        }
+      }
+    }
+    return first;
+  }
+
+  /**
+   * Exact analytical check for whether ANY solid intersects the open vertical
+   * screen segment {x} x (yTop, yBottom). Lens frame itself never collides.
+   * Ensures exact 46px clearance passes while 45px (or thin mid-air beams) block.
+   */
+  function isVerticalColumnBlocked(x, yTop, yBottom, state, level) {
+    return firstVerticalColumnHit(x, yTop, yBottom, state, level) !== null;
+  }
+
+  /**
+   * Returns earliest screen Y inside open (yTop, yBottom) at column x where a
+   * visible solid appears, or null if clear.
+   */
+  function firstVerticalColumnHit(x, yTop, yBottom, state, level) {
+    if (x < 0 || x > LOGIC_W) return yTop;
+    if (yBottom - yTop <= 2e-5) return null;
+
+    const solids = state.activeSolids || level.solids;
+    const lens = state.lens;
+    const stamp = state.stamp;
+
+    if (isStampActive(stamp)) {
+      const span = yBottom - yTop;
+      const steps = Math.max(2, Math.ceil(span / 0.4));
+      for (let i = 1; i < steps; i++) {
+        const py = yTop + (span * i) / steps;
+        if (isSolidScreen(x, py, state, level)) return py;
+      }
+      if (isSolidScreen(x, yTop + 1e-4, state, level)) return yTop + 1e-4;
+      if (isSolidScreen(x, yBottom - 1e-4, state, level)) return yBottom - 1e-4;
+      return null;
+    }
+
+    if (!isLiveActive(lens)) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const dx = x - lens.x;
+    const rem = lens.r * lens.r - dx * dx;
+    if (rem <= 0) {
+      const h = hitBaseVerticalOpenY(x, yTop, yBottom, solids);
+      return h ? h.baseY : null;
+    }
+
+    const halfChordY = Math.sqrt(rem);
+    const cTop = lens.y - halfChordY;
+    const cBot = lens.y + halfChordY;
+
+    // 1. Upper outside-lens segment
+    const outTopEnd = Math.min(yBottom, cTop);
+    if (outTopEnd > yTop + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, yTop, outTopEnd, solids);
+      if (h) return h.baseY;
+    }
+
+    // 2. Inside-lens segment (clipped to circle chord)
+    const inStart = Math.max(yTop, cTop);
+    const inEnd = Math.min(yBottom, cBot);
+    if (inEnd > inStart + 2e-5) {
+      const x0 = lens.x + dx / lens.m;
+      const by1 = lens.y + (inStart - lens.y) / lens.m;
+      const by2 = lens.y + (inEnd - lens.y) / lens.m;
+      if (lens.m > 0) {
+        const h = hitBaseVerticalOpenY(x0, by1, by2, solids);
+        if (h) return Math.max(inStart, lens.y + lens.m * (h.baseY - lens.y));
+      } else {
+        // Negative magnification flips vertical order
+        const lo = Math.min(by1, by2) + 1e-5;
+        const hi = Math.max(by1, by2) - 1e-5;
+        let bestScreenY = Infinity;
+        for (let i = 0; i < solids.length; i++) {
+          const r = solids[i];
+          if (r.disabled) continue;
+          if (x0 >= r.x - 1e-9 && x0 <= r.x + r.w + 1e-9 && r.y < hi && r.y + r.h > lo) {
+            const baseExit = Math.min(hi, r.y + r.h);
+            const sy = Math.max(inStart, lens.y + lens.m * (baseExit - lens.y));
+            if (sy < bestScreenY) bestScreenY = sy;
+          }
+        }
+        if (bestScreenY < Infinity) return bestScreenY;
+      }
+    }
+
+    // 3. Lower outside-lens segment
+    const outBotStart = Math.max(yTop, cBot);
+    if (yBottom > outBotStart + 2e-5) {
+      const h = hitBaseVerticalOpenY(x, outBotStart, yBottom, solids);
+      if (h) return h.baseY;
+    }
+
+    return null;
+  }
+
+  /**
+   * Horizontal chord [x1, x2] of circle (cx, cy, r) at screen height Y.
+   * Returns null if |Y - cy| >= r.
+   */
+  function circleChordAtY(cx, cy, r, Y) {
+    const dy = Y - cy;
+    const rem = r * r - dy * dy;
+    if (rem <= 1e-7) return null;
+    const a = Math.sqrt(rem);
+    return [cx - a, cx + a];
+  }
+
+  /**
+   * Transformed stamp circle inside live lens: center = L + M_l*(S - L), radius = |M_l|*R_s
+   */
+  function getTransformedStampCircle(lens, stamp) {
+    if (!isLiveActive(lens) || !isStampActive(stamp)) return null;
+    return {
+      x: lens.x + lens.m * (stamp.x - lens.x),
+      y: lens.y + lens.m * (stamp.y - lens.y),
+      r: Math.abs(lens.m) * stamp.r
+    };
+  }
+
+  /**
+   * Compute optical zones metadata for G-key debug overlay
+   */
+  function getDebugOpticalZones(lens, stamp) {
+    const zones = {
+      live: isLiveActive(lens) ? { x: lens.x, y: lens.y, r: lens.r, m: lens.m } : null,
+      stamp: isStampActive(stamp) ? { x: stamp.x, y: stamp.y, r: stamp.r, m: stamp.m } : null,
+      compoundStampInLive: getTransformedStampCircle(lens, stamp),
+      blindRing: null,
+      ghostRing: null
+    };
+    if (zones.live) {
+      if (lens.m > 1) {
+        zones.blindRing = { x: lens.x, y: lens.y, rInner: lens.r / lens.m, rOuter: lens.r };
+      } else if (lens.m > 0 && lens.m < 1) {
+        zones.ghostRing = { x: lens.x, y: lens.y, rInner: lens.r, rOuter: lens.r / lens.m };
+      }
+    }
+    return zones;
+  }
+
+  // ---------------- Rail Parameterization (t in [0, 1]) ----------------
+  function getRailPoint(rail, t) {
+    const tc = Math.max(0, Math.min(1, t));
+    if (rail.kind === "arc") {
+      const a0 = (rail.startDeg * Math.PI) / 180;
+      const a1 = (rail.endDeg * Math.PI) / 180;
+      const ang = a0 + (a1 - a0) * tc;
+      return {
+        x: rail.cx + Math.cos(ang) * rail.radius,
+        y: rail.cy + Math.sin(ang) * rail.radius,
+        t: tc
+      };
+    }
+    return {
+      x: rail.x1 + (rail.x2 - rail.x1) * tc,
+      y: rail.y1 + (rail.y2 - rail.y1) * tc,
+      t: tc
+    };
+  }
+
+  function getRailLength(rail) {
+    if (rail.kind === "arc") {
+      const da = (Math.abs(rail.endDeg - rail.startDeg) * Math.PI) / 180;
+      return Math.max(1, da * rail.radius);
+    }
+    return Math.max(1, Math.hypot(rail.x2 - rail.x1, rail.y2 - rail.y1));
+  }
+
+  function projectPointToRail(rail, px, py) {
+    if (rail.kind === "arc") {
+      let bestT = 0;
+      let bestD2 = Infinity;
+      const N = 120;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const pt = getRailPoint(rail, t);
+        const d2 = (pt.x - px) * (pt.x - px) + (pt.y - py) * (pt.y - py);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          bestT = t;
+        }
+      }
+      return getRailPoint(rail, bestT);
+    }
+    const dx = rail.x2 - rail.x1;
+    const dy = rail.y2 - rail.y1;
+    const len2 = dx * dx + dy * dy || 1;
+    const rawT = ((px - rail.x1) * dx + (py - rail.y1) * dy) / len2;
+    return getRailPoint(rail, rawT);
+  }
+
+  return {
+    LOGIC_W,
+    LOGIC_H,
+    isLiveActive,
+    isStampActive,
+    resolveSolidTerrain,
+    screenToBase,
+    liveAnchorToScreen,
+    hitBaseSolid,
+    isSolidScreen,
+    isVerticalColumnBlocked,
+    firstVerticalColumnHit,
+    circleChordAtY,
+    getTransformedStampCircle,
+    getDebugOpticalZones,
+    getRailPoint,
+    getRailLength,
+    projectPointToRail
+  };
+});
+
+</script>
+  <script>
+// Pure Analytical 1D/2D Navigation Graph, Rim Seam Handoff, Vertical Drop & Pathfinding (Zero DOM/Canvas)
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(require("./optics.js"));
+  } else {
+    root.OA = root.OA || {};
+    root.OA.NavGraph = factory(root.OA.Optics);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (Optics) {
+  "use strict";
+
+  const PLAYER_H = 44;
+  const CLEARANCE_H = 46;
+  const FOOT_W = 16;
+  const HALF_FOOT = 8;
+  const MIN_TREAD_W = 16;
+  const FLAT_TOL = 6;
+  const EPS = 1e-6; // Numerical roundoff only, never a gap allowance.
+  const STEP_MAX = 18;
+
+  // ---------------- 1D Interval Set Utilities ----------------
+  function intersect1D(a, b) {
+    const lo = Math.max(a[0], b[0]);
+    const hi = Math.min(a[1], b[1]);
+    return hi - lo > 1e-5 ? [lo, hi] : null;
+  }
+
+  function subtract1D(intervals, cut) {
+    if (!cut) return intervals;
+    const out = [];
+    for (let i = 0; i < intervals.length; i++) {
+      const iv = intervals[i];
+      if (cut[1] <= iv[0] + 1e-5 || cut[0] >= iv[1] - 1e-5) {
+        out.push(iv);
+      } else {
+        if (cut[0] - iv[0] > 1e-5) out.push([iv[0], cut[0]]);
+        if (iv[1] - cut[1] > 1e-5) out.push([cut[1], iv[1]]);
+      }
+    }
+    return out;
+  }
+
+  function transformInterval1D(x1, x2, cx, m) {
+    const a = cx + m * (x1 - cx);
+    const b = cx + m * (x2 - cx);
+    return a <= b ? [a, b] : [b, a];
+  }
+
+  // ---------------- Candidate Surface Extraction ----------------
+  function extractRawSurfaces(state, level) {
+    const solids = state.activeSolids || level.solids;
+    const lens = state.lens;
+    const stamp = state.stamp;
+    const liveOn = Optics.isLiveActive(lens);
+    const stampOn = Optics.isStampActive(stamp);
+    const tsCircle = Optics.getTransformedStampCircle(lens, stamp);
+
+    const raw = [];
+    const screenSpan = [0, Optics.LOGIC_W];
+
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled || r.nonWalkable) continue;
+      const rx1 = r.x;
+      const rx2 = r.x + r.w;
+      const terrain = Optics.resolveSolidTerrain(r);
+
+      // 1. Base 1x layer (outside live and outside stamp)
+      {
+        const Y = r.y;
+        if (Y >= -20 && Y <= Optics.LOGIC_H + 20) {
+          let ivs = [];
+          const baseIv = intersect1D([rx1, rx2], screenSpan);
+          if (baseIv) ivs.push(baseIv);
+          if (liveOn) ivs = subtract1D(ivs, Optics.circleChordAtY(lens.x, lens.y, lens.r, Y));
+          if (stampOn) ivs = subtract1D(ivs, Optics.circleChordAtY(stamp.x, stamp.y, stamp.r, Y));
+          for (const iv of ivs) {
+            raw.push({
+              x1: iv[0],
+              x2: iv[1],
+              y: Y,
+              layer: "base",
+              effM: 1,
+              sourceId: r.id,
+              baseY: r.y,
+              terrain
+            });
+          }
+        }
+      }
+
+      // 2. Stamp-only layer (inside stamp, outside live)
+      if (stampOn) {
+        const y0 = stamp.m > 0 ? r.y : r.y + r.h;
+        const Y = stamp.y + stamp.m * (y0 - stamp.y);
+        if (Y >= -20 && Y <= Optics.LOGIC_H + 20) {
+          const sChord = Optics.circleChordAtY(stamp.x, stamp.y, stamp.r, Y);
+          if (sChord) {
+            let iv = intersect1D(transformInterval1D(rx1, rx2, stamp.x, stamp.m), screenSpan);
+            if (iv) iv = intersect1D(iv, sChord);
+            let ivs = iv ? [iv] : [];
+            if (liveOn) ivs = subtract1D(ivs, Optics.circleChordAtY(lens.x, lens.y, lens.r, Y));
+            for (const seg of ivs) {
+              raw.push({
+                x1: seg[0],
+                x2: seg[1],
+                y: Y,
+                layer: "stamp",
+                effM: stamp.m,
+                sourceId: r.id,
+                baseY: y0,
+                terrain
+              });
+            }
+          }
+        }
+      }
+
+      // 3. Live-only layer (inside live, outside transformed stamp)
+      if (liveOn) {
+        const y0 = lens.m > 0 ? r.y : r.y + r.h;
+        const Y = lens.y + lens.m * (y0 - lens.y);
+        if (Y >= -20 && Y <= Optics.LOGIC_H + 20) {
+          const lChord = Optics.circleChordAtY(lens.x, lens.y, lens.r, Y);
+          if (lChord) {
+            let iv = intersect1D(transformInterval1D(rx1, rx2, lens.x, lens.m), screenSpan);
+            if (iv) iv = intersect1D(iv, lChord);
+            let ivs = iv ? [iv] : [];
+            if (tsCircle) {
+              ivs = subtract1D(ivs, Optics.circleChordAtY(tsCircle.x, tsCircle.y, tsCircle.r, Y));
+            }
+            for (const seg of ivs) {
+              raw.push({
+                x1: seg[0],
+                x2: seg[1],
+                y: Y,
+                layer: "live",
+                effM: lens.m,
+                sourceId: r.id,
+                baseY: y0,
+                terrain
+              });
+            }
+          }
+        }
+      }
+
+      // 4. Compound live+stamp layer (inside BOTH live and transformed stamp)
+      if (liveOn && stampOn && tsCircle) {
+        const effM = lens.m * stamp.m;
+        const y0 = effM > 0 ? r.y : r.y + r.h;
+        const y1 = stamp.y + stamp.m * (y0 - stamp.y);
+        const Y = lens.y + lens.m * (y1 - lens.y);
+        if (Y >= -20 && Y <= Optics.LOGIC_H + 20) {
+          const lChord = Optics.circleChordAtY(lens.x, lens.y, lens.r, Y);
+          const tsChord = Optics.circleChordAtY(tsCircle.x, tsCircle.y, tsCircle.r, Y);
+          if (lChord && tsChord) {
+            const afterS = transformInterval1D(rx1, rx2, stamp.x, stamp.m);
+            let iv = intersect1D(transformInterval1D(afterS[0], afterS[1], lens.x, lens.m), screenSpan);
+            if (iv) iv = intersect1D(iv, lChord);
+            if (iv) iv = intersect1D(iv, tsChord);
+            if (iv) {
+              raw.push({
+                x1: iv[0],
+                x2: iv[1],
+                y: Y,
+                layer: "live+stamp",
+                effM,
+                sourceId: r.id,
+                baseY: y0,
+                terrain
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return raw;
+  }
+
+  function mergeCoElevationTreads(raw) {
+    const sorted = raw.slice().sort((a, b) => (Math.abs(a.y - b.y) > EPS ? a.y - b.y : a.x1 - b.x1));
+    const mergedTreads = [];
+
+    for (let i = 0; i < sorted.length; i++) {
+      const s = sorted[i];
+      let placed = false;
+      for (let j = mergedTreads.length - 1; j >= 0; j--) {
+        const m = mergedTreads[j];
+        if (Math.abs(m.y - s.y) <= EPS && s.x1 <= m.x2 + EPS && s.x2 >= m.x1 - EPS) {
+          m.x1 = Math.min(m.x1, s.x1);
+          m.x2 = Math.max(m.x2, s.x2);
+          m.parts.push(s);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        mergedTreads.push({ x1: s.x1, x2: s.x2, y: s.y, parts: [s] });
+      }
+    }
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i < mergedTreads.length; i++) {
+        for (let j = i + 1; j < mergedTreads.length; j++) {
+          const a = mergedTreads[i];
+          const b = mergedTreads[j];
+          if (Math.abs(a.y - b.y) <= EPS && b.x1 <= a.x2 + EPS && b.x2 >= a.x1 - EPS) {
+            a.x1 = Math.min(a.x1, b.x1);
+            a.x2 = Math.max(a.x2, b.x2);
+            a.parts.push(...b.parts);
+            mergedTreads.splice(j, 1);
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+      }
+    }
+    return mergedTreads;
+  }
+
+  // ---------------- Exact Clearance & Body Box Queries ----------------
+  function columnHasClearance(x, y, state, level) {
+    return !Optics.isVerticalColumnBlocked(x, y - CLEARANCE_H, y, state, level);
+  }
+
+  /**
+   * Checks open rectangle (px - 8, px + 8) x (py - 46, py) at <= 0.45px column spacing
+   * so no solid (minimum screen width >= 0.5px) can slip through, while exact 16px width
+   * and exact 46px clearance succeed cleanly.
+   */
+  function bodyBoxClearAt(px, py, state, level) {
+    if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.LOGIC_W + 1e-6) return false;
+    const xLo = px - HALF_FOOT + 1e-3;
+    const xHi = px + HALF_FOOT - 1e-3;
+    const N = 36;
+    for (let i = 0; i <= N; i++) {
+      const x = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(x, py - CLEARANCE_H, py, state, level)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function refineClearTransition(xA, clearA, xB, trY, state, level) {
+    let lo = xA;
+    let hi = xB;
+    for (let it = 0; it < 12; it++) {
+      const mid = (lo + hi) * 0.5;
+      if (columnHasClearance(mid, trY, state, level) === clearA) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  /**
+   * Merge co-elevation touching raw segments FIRST (per Spec: 先合并同高相接的可见踏面，再检查整只脚和身体),
+   * then carve out blocked-clearance columns with sub-pixel binary refinement.
+   */
+  function buildNavGraph(state, level, focusX = null) {
+    const raw = extractRawSurfaces(state, level);
+    const mergedTreads = mergeCoElevationTreads(raw);
+
+    const nodes = [];
+    const blockedIntervals = [];
+
+    const STEP_SAMPLE = 0.45;
+    for (let tIdx = 0; tIdx < mergedTreads.length; tIdx++) {
+      const tr = mergedTreads[tIdx];
+      const totalLen = tr.x2 - tr.x1;
+      if (totalLen < 1) continue;
+
+      const count = Math.max(2, Math.ceil(totalLen / STEP_SAMPLE));
+      let first = 0;
+      let last = count;
+      if (focusX !== null) {
+        const margin = 2 * MIN_TREAD_W;
+        first = Math.max(0, Math.floor(((focusX - margin - tr.x1) * count) / totalLen));
+        last = Math.min(count, Math.ceil(((focusX + margin - tr.x1) * count) / totalLen));
+        if (first >= last) continue;
+      }
+      const startBoundX = first === 0 ? tr.x1 : tr.x1 + (totalLen * first) / count;
+      const endBoundX = last === count ? tr.x2 : tr.x1 + (totalLen * last) / count;
+
+      let runStart = null;
+      let blockStart = null;
+      let prevProbeX = null;
+      let prevClear = null;
+
+      for (let k = first; k <= last; k++) {
+        const x = k === count ? tr.x2 : tr.x1 + (totalLen * k) / count;
+        const probeX = Math.max(tr.x1 + 1e-4, Math.min(tr.x2 - 1e-4, x));
+        const clear = columnHasClearance(probeX, tr.y, state, level);
+
+        if (prevClear === null) {
+          if (clear) runStart = startBoundX;
+          else blockStart = startBoundX;
+        } else if (clear !== prevClear) {
+          const edgeX = refineClearTransition(prevProbeX, prevClear, probeX, tr.y, state, level);
+          if (clear) {
+            runStart = edgeX;
+            if (blockStart !== null) {
+              if (edgeX - blockStart >= 1.5) {
+                blockedIntervals.push({ x1: blockStart, x2: edgeX, y: tr.y });
+              }
+              blockStart = null;
+            }
+          } else {
+            blockStart = edgeX;
+            if (runStart !== null) {
+              emitNodeIfWideEnough(runStart, edgeX, tr, nodes, state, level);
+              runStart = null;
+            }
+          }
+        }
+        prevProbeX = probeX;
+        prevClear = clear;
+      }
+
+      if (runStart !== null) {
+        emitNodeIfWideEnough(runStart, endBoundX, tr, nodes, state, level);
+      }
+      if (blockStart !== null && endBoundX - blockStart >= 1.5) {
+        blockedIntervals.push({ x1: blockStart, x2: endBoundX, y: tr.y });
+      }
+    }
+
+    nodes.sort((a, b) => (Math.abs(a.sx1 - b.sx1) > 0.5 ? a.sx1 - b.sx1 : a.y - b.y));
+    nodes.forEach((n, idx) => {
+      n.id = idx;
+      n.edges = [];
+    });
+
+    // Connect adjacent nodes (Flat Seams <= 6px & physical risers up to 18px)
+    const activeSeams = [];
+    const liveLens = Optics.isLiveActive(state.lens) ? state.lens : null;
+    function isSameRimArcJoin(xLeft, yLeft, xRight, yRight) {
+      if (!liveLens) return false;
+      const cL = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yLeft);
+      const cR = Optics.circleChordAtY(liveLens.x, liveLens.y, liveLens.r, yRight);
+      if (!cL || !cR) return false;
+      return (
+        (Math.abs(xLeft - cL[0]) <= 0.15 && Math.abs(xRight - cR[0]) <= 0.15) ||
+        (Math.abs(xLeft - cL[1]) <= 0.15 && Math.abs(xRight - cR[1]) <= 0.15)
+      );
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const A = nodes[i];
+        const B = nodes[j];
+        const dy = Math.abs(A.y - B.y);
+        if (dy > STEP_MAX + EPS) continue;
+
+        const [leftNode, rightNode] = A.sx1 <= B.sx1 ? [A, B] : [B, A];
+        const onSameRimArc = dy <= FLAT_TOL && isSameRimArcJoin(leftNode.sx2, leftNode.y, rightNode.sx1, rightNode.y);
+        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL && !onSameRimArc) continue;
+
+        let joinX = (leftNode.sx2 + rightNode.sx1) / 2;
+        if (dy > FLAT_TOL) {
+          const upper = A.y < B.y ? A : B;
+          const lower = upper === A ? B : A;
+          const edge = upper === leftNode ? upper.sx2 : upper.sx1;
+          if (Math.abs(leftNode.sx2 - rightNode.sx1) > 1.0 + EPS) continue;
+          const covers = (part) => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
+          const riser = upper.parts.some(
+            (top) =>
+              covers(top) &&
+              lower.parts.some(
+                (bottom) => covers(bottom) && bottom.layer === top.layer && bottom.sourceId !== top.sourceId
+              )
+          );
+          if (!riser) continue;
+          joinX = edge;
+        } else if (leftNode.sx2 - rightNode.sx1 > EPS) {
+          joinX = rightNode.sx1;
+        }
+
+        const highY = Math.min(leftNode.y, rightNode.y);
+        if (!bodyBoxClearAt(joinX, highY, state, level)) continue;
+
+        const kind = dy <= FLAT_TOL ? "flat" : "step";
+        const lx = Math.min(leftNode.fx2, Math.max(leftNode.fx1, joinX - HALF_FOOT));
+        const rx = Math.max(rightNode.fx1, Math.min(rightNode.fx2, joinX + HALF_FOOT));
+
+        leftNode.edges.push({ to: rightNode.id, joinX, kind, fromX: lx, toX: rx });
+        rightNode.edges.push({ to: leftNode.id, joinX, kind, fromX: rx, toX: lx });
+        activeSeams.push({ x: joinX, y1: leftNode.y, y2: rightNode.y, kind });
+      }
+    }
+
+    const rimConnections = detectLiveRimConnections(nodes, state);
+
+    return { nodes, raw, mergedTreads, blockedIntervals, activeSeams, rimConnections };
+  }
+
+  function emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level) {
+    const exposedW = sx2 - sx1;
+    if (exposedW + 1e-4 < MIN_TREAD_W) return; // Enforces >= 16px minimum tread width (15px rejected)
+
+    let fx1 = sx1 + HALF_FOOT;
+    let fx2 = sx2 - HALF_FOOT;
+    if (fx2 < fx1) {
+      const mid = (sx1 + sx2) * 0.5;
+      fx1 = mid;
+      fx2 = mid;
+    }
+
+    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.25;
+    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.25;
+    if (!bodyBoxClearAt(fx1, tr.y, state, level)) return;
+
+    nodes.push({
+      id: -1,
+      sx1,
+      sx2,
+      fx1,
+      fx2,
+      y: tr.y,
+      parts: tr.parts
+    });
+  }
+
+  function detectLiveRimConnections(nodes, state) {
+    const lens = state.lens;
+    if (!Optics.isLiveActive(lens)) return [];
+    const stars = [];
+
+    for (const n of nodes) {
+      const chord = Optics.circleChordAtY(lens.x, lens.y, lens.r, n.y);
+      if (!chord) continue;
+      for (const rimX of chord) {
+        if (rimX > n.sx1 + 4 && rimX < n.sx2 - 4) {
+          stars.push({ x: rimX, y: n.y, exact: true });
+        }
+      }
+    }
+    for (const n of nodes) {
+      for (const e of n.edges) {
+        if (e.to > n.id && e.kind === "flat") {
+          const d = Math.hypot(e.joinX - lens.x, n.y - lens.y);
+          if (Math.abs(d - lens.r) <= 3.5) {
+            stars.push({ x: e.joinX, y: (n.y + nodes[e.to].y) * 0.5, exact: false });
+          }
+        }
+      }
+    }
+    return stars;
+  }
+
+  // ---------------- Foot Center Ownership & Standing Support ----------------
+  function findStandingNode(graph, px, py, yTol = 6.5) {
+    if (!graph || !graph.nodes) return null;
+    let best = null;
+    let bestDy = Infinity;
+    for (const n of graph.nodes) {
+      const dy = Math.abs(n.y - py);
+      if (dy <= yTol && px >= n.fx1 - 1e-4 && px <= n.fx2 + 1e-4) {
+        if (dy < bestDy) {
+          bestDy = dy;
+          best = n;
+        }
+      }
+    }
+    if (best) return best;
+
+    // Also check flat-connected seam transitions (|y1 - y2| <= FLAT_TOL = 6px):
+    // when a lens sweeps nearly horizontally over flat ground (slight mouse Y offset <= 6px),
+    // [joinX - 8, joinX + 8] straddles the two touching treads smoothly without a false dead-zone!
+    for (const leftNode of graph.nodes) {
+      for (const e of leftNode.edges) {
+        if (e.kind !== "flat" || e.to <= leftNode.id) continue;
+        const rightNode = graph.nodes[e.to];
+        const [L, R] = leftNode.sx1 <= rightNode.sx1 ? [leftNode, rightNode] : [rightNode, leftNode];
+        if (
+          px >= L.sx1 + HALF_FOOT - 1e-4 &&
+          px <= R.sx2 - HALF_FOOT + 1e-4 &&
+          px >= e.joinX - HALF_FOOT - 0.25 &&
+          px <= e.joinX + HALF_FOOT + 0.25
+        ) {
+          const u = Math.max(0, Math.min(1, (px - (e.joinX - HALF_FOOT)) / FOOT_W));
+          const standY = L.y + (R.y - L.y) * u;
+          const dy = Math.abs(standY - py);
+          if (dy <= yTol && dy < bestDy) {
+            bestDy = dy;
+            const owner = px < e.joinX - 1e-4 ? L : px > e.joinX + 1e-4 ? R : L;
+            best = {
+              id: owner.id,
+              sx1: L.sx1,
+              sx2: R.sx2,
+              fx1: L.fx1,
+              fx2: R.fx2,
+              y: standY,
+              parts: [...L.parts, ...R.parts],
+              edges: owner.edges
+            };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Determines which terrain piece owns foot center px on standing node:
+   * - Foot center crossing seam hands over to new tread.
+   * - Foot center exactly on shared seam between shore ("fixed") and platform ("platform") belongs to shore ("归岸").
+   */
+  function resolveFootSupport(node, px) {
+    if (!node || !node.parts || node.parts.length === 0) return null;
+    const touching = [];
+    for (let i = 0; i < node.parts.length; i++) {
+      const p = node.parts[i];
+      if (px >= p.x1 - 1e-3 && px <= p.x2 + 1e-3) {
+        touching.push(p);
+      }
+    }
+    let chosen = null;
+    if (touching.length > 0) {
+      touching.sort((a, b) => {
+        if (a.terrain !== b.terrain) return a.terrain === "fixed" ? -1 : 1; // Shared seam -> 归岸
+        const aBase = a.layer === "base" || a.layer === "stamp";
+        const bBase = b.layer === "base" || b.layer === "stamp";
+        if (aBase !== bBase) return aBase ? -1 : 1;
+        return 0;
+      });
+      chosen = touching[0];
+    } else {
+      let bestDist = Infinity;
+      for (const p of node.parts) {
+        const d = px < p.x1 ? p.x1 - px : px > p.x2 ? px - p.x2 : 0;
+        if (d < bestDist) {
+          bestDist = d;
+          chosen = p;
+        }
+      }
+    }
+    if (!chosen) return null;
+    return {
+      terrain: chosen.terrain,
+      layer: chosen.layer,
+      sourceId: chosen.sourceId,
+      effM: chosen.effM,
+      y: node.y,
+      carriedByLive: chosen.terrain === "platform" && (chosen.layer === "live" || chosen.layer === "live+stamp")
+    };
+  }
+
+  /**
+   * Checks whether uncarved merged visible treads still support full foot [px - 8, px + 8] near py.
+   * Used to distinguish overhead ceiling squeeze (floor still exists) from support loss (floor gone).
+   */
+  function hasRawFootTreadAt(graph, px, py, yTol = FLAT_TOL + 0.5) {
+    const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
+    for (let i = 0; i < treads.length; i++) {
+      const tr = treads[i];
+      if (Math.abs(tr.y - py) <= yTol && px >= tr.x1 + HALF_FOOT - 1e-4 && px <= tr.x2 - HALF_FOOT + 1e-4) {
+        return tr;
+      }
+    }
+    return null;
+  }
+
+  // ---------------- Vertical Fall Raycast (No Lateral Inertia) ----------------
+  /**
+   * Traces vertical drop from (dropX, startY) straight downward.
+   * Rules (DESIGN_SPEC v3.0):
+   * - First surface encountered MUST support full 16px foot and 46px body clearance.
+   * - Any narrow ledge, sidewall, or low beam obstructing the 16px shaft blocks the fall
+   *   (never phases through to a lower platform).
+   * - Falling past canvas bottom (y > LOGIC_H) fails.
+   */
+  function traceVerticalDrop(graph, state, level, dropX, startY) {
+    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > Optics.LOGIC_W + 1e-5) {
+      return {
+        ok: false,
+        kind: "out_of_bounds",
+        hazardPoint: { x: Math.max(8, Math.min(Optics.LOGIC_W - 8, dropX)), y: startY },
+        reason: "迈出位置超出画布边界"
+      };
+    }
+
+    if (!bodyBoxClearAt(dropX, startY, state, level)) {
+      return {
+        ok: false,
+        kind: "start_blocked",
+        hazardPoint: { x: dropX, y: startY - 24 },
+        reason: "迈出或起始位置受实体阻挡"
+      };
+    }
+
+    // Find earliest solid contact across the open 16px foot span below startY
+    const xLo = dropX - HALF_FOOT + 1e-3;
+    const xHi = dropX + HALF_FOOT - 1e-3;
+    const N = 36;
+    let firstHitY = Infinity;
+    let firstHitX = dropX;
+
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      const hitY = Optics.firstVerticalColumnHit(colX, startY - 1e-3, Optics.LOGIC_H + 1, state, level);
+      if (hitY !== null && hitY < firstHitY) {
+        firstHitY = hitY;
+        firstHitX = colX;
+      }
+    }
+
+    if (!Number.isFinite(firstHitY) || firstHitY > Optics.LOGIC_H) {
+      return {
+        ok: false,
+        kind: "abyss",
+        hazardPoint: { x: dropX, y: Math.min(Optics.LOGIC_H - 10, startY + 60) },
+        reason: "下方无合法落台（会跌出画面）"
+      };
+    }
+
+    // First hit must be a valid full-foot walkable node at ~firstHitY with 46px body clearance
+    let landNode = null;
+    let bestDy = Infinity;
+    for (let i = 0; i < graph.nodes.length; i++) {
+      const n = graph.nodes[i];
+      if (n.y <= startY + 1e-3) continue;
+      const dy = Math.abs(n.y - firstHitY);
+      if (dy <= 1.2 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4) {
+        if (dy < bestDy) {
+          bestDy = dy;
+          landNode = n;
+        }
+      }
+    }
+
+    if (!landNode || !bodyBoxClearAt(dropX, landNode.y, state, level)) {
+      return {
+        ok: false,
+        kind: "obstructed_shaft",
+        hazardPoint: { x: firstHitX, y: firstHitY },
+        reason: "下落通道存在窄边、挡板或低梁阻挡"
+      };
+    }
+
+    // Double-check no column hits anything strictly above landNode.y
+    for (let i = 0; i <= N; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / N;
+      if (Optics.isVerticalColumnBlocked(colX, startY - 1e-3, landNode.y - 1e-3, state, level)) {
+        return {
+          ok: false,
+          kind: "obstructed_shaft",
+          hazardPoint: { x: colX, y: firstHitY },
+          reason: "下落途中会碰触侧壁或窄台"
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      landNode,
+      dropX,
+      landY: landNode.y
+    };
+  }
+
+  // ---------------- Dijkstra Helper on Walkable Graph ----------------
+  function computeDijkstra(graph, startNodeId, startX) {
+    const nCount = graph.nodes.length;
+    const dist = new Array(nCount).fill(Infinity);
+    const prev = new Array(nCount).fill(null);
+    const enterX = new Array(nCount).fill(startX);
+    const visited = new Array(nCount).fill(false);
+
+    dist[startNodeId] = 0;
+
+    for (let step = 0; step < nCount; step++) {
+      let u = -1;
+      let bestD = Infinity;
+      for (let i = 0; i < nCount; i++) {
+        if (!visited[i] && dist[i] < bestD) {
+          bestD = dist[i];
+          u = i;
+        }
+      }
+      if (u === -1) break;
+      visited[u] = true;
+
+      const uNode = graph.nodes[u];
+      const ux = enterX[u];
+      for (const edge of uNode.edges) {
+        const v = edge.to;
+        const cost = Math.abs(edge.fromX - ux) + Math.hypot(edge.toX - edge.fromX, graph.nodes[v].y - uNode.y);
+        if (dist[u] + cost < dist[v] - 1e-5) {
+          dist[v] = dist[u] + cost;
+          prev[v] = { fromId: u, edge };
+          enterX[v] = edge.toX;
+        }
+      }
+    }
+
+    return { dist, prev, enterX };
+  }
+
+  function stepOutBoxClear(standEdgeX, dropX, y, state, level) {
+    const lo = Math.min(standEdgeX, dropX);
+    const hi = Math.max(standEdgeX, dropX);
+    const samples = 8;
+    for (let i = 0; i <= samples; i++) {
+      const sx = lo + ((hi - lo) * i) / samples;
+      if (!bodyBoxClearAt(sx, y, state, level)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Shared single-active-drop enumeration used by BOTH gameplay pathfinding (planWalkPath)
+   * and editor reachability preview (EditorChecks.inspect).
+   * Only allows dropping from walk-reachable edges strictly above landY, and only returns
+   * destination platforms strictly below startNode.y (same-height cliffs never auto-drop).
+   */
+  function computeSingleDropPreview(graph, state, level, startNode, startX) {
+    if (!graph || !startNode) {
+      return { walkNodes: [], floors: [], links: [], options: [], firstFailure: null };
+    }
+    const { dist, prev, enterX } = computeDijkstra(graph, startNode.id, startX);
+    const walkNodes = [];
+    const walkIds = new Set();
+    for (let i = 0; i < graph.nodes.length; i++) {
+      if (dist[i] < Infinity) {
+        walkNodes.push(graph.nodes[i]);
+        walkIds.add(graph.nodes[i].id);
+      }
+    }
+
+    const originY = startNode.y;
+    const dropNodeIds = new Set();
+    const links = [];
+    const options = [];
+    let firstFailure = null;
+    const postWalkCache = new Map();
+
+    for (const uNode of walkNodes) {
+      const sides = [
+        { dir: -1, edgeX: uNode.sx1, standEdgeX: uNode.fx1, expectedStandX: uNode.sx1 + HALF_FOOT },
+        { dir: 1, edgeX: uNode.sx2, standEdgeX: uNode.fx2, expectedStandX: uNode.sx2 - HALF_FOOT }
+      ];
+      for (const side of sides) {
+        const dropX = side.edgeX + side.dir * HALF_FOOT;
+        if (Math.abs(side.standEdgeX - side.expectedStandX) > 1.0) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: side.edgeX,
+              y: uNode.y - 24,
+              kind: "low_ceiling",
+              reason: "上台边缘净空不足，无法迈出"
+            };
+          }
+          continue;
+        }
+        if (!stepOutBoxClear(side.standEdgeX, dropX, uNode.y, state, level)) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropX,
+              y: uNode.y - 22,
+              kind: "wall",
+              reason: "迈出边缘时会撞到侧面或上方实体"
+            };
+          }
+          continue;
+        }
+
+        const dropRes = traceVerticalDrop(graph, state, level, dropX, uNode.y);
+        if (!dropRes.ok) {
+          if (!firstFailure) {
+            firstFailure = {
+              x: dropRes.hazardPoint.x,
+              y: dropRes.hazardPoint.y,
+              kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
+              reason: dropRes.reason
+            };
+          }
+          continue;
+        }
+        // Cannot abuse short step-out to cross same-height gap, and target must lie strictly below start height
+        if (dropRes.landY <= uNode.y + FLAT_TOL || dropRes.landY <= originY + FLAT_TOL) continue;
+
+        const cacheKey = dropRes.landNode.id + "@" + dropX.toFixed(2);
+        let postWalk = postWalkCache.get(cacheKey);
+        if (!postWalk) {
+          postWalk = computeDijkstra(graph, dropRes.landNode.id, dropX);
+          postWalkCache.set(cacheKey, postWalk);
+        }
+
+        // Record preview link & newly reachable lower-than-start platforms (skipping already walk-reachable nodes!)
+        let addsLowerNode = false;
+        for (let ni = 0; ni < graph.nodes.length; ni++) {
+          if (postWalk.dist[ni] === Infinity) continue;
+          const n = graph.nodes[ni];
+          if (!walkIds.has(n.id) && n.y > originY + FLAT_TOL) {
+            dropNodeIds.add(n.id);
+            addsLowerNode = true;
+          }
+        }
+        if (addsLowerNode) {
+          links.push({ edgeX: side.edgeX, upperY: uNode.y, dropX, landY: dropRes.landY });
+        }
+
+        options.push({
+          upperNodeId: uNode.id,
+          upperY: uNode.y,
+          edgeX: side.edgeX,
+          standEdgeX: side.standEdgeX,
+          dropX,
+          landNodeId: dropRes.landNode.id,
+          landY: dropRes.landY,
+          upperWalkCost: dist[uNode.id] + Math.abs(side.standEdgeX - enterX[uNode.id]),
+          postWalk
+        });
+      }
+    }
+
+    const floors = Array.from(dropNodeIds).map((id) => {
+      const n = graph.nodes[id];
+      return { x1: n.fx1, x2: n.fx2, y: n.y };
+    });
+
+    return { dist, prev, enterX, walkNodes, floors, links, options, firstFailure };
+  }
+
+  /**
+   * Find path from (px, py) to clicked (tx, ty).
+   * v3.0 Rules:
+   * 1. Clicking blank space or inactive room's ghost outline -> does NOT trigger walk.
+   * 2. Clicking walk-reachable surface in current room -> normal walk (including stairs).
+   * 3. Clicking visible LOWER platform (strictly below startNode.y) in current room -> at most 1 active drop,
+   *    using the exact same drop enumeration as EditorChecks.inspect.
+   *    A disconnected same-height staircase elsewhere does NOT suppress dropping onto the lower target!
+   * 4. Clicking same-height cliff across gap / blocked doorway / higher cliff -> walk to nearest safe brink.
+   */
+  function planWalkPath(graph, state, level, px, py, tx, ty) {
+    const startNode = findStandingNode(graph, px, py, 8);
+    if (!startNode) {
+      return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
+    }
+
+    // 1. Identify which visible node or surface in the CURRENT room was clicked
+    let targetNode = null;
+    let bestClickScore = Infinity;
+    for (const n of graph.nodes) {
+      const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
+      const dx = Math.abs(tx - clampedX);
+      const dy = Math.abs(ty - n.y);
+      if (tx >= n.sx1 - 20 && tx <= n.sx2 + 20 && ty >= n.y - 56 && ty <= n.y + 36) {
+        const score = dy + dx * 0.5;
+        if (score < bestClickScore) {
+          bestClickScore = score;
+          targetNode = n;
+        }
+      }
+    }
+
+    const clickedRawSurface =
+      targetNode !== null ||
+      graph.raw.some((s) => tx >= s.x1 - 16 && tx <= s.x2 + 16 && Math.abs(ty - s.y) <= 36);
+
+    if (!clickedRawSurface) {
+      return {
+        ok: false,
+        ignored: true,
+        waypoints: [],
+        blockedReason: "未点中当前场景可见路面"
+      };
+    }
+
+    // 2. Shared walk & single-drop reachability search
+    const search = computeSingleDropPreview(graph, state, level, startNode, px);
+    const { dist, prev, enterX } = search;
+
+    // 3. Case A: Clicked targetNode is reachable by normal walking!
+    if (targetNode && dist[targetNode.id] < Infinity) {
+      const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
+      const waypoints = reconstructWaypoints(graph, startNode.id, px, targetNode.id, destX, prev);
+      return {
+        ok: true,
+        reachable: true,
+        activeDrop: false,
+        waypoints,
+        destX,
+        destY: targetNode.y,
+        blockedMarker: null,
+        dropCue: null
+      };
+    }
+
+    // 4. Case B: Clicked a visible LOWER platform (strictly below startNode.y) -> single Active Drop
+    const maxReachableY = search.walkNodes.reduce((acc, n) => Math.max(acc, n.y), -Infinity);
+
+    if (targetNode && targetNode.y > startNode.y + FLAT_TOL) {
+      const destX = Math.max(targetNode.fx1, Math.min(targetNode.fx2, tx));
+      const candidates = [];
+      let bestFailure = search.firstFailure;
+
+      for (const opt of search.options) {
+        if (targetNode.y <= opt.upperY + FLAT_TOL) continue;
+        if (opt.postWalk.dist[targetNode.id] === Infinity) {
+          const distToTarget = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+          if (!bestFailure || distToTarget < (bestFailure.score ?? Infinity)) {
+            bestFailure = {
+              x: opt.dropX,
+              y: opt.landY,
+              kind: "obstructed_drop",
+              reason: "落点与所点下层平台未连通",
+              score: distToTarget
+            };
+          }
+          continue;
+        }
+
+        const lowerWalkCost =
+          opt.postWalk.dist[targetNode.id] + Math.abs(destX - opt.postWalk.enterX[targetNode.id]);
+        const totalWalk = opt.upperWalkCost + FOOT_W + lowerWalkCost;
+        const landDist = Math.hypot(opt.dropX - destX, opt.landY - targetNode.y);
+
+        candidates.push({
+          ...opt,
+          landDist,
+          totalWalk
+        });
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => {
+          if (Math.abs(a.landDist - b.landDist) > 0.5) return a.landDist - b.landDist;
+          return a.totalWalk - b.totalWalk;
+        });
+        const best = candidates[0];
+        const upperWps = reconstructWaypoints(graph, startNode.id, px, best.upperNodeId, best.standEdgeX, prev, true);
+        const lowerWps = reconstructWaypoints(
+          graph,
+          best.landNodeId,
+          best.dropX,
+          targetNode.id,
+          destX,
+          best.postWalk.prev,
+          true
+        );
+        const waypoints = [
+          ...upperWps,
+          { x: best.dropX, y: best.upperY, kind: "stepOut", edgeX: best.edgeX },
+          { x: best.dropX, y: best.landY, kind: "fall" },
+          ...lowerWps
+        ];
+        return {
+          ok: true,
+          reachable: true,
+          activeDrop: true,
+          waypoints,
+          destX,
+          destY: targetNode.y,
+          blockedMarker: null,
+          dropCue: {
+            edgeX: best.edgeX,
+            upperY: best.upperY,
+            dropX: best.dropX,
+            landY: best.landY
+          }
+        };
+      }
+
+      // If target is strictly below ALL reachable platforms and no drop route exists,
+      // stay in current safe position and point feedback at actual obstruction!
+      if (targetNode.y > maxReachableY + FLAT_TOL) {
+        const marker = bestFailure || {
+          x: tx,
+          y: targetNode.y,
+          kind: "obstructed_drop",
+          reason: "无法落到该下层平台（边缘或下落通道受阻）"
+        };
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: marker,
+          dropCue: null
+        };
+      }
+    }
+
+    // Check if player clicked on a raw lower platform that was too narrow (<16px) or low-headroom to form a targetNode
+    if (!targetNode) {
+      const rawBelow = graph.raw.find(
+        (s) => tx >= s.x1 - 12 && tx <= s.x2 + 12 && Math.abs(ty - s.y) <= 30 && s.y > maxReachableY + FLAT_TOL
+      );
+      if (rawBelow) {
+        const narrow = rawBelow.x2 - rawBelow.x1 + 1e-4 < MIN_TREAD_W;
+        return {
+          ok: true,
+          reachable: false,
+          activeDrop: false,
+          stayedInPlace: true,
+          waypoints: [],
+          destX: px,
+          destY: py,
+          blockedMarker: {
+            x: Math.max(rawBelow.x1, Math.min(rawBelow.x2, tx)),
+            y: rawBelow.y,
+            kind: narrow ? "narrow_ledge" : "low_ceiling",
+            reason: narrow ? "下层落台宽度不足 16px，无法站稳" : "下层落台净空不足 46px"
+          },
+          dropCue: null
+        };
+      }
+    }
+
+    // 5. Case C: Same-height disconnected cliff / low doorway / higher cliff -> walk to closest reachable safe brink
+    let bestStop = null;
+    for (let i = 0; i < graph.nodes.length; i++) {
+      if (dist[i] === Infinity) continue;
+      const n = graph.nodes[i];
+      const candidates = [n.fx1, n.fx2, Math.max(n.fx1, Math.min(n.fx2, tx))];
+      for (const cx of candidates) {
+        const euclid = Math.hypot(cx - tx, n.y - ty);
+        const pathLen = dist[i] + Math.abs(cx - enterX[i]);
+        if (
+          !bestStop ||
+          euclid < bestStop.euclid - 0.5 ||
+          (Math.abs(euclid - bestStop.euclid) <= 0.5 &&
+            (pathLen < bestStop.pathLen - 0.5 || (Math.abs(pathLen - bestStop.pathLen) <= 0.5 && i < bestStop.nodeId)))
+        ) {
+          bestStop = { nodeId: i, x: cx, y: n.y, euclid, pathLen };
+        }
+      }
+    }
+
+    const waypoints = reconstructWaypoints(graph, startNode.id, px, bestStop.nodeId, bestStop.x, prev);
+    const stopNode = graph.nodes[bestStop.nodeId];
+    const dir = tx >= bestStop.x ? 1 : -1;
+    const brinkEdgeX = dir > 0 ? stopNode.sx2 : stopNode.sx1;
+    const blockedMarker = diagnoseBlockedReason(brinkEdgeX, bestStop.y, dir, state, level);
+
+    return {
+      ok: true,
+      reachable: false,
+      activeDrop: false,
+      waypoints,
+      destX: bestStop.x,
+      destY: bestStop.y,
+      blockedMarker,
+      dropCue: null
+    };
+  }
+
+  function reconstructWaypoints(graph, startId, startX, targetId, destX, prev, omitZero = false) {
+    const chain = [];
+    let cur = targetId;
+    while (cur !== startId && prev[cur]) {
+      chain.push({ nodeId: cur, info: prev[cur] });
+      cur = prev[cur].fromId;
+    }
+    chain.reverse();
+
+    const pts = [];
+    let cx = startX;
+    let cy = graph.nodes[startId].y;
+
+    for (const item of chain) {
+      const e = item.info.edge;
+      const nextNode = graph.nodes[item.nodeId];
+      if (Math.abs(e.fromX - cx) > 0.25) {
+        pts.push({ x: e.fromX, y: cy, kind: "walk" });
+      }
+      pts.push({ x: e.toX, y: nextNode.y, kind: e.kind });
+      cx = e.toX;
+      cy = nextNode.y;
+    }
+
+    if (Math.abs(destX - cx) > 0.25 || (!omitZero && pts.length === 0)) {
+      pts.push({ x: destX, y: cy, kind: "walk" });
+    }
+    return pts;
+  }
+
+  function diagnoseBlockedReason(edgeX, y, dir, state, level) {
+    const probeX = edgeX + dir * 6;
+    const hasFloorAhead = Optics.isSolidScreen(probeX, y + 2, state, level);
+    const hasWallLow = Optics.isSolidScreen(probeX, y - 12, state, level);
+    const hasCeilingLow = !hasWallLow && !columnHasClearance(probeX, y, state, level);
+
+    if (hasFloorAhead && hasCeilingLow) {
+      let lo = 0;
+      let hi = CLEARANCE_H;
+      for (let j = 0; j < 16; ++j) {
+        const mid = (lo + hi) / 2;
+        if (Optics.isVerticalColumnBlocked(probeX, y - mid, y, state, level)) hi = mid;
+        else lo = mid;
+      }
+      const h = Math.round(lo * 10) / 10;
+      return {
+        x: probeX,
+        y: y - h,
+        kind: "low_ceiling",
+        reason: `门洞或梁底净空不足 (${h}px < ${CLEARANCE_H}px)`
+      };
+    }
+    if (hasWallLow) {
+      return {
+        x: edgeX,
+        y: y - 20,
+        kind: "high_step",
+        reason: "前方石坎过高 (> 18px)"
+      };
+    }
+    return {
+      x: edgeX,
+      y,
+      kind: "gap",
+      reason: "前方断口未接通"
+    };
+  }
+
+  return {
+    PLAYER_H,
+    CLEARANCE_H,
+    FOOT_W,
+    HALF_FOOT,
+    MIN_TREAD_W,
+    FLAT_TOL,
+    STEP_MAX,
+    extractRawSurfaces,
+    mergeCoElevationTreads,
+    columnHasClearance,
+    bodyBoxClearAt,
+    buildNavGraph,
+    findStandingNode,
+    resolveFootSupport,
+    hasRawFootTreadAt,
+    traceVerticalDrop,
+    computeDijkstra,
+    computeSingleDropPreview,
+    planWalkPath
+  };
+});
+
+</script>
+  <script>
+// Pure Deterministic World State v3.0: Explicit Terrain Support, Rim Handoff, Active/Passive Drop, Lens Lock & Undo
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(require("./optics.js"), require("./nav-graph.js"));
+  } else {
+    root.OA = root.OA || {};
+    root.OA.WorldState = factory(root.OA.Optics, root.OA.NavGraph);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (Optics, NavGraph) {
+  "use strict";
+
+  const WALK_SPEED = 210; // px/s
+  const FALL_SPEED = 380; // px/s deterministic vertical drop speed (no lateral inertia)
+
+  function cloneData(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function getMountById(level, mountId) {
+    if (!level.mounts) return null;
+    return level.mounts.find((m) => m.id === mountId) || null;
+  }
+
+  function createLevelState(level) {
+    const initLens = level.initialLens || {
+      inRack: false,
+      mountId: level.mounts && level.mounts[0] ? level.mounts[0].id : "free",
+      x: 300,
+      y: 300,
+      t: 0,
+      r: 140,
+      m: 2.0
+    };
+
+    const state = {
+      levelId: level.id,
+      room: 0,
+      won: false,
+      tick: 0,
+      player: {
+        x: level.start.x,
+        y: level.start.y,
+        facing: 1,
+        walking: false,
+        falling: false, // True from leaving support (stepOut / support-loss) until landing; locks lens!
+        landedTimer: 0,
+        waypoints: [],
+        lastSafeStand: { x: level.start.x, y: level.start.y },
+        support: null // { terrain: "fixed"|"platform", layer, sourceId, carriedByLive }
+      },
+      lens: {
+        inRack: !!initLens.inRack,
+        mountId: initLens.inRack ? null : initLens.mountId,
+        x: initLens.x,
+        y: initLens.y,
+        t: initLens.t !== undefined ? initLens.t : 0,
+        r: initLens.r,
+        m: initLens.m,
+        dragging: false
+      },
+      stamp: level.initialStamp
+        ? cloneData(level.initialStamp)
+        : { active: false, x: 0, y: 0, r: initLens.r, m: 2.0 },
+      feedback: {
+        blockedMarker: null, // { x, y, kind, reason }
+        conflict: null, // { kind, reason, rimPoint, highlightPlayer }
+        snapPreview: null, // { x, y, t, dist, stars }
+        clickRipple: null, // { x, y, reachable, age }
+        dropCue: null // { edgeX, upperY, dropX, landY, age }
+      },
+      history: [],
+      dragPreSnapshot: null,
+      dragCarry: null, // Transient carry tracker during active drag micro-steps
+      dragTerminated: false, // True when current drag ended early due to fall or auto-restore
+      navGraph: null
+    };
+
+    if (!state.lens.inRack && state.lens.mountId) {
+      const mnt = getMountById(level, state.lens.mountId);
+      if (mnt && mnt.kind === "rail") {
+        const pt = Optics.getRailPoint(mnt, state.lens.t || 0);
+        state.lens.x = pt.x;
+        state.lens.y = pt.y;
+        state.lens.t = pt.t;
+      }
+    }
+
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+    return state;
+  }
+
+  function makeSnapshot(state) {
+    const p = cloneData(state.player);
+    p.walking = false;
+    p.falling = false;
+    p.landedTimer = 0;
+    p.waypoints = [];
+    const l = cloneData(state.lens);
+    l.dragging = false;
+    return {
+      won: state.won,
+      room: state.room,
+      player: p,
+      lens: l,
+      stamp: cloneData(state.stamp)
+    };
+  }
+
+  function restoreSnapshot(state, snap, level) {
+    state.dragPreSnapshot = null;
+    state.dragCarry = null;
+    state.dragTerminated = false;
+    state.feedback.clickRipple = null;
+    state.feedback.dropCue = null;
+    state.won = snap.won;
+    state.room = snap.room ?? 0;
+    state.player = cloneData(snap.player);
+    state.player.walking = false;
+    state.player.falling = false;
+    state.player.landedTimer = 0;
+    state.player.waypoints = [];
+    state.lens = cloneData(snap.lens);
+    state.lens.dragging = false;
+    state.stamp = cloneData(snap.stamp);
+    state.feedback.conflict = null;
+    state.feedback.blockedMarker = null;
+    state.feedback.snapPreview = null;
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+  }
+
+  function pushSnapshotToHistory(state, snap) {
+    state.history.push(snap);
+    if (state.history.length > 80) state.history.shift();
+  }
+
+  function pushHistory(state) {
+    pushSnapshotToHistory(state, makeSnapshot(state));
+  }
+
+  function cancelLensDrag(state, level) {
+    if (!state.dragPreSnapshot) return { ok: false };
+    restoreSnapshot(state, state.dragPreSnapshot, level);
+    return { ok: true };
+  }
+
+  function undo(state, level) {
+    if (state.dragPreSnapshot) return cancelLensDrag(state, level);
+    if (state.history.length === 0) return { ok: false, reason: "已在初始状态" };
+    const snap = state.history.pop();
+    restoreSnapshot(state, snap, level);
+    return { ok: true };
+  }
+
+  function restart(state, level) {
+    const fresh = createLevelState(level);
+    Object.assign(state, fresh);
+    return { ok: true };
+  }
+
+  function roomLevel(level, room = 0) {
+    const back = level.backRoom;
+    if (room !== 1 || !back || level.solids === back.solids) return level;
+    return { ...level, solids: back.solids, markers: back.markers || [] };
+  }
+
+  function rebuildDerived(state, level) {
+    state.navGraph = NavGraph.buildNavGraph(state, roomLevel(level, state.room));
+  }
+
+  function refreshSupportState(state) {
+    if (!state.navGraph || state.player.falling) {
+      state.player.support = null;
+      return null;
+    }
+    const node = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+    state.player.support = node ? NavGraph.resolveFootSupport(node, state.player.x) : null;
+    return state.player.support;
+  }
+
+  function isLensLocked(state) {
+    return !!state.player.falling;
+  }
+
+  // ---------------- Two-Room Passage Transfer ----------------
+  function findPassage(state, level, passageId) {
+    const p = state.player;
+    if (!level.backRoom || !level.passages?.length || state.won || p.walking || p.falling || state.lens.dragging) {
+      return null;
+    }
+    const floor = NavGraph.findStandingNode(state.navGraph, p.x, p.y, 1e-4);
+    if (!floor) return null;
+    let nearest = null;
+    for (const door of level.passages) {
+      if (passageId != null && passageId !== door.id) continue;
+      if (Math.abs(door.x - p.x) > 16 || Math.abs(door.y - p.y) > NavGraph.FLAT_TOL) continue;
+      if (NavGraph.findStandingNode(state.navGraph, door.x, door.y, NavGraph.FLAT_TOL) !== floor) continue;
+      if (!nearest || Math.abs(door.x - p.x) < Math.abs(nearest.x - p.x)) nearest = door;
+    }
+    return nearest;
+  }
+
+  function usePassage(state, level, passageId) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换景" };
+    const door = findPassage(state, level, passageId);
+    if (!door) return { ok: false, reason: "请先在换层门口站稳" };
+    const room = 1 - state.room;
+    const target = roomLevel(level, room);
+    const graph = NavGraph.buildNavGraph(state, target);
+    const floor = NavGraph.findStandingNode(graph, door.x, door.y, NavGraph.FLAT_TOL);
+    if (!floor || !NavGraph.bodyBoxClearAt(door.x, floor.y, state, target)) {
+      const reason = "另一层门口无法站稳，请检查落脚处和头顶空间";
+      state.feedback.conflict = {
+        kind: floor ? "low_ceiling" : "lack_support",
+        reason,
+        rimPoint: { x: door.x, y: floor ? floor.y - 44 : door.y },
+        highlightPlayer: true
+      };
+      return { ok: false, reason };
+    }
+
+    pushHistory(state);
+    state.room = room;
+    state.navGraph = graph;
+    const p = state.player;
+    p.x = door.x;
+    p.y = floor.y;
+    p.falling = false;
+    p.walking = false;
+    p.waypoints = [];
+    p.lastSafeStand = { x: p.x, y: p.y };
+    refreshSupportState(state);
+    state.feedback.conflict = null;
+    state.feedback.blockedMarker = null;
+    state.feedback.snapPreview = computeSnapCandidate(state, level);
+    state.feedback.clickRipple = { x: p.x, y: p.y, reachable: true, age: 0 };
+    checkVictory(state, level);
+    return { ok: true, room, passageId: door.id };
+  }
+
+  function isPointInsideLive(x, y, lens) {
+    if (!Optics.isLiveActive(lens)) return false;
+    const dx = x - lens.x;
+    const dy = y - lens.y;
+    return dx * dx + dy * dy <= lens.r * lens.r + 1e-6;
+  }
+
+  function isPlayerSafeAt(px, py, state, level, graphOverride) {
+    const g = graphOverride || NavGraph.buildNavGraph(state, level);
+    return NavGraph.findStandingNode(g, px, py, 2.5) !== null;
+  }
+
+  // ---------------- Click-to-Walk & Active Lower-Platform Drop ----------------
+  function clickSurface(state, level, tx, ty) {
+    if (state.won) return { ok: false, reason: "已通关" };
+    if (isLensLocked(state)) {
+      // DESIGN_SPEC v3.0: 下落途中忽略输入，不排队
+      return { ok: false, locked: true, ignored: true, reason: "下落途中锁定操作" };
+    }
+    if (state.lens.dragging) return { ok: false, reason: "拖动透镜中" };
+
+    const activeLv = roomLevel(level, state.room);
+    state.feedback.conflict = null;
+    state.feedback.blockedMarker = null;
+    state.feedback.dropCue = null;
+
+    // If clicked while walking on upper ground (not yet falling), settle safe standing point first
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
+    }
+
+    rebuildDerived(state, level);
+    const plan = NavGraph.planWalkPath(
+      state.navGraph,
+      state,
+      activeLv,
+      state.player.x,
+      state.player.y,
+      tx,
+      ty
+    );
+
+    if (!plan.ok) {
+      if (plan.ignored) {
+        return { ok: false, ignored: true, reason: plan.blockedReason };
+      }
+      state.feedback.conflict = {
+        kind: "lack_support",
+        reason: plan.blockedReason,
+        rimPoint: { x: state.player.x, y: state.player.y },
+        highlightPlayer: true
+      };
+      return { ok: false, reason: plan.blockedReason };
+    }
+
+    // If active drop to a lower platform was blocked before departure, stay put without pushing dummy history
+    if (plan.stayedInPlace && plan.waypoints.length === 0) {
+      state.feedback.blockedMarker = plan.blockedMarker;
+      state.feedback.clickRipple = { x: tx, y: ty, reachable: false, age: 0 };
+      refreshSupportState(state);
+      return {
+        ok: true,
+        reachable: false,
+        stayedInPlace: true,
+        destX: state.player.x,
+        destY: state.player.y,
+        blockedMarker: plan.blockedMarker
+      };
+    }
+
+    // Trivial click on current spot
+    if (
+      !plan.activeDrop &&
+      plan.waypoints.length === 1 &&
+      Math.hypot(plan.waypoints[0].x - state.player.x, plan.waypoints[0].y - state.player.y) < 0.5
+    ) {
+      state.player.x = plan.waypoints[0].x;
+      state.player.y = plan.waypoints[0].y;
+      state.player.waypoints = [];
+      state.player.walking = false;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      state.feedback.blockedMarker = plan.blockedMarker;
+      state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+      refreshSupportState(state);
+      checkVictory(state, level);
+      return {
+        ok: true,
+        reachable: plan.reachable,
+        destX: plan.destX,
+        destY: plan.destY,
+        blockedMarker: plan.blockedMarker
+      };
+    }
+
+    pushHistory(state);
+    state.player.waypoints = plan.waypoints;
+    state.player.walking = plan.waypoints.length > 0;
+    state.player.falling =
+      plan.waypoints.length > 0 && (plan.waypoints[0].kind === "stepOut" || plan.waypoints[0].kind === "fall");
+    state.feedback.blockedMarker = plan.blockedMarker;
+    state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+    if (plan.dropCue) {
+      state.feedback.dropCue = { ...plan.dropCue, age: 0 };
+    }
+
+    return {
+      ok: true,
+      reachable: plan.reachable,
+      activeDrop: !!plan.activeDrop,
+      destX: plan.destX,
+      destY: plan.destY,
+      blockedMarker: plan.blockedMarker
+    };
+  }
+
+  function stopWalkingAtSafeStand(state, activeLv) {
+    state.player.walking = false;
+    state.player.falling = false;
+    state.player.waypoints = [];
+    if (!isPlayerSafeAt(state.player.x, state.player.y, state, activeLv, state.navGraph)) {
+      state.player.x = state.player.lastSafeStand.x;
+      state.player.y = state.player.lastSafeStand.y;
+    } else {
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+    }
+    refreshSupportState(state);
+  }
+
+  // ---------------- Continuous Swept Lens Dragging ----------------
+  function beginLensDrag(state, level) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中镜子已锁定" };
+    if (!Optics.isLiveActive(state.lens) || state.won) return { ok: false };
+    if (state.lens.dragging) return { ok: false };
+
+    const activeLv = roomLevel(level, state.room);
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
+    }
+
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+
+    state.dragPreSnapshot = makeSnapshot(state);
+    state.dragCarry = null;
+    state.dragTerminated = false;
+    state.lens.dragging = true;
+    state.feedback.conflict = null;
+    state.feedback.blockedMarker = null;
+    state.feedback.dropCue = null;
+    state.feedback.snapPreview = computeSnapCandidate(state, level);
+    return { ok: true };
+  }
+
+  function diagnoseHeadOrBodyBlock(px, py, state, activeLv) {
+    // Locate exact low beam underside or wall side in (px - 8, px + 8) x (py - 46, py)
+    let lowestHitY = -Infinity;
+    let hitX = px;
+    const xLo = px - NavGraph.HALF_FOOT + 1e-3;
+    const xHi = px + NavGraph.HALF_FOOT - 1e-3;
+    for (let i = 0; i <= 16; i++) {
+      const colX = xLo + ((xHi - xLo) * i) / 16;
+      // Search downward from py - 46 to py; find lowest bottom edge of overhead ceiling
+      let lo = 0;
+      let hi = NavGraph.CLEARANCE_H;
+      if (Optics.isVerticalColumnBlocked(colX, py - hi, py, state, activeLv)) {
+        for (let it = 0; it < 12; it++) {
+          const mid = (lo + hi) * 0.5;
+          if (Optics.isVerticalColumnBlocked(colX, py - mid, py, state, activeLv)) hi = mid;
+          else lo = mid;
+        }
+        const yBottom = py - lo;
+        if (yBottom > lowestHitY) {
+          lowestHitY = yBottom;
+          hitX = colX;
+        }
+      }
+    }
+    return {
+      x: hitX,
+      y: Number.isFinite(lowestHitY) ? lowestHitY : py - 36
+    };
+  }
+
+  /**
+   * Single micro-step (<= 0.5px) of live lens to (nx, ny, nt).
+   * Returns:
+   * - { ok: true }
+   * - { ok: false, failureKind: "body_blocked", reason, rimPoint } -> rolled back to L0
+   * - { ok: false, failureKind: "support_lost", dropX, dropY, reason, rimPoint } -> state kept at L1 for drop evaluation!
+   */
+  function tryMicroStepLens(state, activeLv, nx, ny, nt, allowSupportLoss = true) {
+    const prevLens = { x: state.lens.x, y: state.lens.y, t: state.lens.t };
+    const prevPlayer = {
+      x: state.player.x,
+      y: state.player.y,
+      support: state.player.support ? cloneData(state.player.support) : null
+    };
+    const prevCarry = state.dragCarry ? cloneData(state.dragCarry) : null;
+
+    // Determine current ownership at L0
+    const g0 = NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
+    const node0 = NavGraph.findStandingNode(g0, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    const sup0 = node0 ? NavGraph.resolveFootSupport(node0, prevPlayer.x) : prevPlayer.support;
+    const isCarried = !!(sup0 && sup0.carriedByLive);
+
+    if (isCarried) {
+      if (!state.dragCarry || state.dragCarry.sourceId !== sup0.sourceId || state.dragCarry.layer !== sup0.layer) {
+        state.dragCarry = {
+          sourceId: sup0.sourceId,
+          layer: sup0.layer,
+          qx: prevLens.x + (prevPlayer.x - prevLens.x) / state.lens.m,
+          qy: prevLens.y + (prevPlayer.y - prevLens.y) / state.lens.m
+        };
+      }
+    } else {
+      state.dragCarry = null;
+    }
+
+    // Advance lens to L1
+    state.lens.x = nx;
+    state.lens.y = ny;
+    if (nt !== undefined) state.lens.t = nt;
+
+    // Case A: Independent Platform inside live lens -> carried along same point (qx, qy)
+    if (isCarried && state.dragCarry) {
+      const carried = Optics.liveAnchorToScreen(state.dragCarry.qx, state.dragCarry.qy, state.lens);
+      const distCenter = Math.hypot(carried.x - nx, carried.y - ny);
+      const g1 = NavGraph.buildNavGraph(state, activeLv, carried.x);
+
+      // Subcase A1: Foot center crossed the circular lens rim during this micro-step
+      if (distCenter > state.lens.r + 1e-7) {
+        const ax = prevPlayer.x - prevLens.x;
+        const ay = prevPlayer.y - prevLens.y;
+        const dx = carried.x - nx - ax;
+        const dy = carried.y - ny - ay;
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 28; i++) {
+          const t = (lo + hi) * 0.5;
+          if (Math.hypot(ax + t * dx, ay + t * dy) <= state.lens.r) lo = t;
+          else hi = t;
+        }
+        const xRim = prevPlayer.x + (carried.x - prevPlayer.x) * lo;
+        const yRim = prevPlayer.y + (carried.y - prevPlayer.y) * lo;
+
+        const outerNode = NavGraph.findStandingNode(g1, xRim, yRim, NavGraph.FLAT_TOL);
+        if (outerNode) {
+          state.player.x = xRim;
+          state.player.y = outerNode.y;
+          state.player.lastSafeStand = { x: xRim, y: outerNode.y };
+          state.player.support = NavGraph.resolveFootSupport(outerNode, xRim);
+          if (!state.player.support || !state.player.support.carriedByLive) {
+            state.dragCarry = null;
+          }
+          return { ok: true, handedOff: true };
+        }
+
+        // Did outer handoff fail due to overhead/sidewall solid collision or missing floor?
+        const rawTread = NavGraph.hasRawFootTreadAt(g1, xRim, yRim, NavGraph.FLAT_TOL);
+        const bodyClear = NavGraph.bodyBoxClearAt(xRim, rawTread ? rawTread.y : yRim, state, activeLv);
+        if (rawTread || !bodyClear) {
+          const hit = diagnoseHeadOrBodyBlock(xRim, rawTread ? rawTread.y : yRim, state, activeLv);
+          rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+          return {
+            ok: false,
+            failureKind: "body_blocked",
+            reason: "镜缘交接处净空不足或受墙体阻挡",
+            rimPoint: hit
+          };
+        }
+
+        if (!allowSupportLoss) {
+          rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+          return { ok: false, failureKind: "support_lost", rimPoint: { x: xRim, y: yRim } };
+        }
+        return {
+          ok: false,
+          failureKind: "support_lost",
+          prevLens,
+          prevPlayer,
+          prevCarry,
+          dropX: xRim,
+          dropY: yRim,
+          reason: "拖镜限位：再移动会使学徒在镜缘外悬空",
+          rimPoint: { x: xRim, y: yRim }
+        };
+      }
+
+      // Subcase A2: Foot center still inside lens
+      const standNode = NavGraph.findStandingNode(g1, carried.x, carried.y, 2.5);
+      if (standNode) {
+        state.player.x = carried.x;
+        state.player.y = standNode.y;
+        state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+        state.player.support = NavGraph.resolveFootSupport(standNode, carried.x);
+        if (!state.player.support || !state.player.support.carriedByLive) {
+          state.dragCarry = null;
+        }
+        return { ok: true };
+      }
+
+      // Failed while carried inside lens: distinguish overhead beam squeeze vs platform edge/rim support loss!
+      const rawTread = NavGraph.hasRawFootTreadAt(g1, carried.x, carried.y, 2.5);
+      const bodyClear = NavGraph.bodyBoxClearAt(carried.x, rawTread ? rawTread.y : carried.y, state, activeLv);
+      if (rawTread || !bodyClear) {
+        const hit = diagnoseHeadOrBodyBlock(carried.x, rawTread ? rawTread.y : carried.y, state, activeLv);
+        rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+        return {
+          ok: false,
+          failureKind: "body_blocked",
+          reason: "拖镜限位：再移动会使学徒触碰低梁或侧墙",
+          rimPoint: hit
+        };
+      }
+
+      if (!allowSupportLoss) {
+        rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+        return { ok: false, failureKind: "support_lost", rimPoint: { x: carried.x, y: carried.y } };
+      }
+      return {
+        ok: false,
+        failureKind: "support_lost",
+        prevLens,
+        prevPlayer,
+        prevCarry,
+        dropX: carried.x,
+        dropY: carried.y,
+        reason: "拖镜限位：再移动会使脚下平台不足双脚宽度",
+        rimPoint: { x: carried.x, y: carried.y }
+      };
+    }
+
+    // Case B: Fixed Terrain (or outside live lens) -> keep horizontal X, follow continuous top surface elevation
+    const g1 = NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
+    const fixedNode = NavGraph.findStandingNode(g1, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    if (fixedNode) {
+      state.player.y = fixedNode.y;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      state.player.support = NavGraph.resolveFootSupport(fixedNode, state.player.x);
+      return { ok: true };
+    }
+
+    // Failed on fixed terrain: check if floor still exists (head/wall collision) vs floor retracted (support lost)
+    const rawTread = NavGraph.hasRawFootTreadAt(g1, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
+    const testY = rawTread ? rawTread.y : prevPlayer.y;
+    const bodyClear = NavGraph.bodyBoxClearAt(prevPlayer.x, testY, state, activeLv);
+    if (rawTread || !bodyClear) {
+      const hit = diagnoseHeadOrBodyBlock(prevPlayer.x, testY, state, activeLv);
+      rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+      return {
+        ok: false,
+        failureKind: "body_blocked",
+        reason: "拖镜限位：再移动会压低梁底或使墙体撞到学徒",
+        rimPoint: hit
+      };
+    }
+
+    if (!allowSupportLoss) {
+      rollbackMicro(state, prevLens, prevPlayer, prevCarry);
+      return { ok: false, failureKind: "support_lost", rimPoint: { x: prevPlayer.x, y: prevPlayer.y } };
+    }
+    return {
+      ok: false,
+      failureKind: "support_lost",
+      prevLens,
+      prevPlayer,
+      prevCarry,
+      dropX: prevPlayer.x,
+      dropY: prevPlayer.y,
+      reason: "拖镜限位：再移动会抽走学徒脚下路面",
+      rimPoint: { x: prevPlayer.x, y: prevPlayer.y }
+    };
+  }
+
+  function rollbackMicro(state, prevLens, prevPlayer, prevCarry) {
+    state.lens.x = prevLens.x;
+    state.lens.y = prevLens.y;
+    state.lens.t = prevLens.t;
+    state.player.x = prevPlayer.x;
+    state.player.y = prevPlayer.y;
+    state.player.support = prevPlayer.support;
+    state.dragCarry = prevCarry;
+  }
+
+  /**
+   * Handles support loss at current state (first unsupported lens position or discrete stow/mount).
+   * - If vertical drop finds a valid landing: commits preSnap to history, locks lens, starts vertical fall!
+   * - Else: auto-restores preSnap with zero history entry and highlights the exact hazard!
+   */
+  function handleSupportLoss(state, level, activeLv, preSnap, dropX, dropY) {
+    const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+    const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, dropX, dropY);
+
+    if (dropRes.ok) {
+      pushSnapshotToHistory(state, preSnap);
+      state.dragPreSnapshot = null;
+      state.dragCarry = null;
+      state.dragTerminated = true;
+      state.lens.dragging = false;
+      state.navGraph = fullGraph;
+      state.player.x = dropX;
+      state.player.y = dropY;
+      state.player.waypoints = [{ x: dropX, y: dropRes.landY, kind: "fall" }];
+      state.player.walking = true;
+      state.player.falling = true;
+      state.player.support = null;
+      state.feedback.conflict = null;
+      state.feedback.blockedMarker = null;
+      state.feedback.snapPreview = null;
+      return { ok: true, startedFall: true, landY: dropRes.landY };
+    }
+
+    // No valid landing -> auto-restore to pre-operation snapshot without leaving a half-step undo entry!
+    restoreSnapshot(state, preSnap, level);
+    state.dragTerminated = true;
+    state.feedback.conflict = {
+      kind: dropRes.kind === "abyss" ? "lack_support" : "obstructed_drop",
+      reason: `失去支撑已自动恢复：${dropRes.reason}`,
+      rimPoint: dropRes.hazardPoint || { x: dropX, y: dropY },
+      breakPoint: { x: dropX, y: dropY },
+      highlightPlayer: true
+    };
+    return {
+      ok: false,
+      autoRestored: true,
+      reason: state.feedback.conflict.reason
+    };
+  }
+
+  function updateLensDrag(state, level, targetX, targetY) {
+    if (!Optics.isLiveActive(state.lens) || state.won || isLensLocked(state)) return { ok: false };
+    if (!state.lens.dragging || state.dragTerminated) return { ok: false };
+
+    const activeLv = roomLevel(level, state.room);
+    state.feedback.conflict = null;
+    const mount = getMountById(activeLv, state.lens.mountId);
+
+    if (mount && mount.kind === "rail") {
+      const proj = Optics.projectPointToRail(mount, targetX, targetY);
+      const railLen = Optics.getRailLength(mount);
+      const dtTotal = proj.t - state.lens.t;
+      const pxDist = Math.abs(dtTotal) * railLen;
+      const steps = Math.max(1, Math.ceil(pxDist / 0.5));
+
+      const startT = state.lens.t;
+      for (let i = 1; i <= steps; i++) {
+        const nextT = startT + (dtTotal * i) / steps;
+        const pt = Optics.getRailPoint(mount, nextT);
+        const res = tryMicroStepLens(state, activeLv, pt.x, pt.y, pt.t, true);
+        if (!res.ok) {
+          if (res.failureKind === "support_lost") {
+            // Only drop if a valid lower landing platform exists directly below;
+            // otherwise clamp firm right at the safe limit (do NOT bounce back to drag start!)
+            const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+            const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, res.dropX, res.dropY);
+            if (dropRes.ok) {
+              const fallRes = handleSupportLoss(
+                state,
+                level,
+                activeLv,
+                state.dragPreSnapshot,
+                res.dropX,
+                res.dropY
+              );
+              return {
+                ok: true,
+                blocked: false,
+                startedFall: !!fallRes.startedFall,
+                autoRestored: false
+              };
+            }
+            rollbackMicro(state, res.prevLens, res.prevPlayer, res.prevCarry);
+            state.feedback.conflict = {
+              kind: "lack_support",
+              reason: res.reason,
+              rimPoint: res.rimPoint,
+              pullTarget: { x: proj.x, y: proj.y },
+              highlightPlayer: true
+            };
+            break;
+          }
+          state.feedback.conflict = {
+            kind: "low_ceiling",
+            reason: res.reason,
+            rimPoint: res.rimPoint,
+            pullTarget: { x: proj.x, y: proj.y },
+            highlightPlayer: true
+          };
+          break;
+        }
+      }
+    } else {
+      // Free handheld 2D drag with <= 0.5px swept subdivision
+      const clampedX = Math.max(20, Math.min(Optics.LOGIC_W - 20, targetX));
+      const clampedY = Math.max(20, Math.min(Optics.LOGIC_H - 20, targetY));
+      const dxTotal = clampedX - state.lens.x;
+      const dyTotal = clampedY - state.lens.y;
+      const dist = Math.hypot(dxTotal, dyTotal);
+      const steps = Math.max(1, Math.ceil(dist / 0.5));
+      const stepX = dxTotal / steps;
+      const stepY = dyTotal / steps;
+      let lastBlock = null;
+      const playerOnFixed = !(state.player.support && state.player.support.carriedByLive);
+      const baseFloorY = playerOnFixed
+        ? Optics.screenToBase(state.player.x, state.player.y, state.lens, state.stamp).y
+        : state.player.y;
+      const horizIntent = Math.abs(dxTotal) >= Math.abs(dyTotal) * 1.25;
+      const targetCloseToFloor =
+        playerOnFixed && horizIntent && Math.abs(clampedY - baseFloorY) <= NavGraph.FLAT_TOL;
+
+      for (let i = 0; i < steps; i++) {
+        // Gentle horizontal rim tolerance on continuous fixed ground:
+        // when dragging nearly horizontally with small vertical jitter (<= FLAT_TOL),
+        // smoothly steer lens.y toward the TRUE base floor height (never player.y inside a lens!)
+        // so inner and outer surfaces align flush before the circular rim crosses the foot.
+        let stepTargetX = state.lens.x + stepX;
+        let stepTargetY = state.lens.y + stepY;
+        const rimDist = Math.abs(Math.hypot(state.player.x - stepTargetX, baseFloorY - stepTargetY) - state.lens.r);
+        if (targetCloseToFloor && rimDist <= NavGraph.FOOT_W + 12) {
+          const dyToFloor = baseFloorY - state.lens.y;
+          if (Math.abs(dyToFloor) > 0.05) {
+            stepTargetY = state.lens.y + Math.sign(dyToFloor) * Math.min(Math.abs(dyToFloor), 0.5);
+          } else {
+            stepTargetY = baseFloorY;
+          }
+        }
+
+        const resFull = tryMicroStepLens(state, activeLv, stepTargetX, stepTargetY, state.lens.t, true);
+        if (resFull.ok) {
+          lastBlock = null;
+          continue;
+        }
+
+        // If the requested micro-step hit a small rim height mismatch on fixed flat ground,
+        // smoothly step lens.y onto baseFloorY before treating it as a block.
+        if (
+          targetCloseToFloor &&
+          Math.abs(state.lens.y - baseFloorY) <= NavGraph.FLAT_TOL + 0.5 &&
+          Math.abs(state.lens.y - baseFloorY) > 1e-4
+        ) {
+          const easeSteps = Math.max(1, Math.ceil(Math.abs(baseFloorY - state.lens.y) / 0.5));
+          const sy = state.lens.y;
+          const easeDy = baseFloorY - sy;
+          let eased = true;
+          for (let j = 1; j <= easeSteps; j++) {
+            const re = tryMicroStepLens(state, activeLv, state.lens.x, sy + (easeDy * j) / easeSteps, state.lens.t, false);
+            if (!re.ok) {
+              eased = false;
+              break;
+            }
+          }
+          if (eased) {
+            const retryX = tryMicroStepLens(state, activeLv, state.lens.x + stepX, state.lens.y, state.lens.t, true);
+            if (retryX.ok) {
+              lastBlock = null;
+              continue;
+            }
+          }
+        }
+
+        if (resFull.failureKind === "support_lost") {
+          const fullGraph = NavGraph.buildNavGraph(state, activeLv);
+          const dropRes = NavGraph.traceVerticalDrop(fullGraph, state, activeLv, resFull.dropX, resFull.dropY);
+          if (dropRes.ok) {
+            const fallRes = handleSupportLoss(
+              state,
+              level,
+              activeLv,
+              state.dragPreSnapshot,
+              resFull.dropX,
+              resFull.dropY
+            );
+            return {
+              ok: true,
+              blocked: false,
+              startedFall: !!fallRes.startedFall,
+              autoRestored: false
+            };
+          }
+          // No valid lower platform -> clamp firm at safe micro-step L0 (do NOT bounce back to drag start!)
+          rollbackMicro(state, resFull.prevLens, resFull.prevPlayer, resFull.prevCarry);
+          lastBlock = {
+            kind: "lack_support",
+            reason: resFull.reason,
+            rimPoint: resFull.rimPoint
+          };
+        } else {
+          lastBlock = {
+            kind: "low_ceiling",
+            reason: resFull.reason,
+            rimPoint: resFull.rimPoint
+          };
+        }
+
+        // Allow safe tangent sliding along the unblocked axis while preserving block feedback!
+        let slid = false;
+        if (Math.abs(stepX) > 1e-4) {
+          const rx = tryMicroStepLens(state, activeLv, state.lens.x + stepX, state.lens.y, state.lens.t, false);
+          if (rx.ok) slid = true;
+        }
+        if (!slid && Math.abs(stepY) > 1e-4 && !targetCloseToFloor) {
+          const ry = tryMicroStepLens(state, activeLv, state.lens.x, state.lens.y + stepY, state.lens.t, false);
+          if (ry.ok) slid = true;
+        }
+        if (!slid) break;
+      }
+
+      if (lastBlock && Math.hypot(clampedX - state.lens.x, clampedY - state.lens.y) > 0.6) {
+        state.feedback.conflict = {
+          kind: lastBlock.kind,
+          reason: lastBlock.reason,
+          rimPoint: lastBlock.rimPoint,
+          pullTarget: { x: clampedX, y: clampedY },
+          highlightPlayer: true
+        };
+      }
+    }
+
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+    state.feedback.snapPreview = computeSnapCandidate(state, level);
+    return { ok: true, blocked: !!state.feedback.conflict };
+  }
+
+  function endLensDrag(state, level) {
+    if (state.dragTerminated) {
+      state.dragTerminated = false;
+      return { ok: true, snapped: false, terminatedEarly: true };
+    }
+    if (!state.lens.dragging) return { ok: false };
+
+    const priorConflict = state.feedback.conflict ? cloneData(state.feedback.conflict) : null;
+    if (priorConflict) delete priorConflict.pullTarget;
+
+    let snapped = false;
+    const cand = computeSnapCandidate(state, level);
+    if (cand && cand.dist > 1e-6 && cand.dist <= 12.01) {
+      updateLensDrag(state, level, cand.x, cand.y);
+      snapped = Math.hypot(state.lens.x - cand.x, state.lens.y - cand.y) < 1e-4;
+    }
+
+    if (state.dragTerminated) {
+      state.dragTerminated = false;
+      return { ok: true, snapped: false, terminatedEarly: true };
+    }
+
+    if (!snapped && priorConflict && !state.feedback.conflict) {
+      state.feedback.conflict = priorConflict;
+    } else if (state.feedback.conflict && state.feedback.conflict.pullTarget) {
+      delete state.feedback.conflict.pullTarget;
+    }
+
+    rebuildDerived(state, level);
+    refreshSupportState(state);
+    state.feedback.snapPreview = computeSnapCandidate(state, level);
+
+    state.lens.dragging = false;
+    state.dragCarry = null;
+
+    if (state.dragPreSnapshot) {
+      const moved =
+        Math.hypot(state.lens.x - state.dragPreSnapshot.lens.x, state.lens.y - state.dragPreSnapshot.lens.y) > 1e-5 ||
+        Math.hypot(state.player.x - state.dragPreSnapshot.player.x, state.player.y - state.dragPreSnapshot.player.y) >
+          1e-5;
+      if (moved) {
+        pushSnapshotToHistory(state, state.dragPreSnapshot);
+      }
+      state.dragPreSnapshot = null;
+    }
+
+    checkVictory(state, level);
+    return { ok: true, snapped };
+  }
+
+  // ---------------- +-6px True-Connectivity Snap Solver ----------------
+  function computeSnapCandidate(state, level) {
+    const activeLv = roomLevel(level, state.room);
+    if (!Optics.isLiveActive(state.lens) || state.player.falling) return null;
+
+    const currStars = state.navGraph ? state.navGraph.rimConnections.filter((st) => st.exact) : [];
+    const mount = getMountById(activeLv, state.lens.mountId);
+    const candidates = [];
+
+    if (currStars.length > 0) {
+      candidates.push({
+        x: state.lens.x,
+        y: state.lens.y,
+        t: state.lens.t,
+        dist: 0,
+        stars: currStars
+      });
+    }
+
+    const Lx = state.lens.x;
+    const Ly = state.lens.y;
+    const M = state.lens.m;
+
+    if (mount && mount.kind === "rail") {
+      const railLen = Optics.getRailLength(mount);
+      const maxDt = 12 / railLen;
+      const testTs = new Set();
+
+      if (Math.abs(1 - M) > 1e-5) {
+        const yVals = collectLevelElevations(activeLv);
+        for (const yOut of yVals) {
+          for (const yBase of yVals) {
+            const yInNow = Ly + M * (yBase - Ly);
+            if (Math.abs(yInNow - yOut) <= NavGraph.FLAT_TOL + 1e-6) {
+              const lyExact = (yOut - M * yBase) / (1 - M);
+              const p = Optics.projectPointToRail(mount, Lx, lyExact);
+              testTs.add(p.t);
+            }
+          }
+        }
+      }
+
+      if (mount.y1 === mount.y2) {
+        for (const x of contactCentersX(state.lens, activeLv, Ly)) {
+          testTs.add(Optics.projectPointToRail(mount, x, Ly).t);
+        }
+      }
+
+      for (const tc of testTs) {
+        if (Math.abs(tc - state.lens.t) > maxDt + 1e-5) continue;
+        const pt = Optics.getRailPoint(mount, tc);
+        const dist = Math.hypot(pt.x - Lx, pt.y - Ly);
+        if (dist > 12.01) continue;
+        const check = simulateSnapSafetyAndStars(state, activeLv, pt.x, pt.y, pt.t);
+        if (check.ok && check.stars.length > 0) {
+          candidates.push({ x: pt.x, y: pt.y, t: pt.t, dist, stars: check.stars });
+        }
+      }
+    } else {
+      const dySet = new Set([0]);
+      if (Math.abs(1 - M) > 1e-5) {
+        const yVals = collectLevelElevations(activeLv);
+        for (const yOut of yVals) {
+          for (const yBase of yVals) {
+            const yInNow = Ly + M * (yBase - Ly);
+            if (Math.abs(yInNow - yOut) <= NavGraph.FLAT_TOL + 1e-6) {
+              const lyExact = (yOut - M * yBase) / (1 - M);
+              if (Math.abs(lyExact - Ly) <= 12.0) {
+                dySet.add(lyExact - Ly);
+              }
+            }
+          }
+        }
+      }
+
+      for (const dy of dySet) {
+        for (const x of contactCentersX(state.lens, activeLv, Ly + dy)) {
+          const dx = x - Lx;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 12.01 || (dx === 0 && dy === 0)) continue;
+          const check = simulateSnapSafetyAndStars(state, activeLv, Lx + dx, Ly + dy, state.lens.t);
+          if (check.ok && check.stars.length > 0) {
+            candidates.push({ x: Lx + dx, y: Ly + dy, t: state.lens.t, dist, stars: check.stars });
+          }
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => {
+      if (b.stars.length !== a.stars.length) return b.stars.length - a.stars.length;
+      return a.dist - b.dist;
+    });
+
+    return candidates[0];
+  }
+
+  function contactCentersX(lens, level, ly) {
+    const xs = new Set([lens.x]);
+    for (const rect of level.solids) {
+      if (rect.disabled || rect.nonWalkable) continue;
+      const top = lens.m > 0 ? rect.y : rect.y + rect.h;
+      for (const [y, scale] of [
+        [rect.y, 1],
+        [ly + lens.m * (top - ly), lens.m]
+      ]) {
+        const chord = Optics.circleChordAtY(0, ly, lens.r, y);
+        if (!chord) continue;
+        for (const edge of [rect.x, rect.x + rect.w]) {
+          for (const rim of chord) {
+            const x = edge - rim / scale;
+            if (Math.abs(x - lens.x) <= NavGraph.FLAT_TOL + 1e-6) xs.add(x);
+          }
+        }
+      }
+    }
+    return xs;
+  }
+
+  function collectLevelElevations(level) {
+    const s = new Set();
+    for (const r of level.solids) {
+      s.add(r.y);
+      s.add(r.y + r.h);
+    }
+    return Array.from(s);
+  }
+
+  // Snapping only helps align seams; it must never skip gaps or trigger support-loss drops!
+  function simulateSnapSafetyAndStars(state, activeLv, tx, ty, tt) {
+    const clone = {
+      won: state.won,
+      room: state.room,
+      player: cloneData(state.player),
+      lens: cloneData(state.lens),
+      stamp: cloneData(state.stamp),
+      feedback: {},
+      dragCarry: state.dragCarry ? cloneData(state.dragCarry) : null,
+      navGraph: null
+    };
+    const steps = Math.max(1, Math.ceil(Math.hypot(tx - clone.lens.x, ty - clone.lens.y) / 0.5));
+    const sx = clone.lens.x;
+    const sy = clone.lens.y;
+    const st = clone.lens.t;
+
+    for (let i = 1; i <= steps; i++) {
+      const r = i / steps;
+      const res = tryMicroStepLens(clone, activeLv, sx + (tx - sx) * r, sy + (ty - sy) * r, st + (tt - st) * r, false);
+      if (!res.ok) return { ok: false, stars: [] };
+    }
+    const g = NavGraph.buildNavGraph(clone, activeLv);
+    return { ok: true, stars: g.rimConnections.filter((st) => st.exact) };
+  }
+
+  // ---------------- Discrete Rack & Socket Operations (With Support-Loss Drop!) ----------------
+  function applyDiscreteLensChange(state, level, nextLensProps) {
+    const activeLv = roomLevel(level, state.room);
+    if (state.player.walking) {
+      stopWalkingAtSafeStand(state, activeLv);
+    }
+
+    const preSnap = makeSnapshot(state);
+    const testLens = { ...state.lens, ...nextLensProps, dragging: false };
+    const testState = {
+      lens: testLens,
+      stamp: state.stamp
+    };
+    const testGraph = NavGraph.buildNavGraph(testState, activeLv);
+    const safeNode = NavGraph.findStandingNode(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+
+    if (safeNode) {
+      pushSnapshotToHistory(state, preSnap);
+      Object.assign(state.lens, testLens);
+      state.player.y = safeNode.y;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      state.navGraph = testGraph;
+      refreshSupportState(state);
+      state.feedback.conflict = null;
+      state.feedback.blockedMarker = null;
+      state.feedback.snapPreview = computeSnapCandidate(state, level);
+      checkVictory(state, level);
+      return { ok: true, startedFall: false };
+    }
+
+    // Check if floor still exists under feet -> head/body crushed by solid (e.g. dwarf doorway!)
+    const rawTread = NavGraph.hasRawFootTreadAt(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+    const testY = rawTread ? rawTread.y : state.player.y;
+    const bodyClear = NavGraph.bodyBoxClearAt(state.player.x, testY, testState, activeLv);
+    if (rawTread || !bodyClear) {
+      const hit = diagnoseHeadOrBodyBlock(state.player.x, testY, testState, activeLv);
+      state.feedback.conflict = {
+        kind: "low_ceiling",
+        reason: nextLensProps.inRack
+          ? "无法收镜：撤去透镜后梁底或墙体会压住学徒"
+          : "无法在此处装镜：成像后的实体会压住学徒",
+        rimPoint: hit,
+        highlightPlayer: true
+      };
+      return { ok: false, reason: state.feedback.conflict.reason };
+    }
+
+    // Support disappeared without body crush -> attempt vertical drop (e.g. 撤桥下落)!
+    Object.assign(state.lens, testLens);
+    const fallRes = handleSupportLoss(state, level, activeLv, preSnap, state.player.x, state.player.y);
+    return fallRes;
+  }
+
+  function rackLens(state, level) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可收镜" };
+    if (state.lens.inRack || state.won) return { ok: false, reason: "透镜已在镜架上" };
+    if (state.lens.dragging) return { ok: false, reason: "请先结束拖动" };
+
+    return applyDiscreteLensChange(state, level, { inRack: true, mountId: null });
+  }
+
+  function mountLens(state, level, mountId, customX, customY) {
+    if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换架" };
+    if (!state.lens.inRack || state.won) {
+      return { ok: false, reason: "请先点【回架】收起当前活镜，再装入目标位置" };
+    }
+
+    const activeLv = roomLevel(level, state.room);
+    const mount = getMountById(activeLv, mountId);
+    let mx = customX !== undefined ? customX : state.lens.x;
+    let my = customY !== undefined ? customY : state.lens.y;
+    let mt = 0;
+
+    if (mount && mount.kind === "rail") {
+      mt = mount.defaultT !== undefined ? mount.defaultT : 0;
+      const pt = Optics.getRailPoint(mount, mt);
+      mx = pt.x;
+      my = pt.y;
+    } else if (mount && mount.kind === "free") {
+      if (customX === undefined) mx = mount.defaultX !== undefined ? mount.defaultX : Optics.LOGIC_W * 0.5;
+      if (customY === undefined) my = mount.defaultY !== undefined ? mount.defaultY : 200;
+    }
+
+    return applyDiscreteLensChange(state, level, {
+      inRack: false,
+      mountId,
+      x: mx,
+      y: my,
+      t: mt
+    });
+  }
+
+  // ---------------- 60Hz Simulation Step ----------------
+  function step(state, level, dt = 1 / 60) {
+    state.tick++;
+
+    if (state.feedback.clickRipple) {
+      state.feedback.clickRipple.age += dt;
+      if (state.feedback.clickRipple.age > 0.75) state.feedback.clickRipple = null;
+    }
+    if (state.feedback.dropCue) {
+      state.feedback.dropCue.age += dt;
+      if (state.feedback.dropCue.age > 0.85) state.feedback.dropCue = null;
+    }
+    if (state.player.landedTimer > 0) {
+      state.player.landedTimer = Math.max(0, state.player.landedTimer - dt);
+    }
+
+    if (!state.player.walking || state.player.waypoints.length === 0) {
+      state.player.walking = false;
+      state.player.falling = false;
+      return;
+    }
+
+    let remTime = dt;
+    while (remTime > 1e-6 && state.player.waypoints.length > 0) {
+      const wp = state.player.waypoints[0];
+      const isFallPhase = wp.kind === "stepOut" || wp.kind === "fall";
+      state.player.falling = isFallPhase;
+
+      const speed = wp.kind === "fall" ? FALL_SPEED : WALK_SPEED;
+      const dx = wp.x - state.player.x;
+      const dy = wp.y - state.player.y;
+      const dist = Math.hypot(dx, dy);
+      const maxMove = speed * remTime;
+
+      if (wp.kind !== "fall" && Math.abs(dx) > 0.2) {
+        state.player.facing = dx > 0 ? 1 : -1;
+      }
+
+      if (dist <= maxMove + 1e-6) {
+        state.player.x = wp.x;
+        state.player.y = wp.y;
+        remTime -= dist / speed;
+        const finishedKind = wp.kind;
+        state.player.waypoints.shift();
+
+        if (finishedKind === "fall") {
+          state.player.falling = false;
+          state.player.landedTimer = 0.22;
+          state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+          refreshSupportState(state);
+          state.feedback.snapPreview = computeSnapCandidate(state, level);
+        } else if (
+          finishedKind !== "stepOut" &&
+          NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0)
+        ) {
+          state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+        }
+      } else {
+        const r = maxMove / dist;
+        state.player.x += dx * r;
+        state.player.y += dy * r;
+        if (wp.kind === "walk" && NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 3.0)) {
+          state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+        }
+        remTime = 0;
+      }
+    }
+
+    // Update falling lock if next queued waypoint immediately begins stepOut/fall
+    if (state.player.waypoints.length > 0) {
+      const nextKind = state.player.waypoints[0].kind;
+      state.player.falling = nextKind === "stepOut" || nextKind === "fall";
+    } else {
+      state.player.walking = false;
+      state.player.falling = false;
+      state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
+      refreshSupportState(state);
+      state.feedback.snapPreview = computeSnapCandidate(state, level);
+      checkVictory(state, level);
+    }
+  }
+
+  // ---------------- Visible Goal Threshold & Victory Check ----------------
+  /**
+   * Returns all valid, visible, unobstructed goal door thresholds in the specified room:
+   * - Original door threshold (when outside active live lens)
+   * - Imaged door threshold inside active live lens (when threshold itself lies inside circle!)
+   * Rejects doors where only the top arch is visible or where a solid occludes the threshold.
+   */
+  function getVisibleGoalThresholds(state, level, graphOverride) {
+    const goalRoom = level.goal.room ?? 0;
+    if (state.room !== goalRoom) return [];
+
+    const activeLv = roomLevel(level, goalRoom);
+    const g = graphOverride || state.navGraph || NavGraph.buildNavGraph(state, activeLv);
+    const gx = level.goal.x;
+    const gy = level.goal.y;
+    const candidates = [];
+
+    // 1. Base 1x goal threshold (visible only when threshold is NOT covered by active live lens)
+    if (!isPointInsideLive(gx, gy - 0.5, state.lens)) {
+      candidates.push({ x: gx, y: gy, scale: 1.0, layer: "base" });
+    }
+
+    // 2. Live-lens imaged goal threshold (both convex and concave!)
+    if (Optics.isLiveActive(state.lens)) {
+      const L = state.lens;
+      const sx = L.x + L.m * (gx - L.x);
+      const sy = L.y + L.m * (gy - L.y);
+      // Threshold center must actually lie inside the lens circle (not clipped off leaving only door top!)
+      if (Math.hypot(sx - L.x, sy - L.y) <= L.r - 1.0) {
+        candidates.push({ x: sx, y: sy, scale: Math.abs(L.m), layer: "live" });
+      }
+    }
+
+    const valid = [];
+    for (const c of candidates) {
+      if (c.x < 0 || c.x > Optics.LOGIC_W || c.y < 0 || c.y > Optics.LOGIC_H) continue;
+
+      // Threshold must NOT be buried/occluded by solids just above threshold line!
+      const halfSpan = Math.min(10, 12 * c.scale);
+      const hCheck = Math.max(4, 14 * Math.min(1, c.scale));
+      let occluded = false;
+      for (const ox of [-halfSpan * 0.5, 0, halfSpan * 0.5]) {
+        if (Optics.isVerticalColumnBlocked(c.x + ox, c.y - hCheck, c.y - 0.2, state, activeLv)) {
+          occluded = true;
+          break;
+        }
+      }
+      if (occluded) continue;
+
+      // There must be a walkable standing node at threshold elevation (within FLAT_TOL) containing threshold
+      const floorNode = g.nodes.find(
+        (n) => Math.abs(n.y - c.y) <= NavGraph.FLAT_TOL + 0.5 && c.x >= n.sx1 + 1.0 && c.x <= n.sx2 - 1.0
+      );
+      if (!floorNode) continue;
+
+      valid.push({
+        x: c.x,
+        y: floorNode.y,
+        rawY: c.y,
+        scale: c.scale,
+        layer: c.layer,
+        nodeId: floorNode.id,
+        tolX: Math.min(24, Math.max(12, 16 * c.scale))
+      });
+    }
+    return valid;
+  }
+
+  function checkVictory(state, level) {
+    if (
+      state.won ||
+      state.player.walking ||
+      state.player.falling ||
+      state.lens.dragging ||
+      state.room !== (level.goal.room ?? 0)
+    ) {
+      return false;
+    }
+
+    const activeLv = roomLevel(level, state.room);
+    const stand = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 2.5);
+    if (!stand) return false;
+    if (!NavGraph.bodyBoxClearAt(state.player.x, state.player.y, state, activeLv)) return false;
+
+    const thresholds = getVisibleGoalThresholds(state, level, state.navGraph);
+    for (const th of thresholds) {
+      if (th.nodeId === stand.id && Math.abs(state.player.x - th.x) <= th.tolX) {
+        state.won = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return {
+    WALK_SPEED,
+    FALL_SPEED,
+    getMountById,
+    roomLevel,
+    findPassage,
+    usePassage,
+    createLevelState,
+    makeSnapshot,
+    restoreSnapshot,
+    undo,
+    restart,
+    rebuildDerived,
+    refreshSupportState,
+    isLensLocked,
+    clickSurface,
+    beginLensDrag,
+    cancelLensDrag,
+    updateLensDrag,
+    endLensDrag,
+    computeSnapCandidate,
+    rackLens,
+    mountLens,
+    step,
+    getVisibleGoalThresholds,
+    checkVictory
+  };
+});
+
+</script>
+  <script>
+// Minimalist Geometric Wireframe Renderer v3.0 & G-Key Debug Overlay
+(function (root) {
+  "use strict";
+
+  const Optics = root.OA.Optics;
+  const W = Optics.LOGIC_W;
+  const H = Optics.LOGIC_H;
+
+  function drawSolidGeometry(ctx, r, insideLens) {
+    const isPlatform = Optics.resolveSolidTerrain(r) === "platform";
+
+    if (isPlatform) {
+      // Independent platform: distinct floating slab contour + local module tick marks that move with the slab
+      ctx.fillStyle = insideLens ? "#e7dcc4" : "#ece3d0";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = insideLens ? 1.15 : 1.75;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      // Distinct end-cap brackets on left and right ends
+      const capInset = Math.min(4, r.w * 0.15);
+      if (r.w >= 16 && r.h >= 8) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(27, 27, 27, 0.55)";
+        ctx.lineWidth = insideLens ? 0.9 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(r.x + capInset, r.y + 1.5);
+        ctx.lineTo(r.x + capInset, r.y + r.h - 1.5);
+        ctx.moveTo(r.x + r.w - capInset, r.y + 1.5);
+        ctx.lineTo(r.x + r.w - capInset, r.y + r.h - 1.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Platform-local module tick marks (刻痕随平台一起移动)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(r.x, r.y, r.w, r.h);
+      ctx.clip();
+      ctx.strokeStyle = "#6e4918";
+      ctx.lineWidth = insideLens ? 1.0 : 1.3;
+      const tickH = Math.min(7, Math.max(3, r.h * 0.45));
+      ctx.beginPath();
+      for (let tx = r.x + 12; tx <= r.x + r.w - 10; tx += 20) {
+        ctx.moveTo(tx, r.y);
+        ctx.lineTo(tx, r.y + tickH);
+      }
+      // Subtle center notch for clear motion tracking
+      const midX = r.x + r.w * 0.5;
+      ctx.moveTo(midX - 3, r.y + Math.min(r.h * 0.5, 6));
+      ctx.lineTo(midX + 3, r.y + Math.min(r.h * 0.5, 6));
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Fixed terrain: unified ground/wall mass.
+      // Diagonal reference hatching is drawn in a dedicated screen-space pass
+      // so fixed-ground texture NEVER slides when the lens moves!
+      ctx.fillStyle = insideLens ? "#efece4" : "#f2f0ea";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = insideLens ? 1.0 : 1.6;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+  }
+
+  /**
+   * Draws fixed-terrain diagonal reference hatching strictly in screen space
+   * (x_screen + y_screen = 12 * k). Both outside and inside the lens circle,
+   * hatch lines remain completely anchored to the paper when the lens moves,
+   * giving immediate visual contrast against independent platform ticks that move with the slab.
+   */
+  function drawFixedTerrainHatchScreenSpace(ctx, state, level, insideLens) {
+    const activeLv = level.backRoom ? root.OA.WorldState.roomLevel(level, state.room) : level;
+    const L = insideLens ? state.lens : null;
+    if (insideLens && !Optics.isLiveActive(L)) return;
+
+    const spacing = 12;
+    ctx.save();
+    ctx.strokeStyle = "rgba(27, 27, 27, 0.14)";
+    ctx.lineWidth = 1;
+
+    for (const r of activeLv.solids) {
+      if (r.disabled || Optics.resolveSolidTerrain(r) === "platform") continue;
+
+      let sx1 = r.x;
+      let sy1 = r.y;
+      let sx2 = r.x + r.w;
+      let sy2 = r.y + r.h;
+      if (L) {
+        sx1 = L.x + L.m * (r.x - L.x);
+        sy1 = L.y + L.m * (r.y - L.y);
+        sx2 = L.x + L.m * (r.x + r.w - L.x);
+        sy2 = L.y + L.m * (r.y + r.h - L.y);
+      }
+
+      const x0 = Math.max(0, Math.min(sx1, sx2));
+      const x1 = Math.min(W, Math.max(sx1, sx2));
+      const topY = Math.min(sy1, sy2);
+      const botY = Math.max(sy1, sy2);
+      const y0 = Math.max(0, topY);
+      const y1 = Math.min(H, Math.min(botY, topY + 28));
+      if (x1 <= x0 || y1 <= y0) continue;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      ctx.clip();
+
+      // Anchor every line strictly to screen coordinates (x + y = k * spacing)
+      const cMin = Math.floor((x0 + y0) / spacing) * spacing;
+      const cMax = Math.ceil((x1 + y1) / spacing) * spacing;
+      ctx.beginPath();
+      for (let c = cMin; c <= cMax; c += spacing) {
+        ctx.moveTo(c - y0, y0);
+        ctx.lineTo(c - y1, y1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawWireframeWorld(ctx, state, level, insideLens, blind) {
+    // 1. Clean warm notebook paper background
+    ctx.fillStyle = insideLens ? "#f7f3e8" : "#fcfbf8";
+    ctx.fillRect(-W, -H, W * 3, H * 3);
+
+    // Subtle paper grid
+    ctx.strokeStyle = insideLens ? "rgba(166, 109, 38, 0.2)" : "rgba(0, 0, 0, 0.05)";
+    ctx.lineWidth = insideLens ? 0.6 : 1;
+    const step = insideLens ? 20 : 40;
+    ctx.beginPath();
+    for (let x = -400; x <= W + 400; x += step) {
+      ctx.moveTo(x, -400);
+      ctx.lineTo(x, H + 400);
+    }
+    for (let y = -400; y <= H + 400; y += step) {
+      ctx.moveTo(-400, y);
+      ctx.lineTo(W + 400, y);
+    }
+    ctx.stroke();
+
+    if (level.backRoom) {
+      // Faint contour of the inactive scene
+      const inactive = state.room ? level : level.backRoom;
+      ctx.save();
+      ctx.strokeStyle = "rgba(33, 89, 121, .26)";
+      ctx.lineWidth = insideLens ? 0.8 : 1.35;
+      ctx.setLineDash([6, 6]);
+      for (const r of inactive.solids) {
+        if (!r.disabled) ctx.strokeRect(r.x, r.y, r.w, r.h);
+      }
+      ctx.restore();
+      level = root.OA.WorldState.roomLevel(level, state.room);
+    }
+
+    // 2. Goal Door Wireframe (drawn BEFORE solids so solids occluding threshold visibly cover it!)
+    if ((level.goal.room ?? 0) === state.room) {
+      drawGoalWireframe(ctx, level.goal.x, level.goal.y);
+    }
+
+    // 3. Solids (Fixed Terrain vs Independent Platform)
+    for (const r of level.solids) {
+      if (r.disabled) continue;
+      drawSolidGeometry(ctx, r, insideLens);
+    }
+
+    // 4. Optional level reference markers (text suppressed inside lens and in blind mode; keep visuals minimal)
+    if (level.markers) {
+      for (const m of level.markers) {
+        if (m.kind === "zone") {
+          ctx.save();
+          ctx.strokeStyle = "#3a6b4c";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(m.x1, m.y - 2);
+          ctx.lineTo(m.x2, m.y - 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (m.kind === "crosshair") {
+          ctx.save();
+          ctx.strokeStyle = "#a66d26";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y + 6, 4, 0, Math.PI * 2);
+          ctx.moveTo(m.x - 7, m.y + 6);
+          ctx.lineTo(m.x + 7, m.y + 6);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  function drawGoalWireframe(ctx, gx, gy) {
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.fillStyle = "rgba(255, 244, 214, 0.55)";
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(-16, -36);
+    ctx.arc(0, -36, 16, Math.PI, 0);
+    ctx.lineTo(16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Distinct threshold bar (原门与小门共享同一种门槛和标志)
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-19, -1);
+    ctx.lineTo(19, -1);
+    ctx.stroke();
+
+    // Wordless 4-point star emblem inside arch
+    ctx.fillStyle = "#c48422";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -37);
+    ctx.lineTo(3, -27);
+    ctx.lineTo(11, -24);
+    ctx.lineTo(3, -21);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(-3, -21);
+    ctx.lineTo(-11, -24);
+    ctx.lineTo(-3, -27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRailsAndSockets(ctx, state, level) {
+    if (!level.mounts) return;
+    for (const m of level.mounts) {
+      if (m.kind !== "rail") continue;
+      const isMountedHere = !state.lens.inRack && state.lens.mountId === m.id;
+
+      ctx.save();
+      // A rail spanning open air should not read as another walkable edge.
+      ctx.strokeStyle = isMountedHere ? "#9a6118" : "#888379";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 7]);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(m.x1, m.y1);
+      ctx.lineTo(m.x2, m.y2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+
+      [
+        [m.x1, m.y1],
+        [m.x2, m.y2]
+      ].forEach(([ex, ey]) => {
+        ctx.fillStyle = "#1b1b1b";
+        ctx.beginPath();
+        ctx.arc(ex, ey, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const sx = m.socketX !== undefined ? m.socketX : m.x1;
+      const sy = m.socketY !== undefined ? m.socketY : m.y1;
+      ctx.fillStyle = state.lens.inRack ? "#fff3d6" : "#fff";
+      ctx.strokeStyle = state.lens.inRack ? "#a66d26" : "#1b1b1b";
+      ctx.lineWidth = state.lens.inRack ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPassages(ctx, state, level) {
+    if (!level.backRoom || !level.passages?.length) return;
+    const ready = root.OA.WorldState.findPassage(state, level);
+    for (const door of level.passages) {
+      ctx.save();
+      ctx.translate(door.x, door.y);
+      ctx.strokeStyle = "#215979";
+      ctx.fillStyle = ready === door ? "rgba(100, 182, 220, .32)" : "rgba(226, 241, 251, .6)";
+      ctx.lineWidth = ready === door ? 3 : 2;
+      ctx.fillRect(-21, -61, 42, 60);
+      ctx.strokeRect(-21, -61, 42, 60);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-15, -55, 30, 54);
+      ctx.translate(0, ready === door ? -72 : -30);
+      if (state.room === 1) ctx.scale(1, -1);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, 3);
+      ctx.lineTo(0, -3);
+      ctx.lineTo(8, 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawLensFrameAndSeams(ctx, state) {
+    if (!Optics.isLiveActive(state.lens)) return;
+    const L = state.lens;
+    const locked = !!state.player.falling;
+    const conflict = state.feedback.conflict;
+    const dragBlocked = !!(conflict && (L.dragging || conflict.highlightPlayer));
+
+    ctx.save();
+    // Circular optical rim
+    ctx.beginPath();
+    ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
+    ctx.strokeStyle = locked ? "#6b6860" : L.dragging ? "#c2731a" : "#1b1b1b";
+    ctx.lineWidth = L.dragging ? 3.4 : 2.5;
+    ctx.stroke();
+
+    // Directional stop arc on the lens rim facing the blocked point (avoids full-circle red flash while clearly showing hard stop!)
+    if (dragBlocked) {
+      const refPt = conflict.rimPoint || { x: state.player.x, y: state.player.y - 18 };
+      const blockAng = Math.atan2(refPt.y - L.y, refPt.x - L.x);
+      ctx.save();
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, L.r, blockAng - 0.42, blockAng + 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle concave inner tick cue for 0.5x vs 2x
+    if (L.m < 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(45, 98, 145, 0.25)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, Math.max(10, L.r - 5), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Center crosshair (plus taut pull-stop T-bar when actively pulling past a hard limit!)
+    if (L.dragging && conflict && conflict.pullTarget) {
+      const dx = conflict.pullTarget.x - L.x;
+      const dy = conflict.pullTarget.y - L.y;
+      const pullDist = Math.hypot(dx, dy);
+      if (pullDist > 1.5) {
+        const ux = dx / pullDist;
+        const uy = dy / pullDist;
+        const capLen = Math.min(38, Math.max(14, pullDist * 0.45));
+        const tx = L.x + ux * capLen;
+        const ty = L.y + uy * capLen;
+
+        ctx.save();
+        ctx.strokeStyle = "#b83624";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(L.x, L.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Perpendicular hard-stop wall bar (⊣) at the end of taut vector
+        const px = -uy * 8;
+        const py = ux * 8;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - px, ty - py);
+        ctx.lineTo(tx + px, ty + py);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    ctx.strokeStyle = dragBlocked ? "#b83624" : "rgba(27, 27, 27, 0.28)";
+    ctx.lineWidth = dragBlocked ? 1.6 : 1;
+    ctx.beginPath();
+    ctx.moveTo(L.x - 5, L.y);
+    ctx.lineTo(L.x + 5, L.y);
+    ctx.moveTo(L.x, L.y - 5);
+    ctx.lineTo(L.x, L.y + 5);
+    ctx.stroke();
+
+    // Grab handle / knob at bottom-right rim
+    const ang = Math.PI * 0.25;
+    const hx = L.x + Math.cos(ang) * L.r;
+    const hy = L.y + Math.sin(ang) * L.r;
+    const hx2 = L.x + Math.cos(ang) * (L.r + 36);
+    const hy2 = L.y + Math.sin(ang) * (L.r + 36);
+
+    ctx.strokeStyle = locked ? "#6b6860" : dragBlocked ? "#b83624" : "#1b1b1b";
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx2, hy2);
+    ctx.stroke();
+
+    ctx.fillStyle = locked ? "#e8e6e0" : dragBlocked ? "#fff0ed" : L.dragging ? "#fdf5e6" : "#fff";
+    ctx.strokeStyle = locked ? "#6b6860" : dragBlocked ? "#b83624" : "#1b1b1b";
+    ctx.lineWidth = dragBlocked ? 2.4 : 2;
+    ctx.beginPath();
+    ctx.arc(hx2, hy2, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lock pin bar across handle knob while falling, or double stop-bars (||) when drag-blocked
+    if (locked) {
+      ctx.strokeStyle = "#4c4a44";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx2 - 5, hy2);
+      ctx.lineTo(hx2 + 5, hy2);
+      ctx.moveTo(hx2, hy2 - 4);
+      ctx.lineTo(hx2, hy2 + 4);
+      ctx.stroke();
+    } else if (dragBlocked) {
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(hx2 - 3, hy2 - 4.5);
+      ctx.lineTo(hx2 - 3, hy2 + 4.5);
+      ctx.moveTo(hx2 + 3, hy2 - 4.5);
+      ctx.lineTo(hx2 + 3, hy2 + 4.5);
+      ctx.stroke();
+    }
+
+    // Seam-join closure marks (通路接上就让接缝合拢)
+    const snap = state.feedback.snapPreview;
+    if (snap && snap.stars && snap.stars.length > 0) {
+      for (const st of snap.stars) {
+        drawSeamJoinMark(ctx, st.x, st.y, st.exact);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawSeamJoinMark(ctx, x, y, exact) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (exact) {
+      // Closed flush seam stitch + small warm star pip
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e6a825";
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      const r = 5.5;
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.42;
+        const a = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#c2731a";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Drawn AFTER lens frame, handle and rails so nothing ever occludes the foot-to-ground contact!
+   */
+  function drawApprentice(ctx, state) {
+    const p = state.player;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Subtle platform-coupling ticks under shoes when standing on an independent platform
+    if (!p.falling && p.support && p.support.terrain === "platform") {
+      ctx.strokeStyle = "#8c5c1f";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-9, 2.2);
+      ctx.lineTo(-4, 2.2);
+      ctx.moveTo(4, 2.2);
+      ctx.lineTo(9, 2.2);
+      ctx.stroke();
+    }
+
+    // Landing settle short lines & slight knee-bend crouch (落脚瞬间用短线或轻微屈膝表示站稳)
+    let crouch = 0;
+    if (p.landedTimer > 0) {
+      const phase = p.landedTimer / 0.22;
+      crouch = Math.sin(phase * Math.PI) * 3.5;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, phase * 1.3);
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 1.6;
+      const spread = 11 + (1 - phase) * 5;
+      ctx.beginPath();
+      ctx.moveTo(-spread - 4, 0.5);
+      ctx.lineTo(-spread, 0.5);
+      ctx.moveTo(spread, 0.5);
+      ctx.lineTo(spread + 4, 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const isHorizWalk = p.walking && !p.falling;
+    const walkBob = isHorizWalk ? Math.abs(Math.sin(state.tick * 0.28)) * 2.4 : 0;
+    const bodyDrop = crouch - walkBob;
+
+    ctx.fillStyle = "#1b1b1b";
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.lineWidth = 1.65;
+
+    // Legs (16px stance span; slight knee bend on landing or air tuck while falling)
+    const swing = isHorizWalk ? Math.sin(state.tick * 0.28) * 5 : 0;
+    ctx.beginPath();
+    if (p.falling) {
+      ctx.moveTo(-3, -16);
+      ctx.lineTo(-4, -7);
+      ctx.lineTo(-3.5, -1);
+      ctx.moveTo(3, -16);
+      ctx.lineTo(4, -7);
+      ctx.lineTo(3.5, -1);
+    } else if (crouch > 0.4) {
+      ctx.moveTo(-3, -16 + bodyDrop);
+      ctx.lineTo(-6.5, -8 + bodyDrop * 0.5);
+      ctx.lineTo(-5, 0);
+      ctx.moveTo(3, -16 + bodyDrop);
+      ctx.lineTo(6.5, -8 + bodyDrop * 0.5);
+      ctx.lineTo(5, 0);
+    } else {
+      ctx.moveTo(-3, -16 - walkBob);
+      ctx.lineTo(-5 - swing, 0);
+      ctx.moveTo(3, -16 - walkBob);
+      ctx.lineTo(5 + swing, 0);
+    }
+    ctx.stroke();
+
+    // Torso box (width 14)
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-7, -34 + bodyDrop, 14, 18);
+    ctx.strokeRect(-7, -34 + bodyDrop, 14, 18);
+
+    // Head circle (top at y = -44)
+    ctx.beginPath();
+    ctx.arc(0, -39 + bodyDrop, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Facing dot
+    ctx.fillStyle = "#1b1b1b";
+    ctx.beginPath();
+    ctx.arc(p.facing * 2.5, -39 + bodyDrop, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawCauseMarker(ctx, x, y, kind) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (kind === "low_ceiling" || kind === "wall" || kind === "high_step") {
+      // 压头/碰墙 -> 强调梁底或墙面受阻线（横杠 + 短斜齿，不用大红圈）
+      ctx.strokeStyle = "#b83624";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      if (kind === "wall" || kind === "high_step") {
+        ctx.moveTo(0, -12);
+        ctx.lineTo(0, 12);
+        ctx.moveTo(-5, -7);
+        ctx.lineTo(0, -12);
+        ctx.moveTo(-5, 1);
+        ctx.lineTo(0, -4);
+        ctx.moveTo(-5, 9);
+        ctx.lineTo(0, 4);
+      } else {
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(12, 0);
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(-4, -5);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(4, -5);
+        ctx.moveTo(8, 0);
+        ctx.lineTo(12, -5);
+        // Upward clearance chevron below beam
+        ctx.moveTo(-5, 7);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(5, 7);
+      }
+      ctx.stroke();
+    } else {
+      // 缺支撑/断口/窄台 -> 强调断口与下坠缺口
+      ctx.strokeStyle = "#9e3b24";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, -6);
+      ctx.lineTo(-9, 2);
+      ctx.moveTo(9, -6);
+      ctx.lineTo(9, 2);
+      // Downward chevron at gap
+      ctx.moveTo(-5, 4);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(5, 4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawFeedbackOverlays(ctx, state) {
+    // 1. Click ripple
+    const rip = state.feedback.clickRipple;
+    if (rip) {
+      const t = rip.age / 0.75;
+      ctx.save();
+      ctx.globalAlpha = 1 - t;
+      ctx.strokeStyle = rip.reachable ? "#1b1b1b" : "#8a857b";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(rip.x, rip.y, 5 + t * 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Active drop brief edge + landing response (主动下落时在将要迈出的边缘和目标台面短暂回应)
+    const cue = state.feedback.dropCue;
+    if (cue) {
+      const alpha = Math.max(0, 1 - cue.age / 0.85);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#1f6b52";
+      ctx.lineWidth = 2.2;
+      // Departure edge bracket
+      const dir = cue.dropX >= cue.edgeX ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(cue.edgeX - dir * 7, cue.upperY - 2);
+      ctx.lineTo(cue.edgeX, cue.upperY - 2);
+      ctx.lineTo(cue.edgeX, cue.upperY + 7);
+      // Target landing cradle on lower platform
+      ctx.moveTo(cue.dropX - 10, cue.landY - 5);
+      ctx.lineTo(cue.dropX - 10, cue.landY - 1.5);
+      ctx.lineTo(cue.dropX + 10, cue.landY - 1.5);
+      ctx.lineTo(cue.dropX + 10, cue.landY - 5);
+      ctx.stroke();
+
+      // Subtle vertical drop guide ticks
+      ctx.setLineDash([3, 5]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cue.dropX, cue.upperY + 4);
+      ctx.lineTo(cue.dropX, cue.landY - 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Blocked walk / drop marker pointing at exact cause
+    const bm = state.feedback.blockedMarker;
+    if (bm) {
+      drawCauseMarker(ctx, bm.x, bm.y, bm.kind);
+    }
+
+    // 4. Drag / stow / passage conflict cause marker + apprentice protection frame
+    const conf = state.feedback.conflict;
+    if (conf) {
+      if (conf.highlightPlayer) {
+        ctx.save();
+        ctx.strokeStyle = "#b83624";
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(state.player.x - 11, state.player.y - 46, 22, 48);
+        ctx.setLineDash([]);
+        if (conf.kind === "lack_support") {
+          // Highlight protected footing directly beneath shoes
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(state.player.x - 12, state.player.y + 3);
+          ctx.lineTo(state.player.x + 12, state.player.y + 3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (conf.rimPoint) {
+        drawCauseMarker(ctx, conf.rimPoint.x, conf.rimPoint.y, conf.kind || "lack_support");
+      }
+      if (
+        conf.breakPoint &&
+        (!conf.rimPoint ||
+          Math.hypot(conf.breakPoint.x - conf.rimPoint.x, conf.breakPoint.y - conf.rimPoint.y) > 12)
+      ) {
+        drawCauseMarker(ctx, conf.breakPoint.x, conf.breakPoint.y, "lack_support");
+      }
+    }
+  }
+
+  function drawDebugOverlay(ctx, state, level, pointer) {
+    const zones = Optics.getDebugOpticalZones(state.lens, state.stamp);
+    const g = state.navGraph;
+
+    ctx.save();
+
+    if (zones.blindRing) {
+      ctx.strokeStyle = "rgba(184, 54, 36, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(zones.blindRing.x, zones.blindRing.y, zones.blindRing.rInner, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (g && g.blockedIntervals) {
+      ctx.strokeStyle = "#d93025";
+      ctx.lineWidth = 4;
+      for (const b of g.blockedIntervals) {
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y);
+        ctx.lineTo(b.x2, b.y);
+        ctx.stroke();
+      }
+    }
+
+    if (g && g.nodes) {
+      for (const n of g.nodes) {
+        ctx.strokeStyle = "rgba(24, 148, 72, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(n.sx1, n.y);
+        ctx.lineTo(n.sx2, n.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#189448";
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(n.fx1, n.y);
+        ctx.lineTo(n.fx2, n.y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0e5e2d";
+        ctx.font = "10px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`N${n.id}[${Math.round(n.sx1)}..${Math.round(n.sx2)}]`, (n.sx1 + n.sx2) * 0.5, n.y - 6);
+      }
+
+      ctx.strokeStyle = "#0088cc";
+      ctx.lineWidth = 2;
+      for (const n of g.nodes) {
+        for (const e of n.edges) {
+          if (e.to > n.id) {
+            ctx.beginPath();
+            ctx.moveTo(e.joinX, n.y - 8);
+            ctx.lineTo(e.joinX, g.nodes[e.to].y + 8);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // Apprentice Clearance Box (16 x 46)
+    ctx.strokeStyle = "#1d4e89";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(state.player.x - 8, state.player.y - 46, 16, 46);
+
+    const mapped = Optics.screenToBase(pointer.x, pointer.y, state.lens, state.stamp);
+    const sup = state.player.support;
+    const supText = state.player.falling
+      ? "FALLING (LENS LOCKED)"
+      : sup
+      ? `${sup.terrain.toUpperCase()}@${sup.layer}[${sup.sourceId}]${sup.carriedByLive ? " (CARRIED)" : ""}`
+      : "NONE";
+    const lines = [
+      `DEBUG (G) | Level: ${level.id} | Room: ${state.room} | MouseLayer: ${mapped.layer} (${mapped.effM}x)`,
+      `Mouse Screen: (${Math.round(pointer.x)}, ${Math.round(pointer.y)}) -> Base: (${Math.round(mapped.x)}, ${Math.round(mapped.y)})`,
+      `Lens: ${state.lens.inRack ? "IN RACK" : `mount=${state.lens.mountId} L=(${state.lens.x.toFixed(1)}, ${state.lens.y.toFixed(1)}) R=${state.lens.r} M=${state.lens.m}`}`,
+      `Player: (${state.player.x.toFixed(1)}, ${state.player.y.toFixed(1)}) | Support: ${supText}`,
+      `Snap: ${
+        state.feedback.snapPreview
+          ? `dist=${state.feedback.snapPreview.dist.toFixed(1)}px seams=${state.feedback.snapPreview.stars.length}`
+          : "none"
+      } | Conflict: ${state.feedback.conflict ? state.feedback.conflict.reason : "none"}`
+    ];
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.strokeStyle = "#1b1b1b";
+    ctx.lineWidth = 1;
+    ctx.fillRect(10, 10, 640, 88);
+    ctx.strokeRect(10, 10, 640, 88);
+
+    ctx.fillStyle = "#1b1b1b";
+    ctx.font = "11.5px Consolas, monospace";
+    ctx.textAlign = "left";
+    lines.forEach((txt, i) => {
+      ctx.fillText(txt, 18, 26 + i * 16);
+    });
+
+    ctx.restore();
+  }
+
+  function render(ctx, state, level, opts) {
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Base 1x World + screen-space stable fixed-terrain reference hatching
+    drawWireframeWorld(ctx, state, level, false, opts && opts.blind);
+    drawFixedTerrainHatchScreenSpace(ctx, state, level, false);
+
+    // 2. Live Lens Clipped World + screen-space stable fixed-terrain reference hatching
+    if (Optics.isLiveActive(state.lens)) {
+      const L = state.lens;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.save();
+      ctx.translate(L.x, L.y);
+      ctx.scale(L.m, L.m);
+      ctx.translate(-L.x, -L.y);
+      drawWireframeWorld(ctx, state, level, true, opts && opts.blind);
+      ctx.restore();
+
+      // Fixed-terrain hatching stays anchored to screen paper even inside the lens!
+      drawFixedTerrainHatchScreenSpace(ctx, state, level, true);
+
+      ctx.restore();
+    }
+
+    // 3. Rails, Passages & Lens Frame FIRST, then Apprentice IN FRONT OF Lens Frame (DESIGN_SPEC v3.0)
+    drawRailsAndSockets(ctx, state, level);
+    drawPassages(ctx, state, level);
+    drawLensFrameAndSeams(ctx, state);
+    drawApprentice(ctx, state);
+    drawFeedbackOverlays(ctx, state);
+
+    // 4. Optional G-key Debug Layer
+    if (opts && opts.debug) {
+      drawDebugOverlay(ctx, state, level, opts.pointer);
+    }
+
+    // 5. Minimal Victory Banner
+    if (state.won) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.strokeStyle = "#1b1b1b";
+      ctx.lineWidth = 2;
+      ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const title = "过关 · " + (level.title || level.id);
+      const width = Math.min(W - 64, ctx.measureText(title).width + 56);
+      ctx.fillRect((W - width) / 2, 26, width, 46);
+      ctx.strokeRect((W - width) / 2, 26, width, 46);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.fillText(title, W / 2, 49, width - 32);
+      ctx.restore();
+    }
+  }
+
+  root.OA = root.OA || {};
+  root.OA.Renderer = { render };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+  <script>
+// Client Input v3.0: Fall Input Lock, Post-Fall Gesture Isolation, Rack/Socket & Fixed 60Hz Loop
+(function (root) {
+  "use strict";
+
+  const Optics = root.OA.Optics;
+  const WorldState = root.OA.WorldState;
+  const Renderer = root.OA.Renderer;
+
+  let levelsData = null;
+  let activeLevelIdx = 0;
+  let state = null;
+  let debugOn = false;
+
+  const pointer = { x: 640, y: 360, down: false };
+  let gesture = null;
+  let blind = false;
+  let winReported = false;
+  let roomPanel, roomName, btnRoom;
+
+  let canvas, ctx, statusPill, rackSlot, rackStateText, rackSockets, btnRack, btnUndo, btnDebug;
+  let statusTimer;
+
+  async function loadLevelsFromSource() {
+    if (root.OA_INLINE_LEVELS) {
+      levelsData = root.OA_INLINE_LEVELS;
+      return;
+    }
+    const resp = await fetch("data/levels.json?t=" + Date.now());
+    if (!resp.ok) throw new Error("Failed to load data/levels.json: " + resp.status);
+    levelsData = await resp.json();
+  }
+
+  function currentLevel() {
+    return levelsData.levels[activeLevelIdx];
+  }
+
+  function buildLevelTabs() {
+    const tabs = document.getElementById("levelTabs");
+    tabs.replaceChildren();
+    levelsData.levels.forEach((lv, index) => {
+      const btn = document.createElement("button");
+      btn.className = "tab-btn";
+      btn.dataset.id = lv.id;
+      btn.textContent = String(lv.title || lv.id);
+      btn.addEventListener("click", () => selectLevel(index));
+      tabs.appendChild(btn);
+    });
+  }
+
+  function buildLevelSockets(lv) {
+    rackSockets.innerHTML = "";
+    for (const m of lv.mounts) {
+      const btn = document.createElement("button");
+      btn.className = "socket-btn";
+      btn.dataset.mountId = m.id;
+      btn.addEventListener("click", () => {
+        if (state.player.falling) return;
+        cancelGesture();
+        const curLv = currentLevel();
+        if (state.lens.inRack) {
+          WorldState.mountLens(state, curLv, m.id);
+        } else {
+          state.feedback.conflict = {
+            kind: "lack_support",
+            reason: "换架请先点【回架收镜】，再选择目标插座"
+          };
+        }
+        syncUI();
+      });
+      rackSockets.appendChild(btn);
+    }
+  }
+
+  function selectLevel(idx) {
+    cancelGesture();
+    activeLevelIdx = Math.max(0, Math.min(levelsData.levels.length - 1, idx));
+    state = WorldState.createLevelState(currentLevel());
+    winReported = false;
+
+    document.querySelectorAll(".tab-btn").forEach((b, i) => {
+      b.classList.toggle("active", i === activeLevelIdx);
+    });
+    buildLevelSockets(currentLevel());
+    syncUI();
+  }
+
+  function syncUI() {
+    const lv = currentLevel();
+    const locked = !!state.player.falling;
+    if (root.OA_EDITOR_PREVIEW && state.won && !winReported) {
+      root.parent.postMessage({ type: "oa-win", levelId: lv.id }, "*");
+      winReported = true;
+    }
+    if (!state.won) winReported = false;
+
+    roomPanel.hidden = !lv.backRoom;
+    if (lv.backRoom) {
+      roomName.textContent = state.room ? "当前 · 后景" : "当前 · 前景";
+      btnRoom.textContent = state.room ? "去前景 (E)" : "去后景 (E)";
+      btnRoom.disabled = locked || !WorldState.findPassage(state, lv);
+    }
+    document.getElementById("rackLensIcon").textContent = state.lens.m.toFixed(1) + "×";
+    document.getElementById("btnBlind").setAttribute("aria-pressed", String(blind));
+
+    // Rack slot & button state (locked during fall; undo/reset remain available!)
+    btnRack.disabled = locked || state.lens.inRack || state.won;
+    btnRack.textContent = state.lens.inRack ? "镜已在架" : "回架收镜";
+    btnRack.classList.toggle("rack-holding", state.lens.inRack);
+
+    rackSlot.classList.toggle("occupied", state.lens.inRack);
+    rackStateText.textContent = locked
+      ? "下落锁镜"
+      : state.lens.inRack
+      ? `待取 (${state.lens.m.toFixed(1)}×)`
+      : "使用中";
+
+    const btns = rackSockets.querySelectorAll(".socket-btn");
+    lv.mounts.forEach((m, i) => {
+      const btn = btns[i];
+      if (!btn) return;
+      const isHere = !state.lens.inRack && state.lens.mountId === m.id;
+      btn.className = "socket-btn" + (isHere ? " mounted" : "");
+      btn.textContent = isHere ? `● ${m.label || m.id}（当前）` : `○ 装入：${m.label || m.id}`;
+      btn.disabled = locked || isHere || state.won;
+    });
+
+    btnUndo.disabled = state.history.length === 0 && !state.lens.dragging;
+    btnDebug.disabled = blind;
+    btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
+    btnDebug.classList.toggle("active-on", debugOn);
+
+    // Text is reserved for brief failures. The board already shows motion and victory.
+    const failure = state.feedback.conflict || state.feedback.blockedMarker;
+    const warning = !blind && !state.won && !locked && failure?.reason;
+    clearTimeout(statusTimer);
+    statusPill.hidden = !warning;
+    statusPill.textContent = warning || "";
+    if (warning) {
+      statusTimer = setTimeout(() => {
+        statusPill.hidden = true;
+        statusPill.textContent = "";
+      }, 2300);
+    }
+  }
+
+  function toLogicCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * Optics.LOGIC_W,
+      y: ((e.clientY - rect.top) / rect.height) * Optics.LOGIC_H
+    };
+  }
+
+  function isPointerOnLensGrabZone(px, py) {
+    if (!Optics.isLiveActive(state.lens)) return false;
+    const L = state.lens;
+    const dist = Math.hypot(px - L.x, py - L.y);
+    const ang = Math.PI * 0.25;
+    const kx = L.x + Math.cos(ang) * (L.r + 36);
+    const ky = L.y + Math.sin(ang) * (L.r + 36);
+    if (Math.hypot(px - kx, py - ky) <= 22) return true;
+
+    if (Math.abs(dist - L.r) <= 18) return true;
+
+    const mnt = WorldState.getMountById(currentLevel(), L.mountId);
+    if (mnt && mnt.kind === "rail" && dist <= L.r) {
+      const onPlayer =
+        Math.abs(px - state.player.x) <= 22 && py >= state.player.y - 52 && py <= state.player.y + 12;
+      if (!onPlayer) {
+        const g = state.navGraph;
+        const clickedRoad = g.nodes.some(
+          (n) => px >= n.sx1 - 10 && px <= n.sx2 + 10 && py >= n.y - 44 && py <= n.y + 22
+        );
+        if (!clickedRoad) return true;
+      }
+    }
+    return false;
+  }
+
+  function findSocketAtPointer(px, py) {
+    const lv = currentLevel();
+    for (const m of lv.mounts) {
+      if (m.kind !== "rail") continue;
+      const sx = m.socketX !== undefined ? m.socketX : m.x1;
+      const sy = m.socketY !== undefined ? m.socketY : m.y1;
+      if (Math.hypot(px - sx, py - sy) <= 20) return m;
+    }
+    return null;
+  }
+
+  function onPointerDown(e) {
+    if (gesture || !e.isPrimary || e.button !== 0 || state.won || state.player.falling) return;
+    const pt = toLogicCoords(e);
+    Object.assign(pointer, pt, { down: true });
+    const socket = findSocketAtPointer(pt.x, pt.y);
+    const mount = socket && (state.lens.inRack || state.lens.mountId !== socket.id);
+    gesture = {
+      id: e.pointerId,
+      start: pt,
+      sx: e.clientX,
+      sy: e.clientY,
+      lensX: state.lens.x,
+      lensY: state.lens.y,
+      socket: mount ? socket : null,
+      grab: !mount && isPointerOnLensGrabZone(pt.x, pt.y),
+      threshold: e.pointerType === "touch" ? 5 : 3,
+      moved: false,
+      dragging: false
+    };
+    canvas.setPointerCapture(e.pointerId);
+  }
+
+  function onPointerMove(e) {
+    const g = gesture;
+    if (g && g.id !== e.pointerId) return;
+    const pt = toLogicCoords(e);
+    Object.assign(pointer, pt);
+    if (!g) return;
+    if (state.player.falling) {
+      // Drop started -> terminate gesture so old finger movement never jumps lens after landing!
+      releasePointer();
+      return;
+    }
+    if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.threshold) return;
+    g.moved = true;
+    if (!g.grab) return;
+    const lv = currentLevel();
+    if (!g.dragging) {
+      if (!WorldState.beginLensDrag(state, lv).ok) {
+        releasePointer();
+        return;
+      }
+      g.dragging = true;
+    }
+    const res = WorldState.updateLensDrag(state, lv, g.lensX + pt.x - g.start.x, g.lensY + pt.y - g.start.y);
+    if (res.startedFall || res.autoRestored || !state.lens.dragging) {
+      releasePointer();
+    }
+    syncUI();
+  }
+
+  function releasePointer() {
+    const g = gesture;
+    gesture = null;
+    pointer.down = false;
+    if (g && canvas.hasPointerCapture(g.id)) canvas.releasePointerCapture(g.id);
+  }
+
+  function cancelGesture(e) {
+    if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
+    if (gesture.dragging && state.lens.dragging) WorldState.cancelLensDrag(state, currentLevel());
+    releasePointer();
+    syncUI();
+    return true;
+  }
+
+  function onPointerUp(e) {
+    const g = gesture;
+    if (!g || g.id !== e.pointerId) return;
+    const end = toLogicCoords(e);
+    if (end.x !== pointer.x || end.y !== pointer.y) onPointerMove(e);
+    // onPointerMove may have already released gesture if support-loss triggered fall/restore
+    if (!gesture) {
+      syncUI();
+      return;
+    }
+    releasePointer();
+    if (state.player.falling) {
+      syncUI();
+      return;
+    }
+    const lv = currentLevel();
+    if (g.dragging) {
+      WorldState.endLensDrag(state, lv);
+    } else if (!g.moved) {
+      const { x, y } = g.start;
+      const door =
+        lv.backRoom &&
+        lv.passages?.find((d) => Math.abs(x - d.x) <= 23 && y >= d.y - 62 && y < d.y - 8);
+      if (door && !(g.socket && state.lens.inRack)) {
+        if (WorldState.findPassage(state, lv, door.id)) WorldState.usePassage(state, lv, door.id);
+        else WorldState.clickSurface(state, lv, door.x, door.y);
+      } else if (g.socket) {
+        if (state.lens.inRack) WorldState.mountLens(state, lv, g.socket.id);
+        else state.feedback.conflict = { kind: "lack_support", reason: "请先收镜回架，再点击目标插座" };
+      } else if (
+        !g.grab ||
+        state.navGraph.nodes.some((n) => x >= n.sx1 - 12 && x <= n.sx2 + 12 && y >= n.y - 54 && y <= n.y + 28) ||
+        state.navGraph.raw.some((s) => x >= s.x1 - 10 && x <= s.x2 + 10 && Math.abs(y - s.y) <= 24)
+      ) {
+        WorldState.clickSurface(state, lv, x, y);
+      }
+    }
+    syncUI();
+  }
+
+  function changeRoom() {
+    if (gesture || btnRoom.disabled || state.player.falling) return;
+    WorldState.usePassage(state, currentLevel());
+    syncUI();
+  }
+
+  function undoOrCancel() {
+    if (!cancelGesture()) WorldState.undo(state, currentLevel());
+    syncUI();
+  }
+
+  function reset() {
+    cancelGesture();
+    WorldState.restart(state, currentLevel());
+    syncUI();
+  }
+
+  async function hotReloadLevels() {
+    if (root.OA_INLINE_LEVELS) return;
+    const prevId = currentLevel().id;
+    await loadLevelsFromSource();
+    const idx = levelsData.levels.findIndex((l) => l.id === prevId);
+    buildLevelTabs();
+    selectLevel(idx >= 0 ? idx : 0);
+  }
+
+  async function init() {
+    canvas = document.getElementById("stageCanvas");
+    ctx = canvas.getContext("2d");
+    statusPill = document.getElementById("statusPill");
+    rackSlot = document.getElementById("rackSlot");
+    rackStateText = document.getElementById("rackStateText");
+    rackSockets = document.getElementById("rackSockets");
+    btnRack = document.getElementById("btnRack");
+    btnUndo = document.getElementById("btnUndo");
+    btnDebug = document.getElementById("btnDebug");
+
+    await loadLevelsFromSource();
+
+    roomPanel = document.getElementById("roomPanel");
+    roomName = document.getElementById("roomName");
+    btnRoom = document.getElementById("btnRoom");
+    btnRoom.addEventListener("click", changeRoom);
+    buildLevelTabs();
+
+    btnRack.addEventListener("click", () => {
+      if (state.player.falling) return;
+      cancelGesture();
+      WorldState.rackLens(state, currentLevel());
+      syncUI();
+    });
+    btnUndo.addEventListener("click", undoOrCancel);
+    document.getElementById("btnReset").addEventListener("click", reset);
+    document.getElementById("btnBlind").addEventListener("click", () => {
+      blind = !blind;
+      if (blind) debugOn = false;
+      syncUI();
+    });
+    btnDebug.addEventListener("click", () => {
+      debugOn = !debugOn;
+      syncUI();
+    });
+
+    canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", cancelGesture);
+    canvas.addEventListener("lostpointercapture", cancelGesture);
+    window.addEventListener("blur", cancelGesture);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelGesture();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "Escape") {
+        cancelGesture();
+      } else if (e.code === "KeyE") {
+        changeRoom();
+      } else if (e.code === "KeyZ") {
+        undoOrCancel();
+      } else if (e.code === "KeyR") {
+        reset();
+      } else if (e.code === "KeyG" && !blind) {
+        debugOn = !debugOn;
+        syncUI();
+      } else if (e.code === "KeyH") {
+        hotReloadLevels().catch(console.error);
+      }
+    });
+
+    selectLevel(levelsData.levels.findIndex(lv => lv.id === location.hash.slice(1)));
+
+    let last = performance.now();
+    let acc = 0;
+    const STEP = 1 / 60;
+
+    function frame(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      acc += dt;
+      while (acc >= STEP) {
+        const wasWalking = state.player.walking;
+        const wasFalling = state.player.falling;
+        const wasWon = state.won;
+        WorldState.step(state, currentLevel(), STEP);
+        if (wasWalking !== state.player.walking || wasFalling !== state.player.falling || state.won !== wasWon) {
+          syncUI();
+        }
+        acc -= STEP;
+      }
+
+      Renderer.render(ctx, state, currentLevel(), { debug: debugOn, pointer, blind });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  root.OA_APP_READY = true;
+  window.addEventListener("DOMContentLoaded", () => {
+    init().catch((err) => {
+      console.error(err);
+      if (statusPill) {
+        statusPill.textContent = "加载关卡失败：" + err.message;
+        clearTimeout(statusTimer);
+        statusPill.hidden = false;
+      }
+    });
+  });
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+</body>
+</html>

@@ -161,12 +161,12 @@ html, body {
 
 .status-pill {
   position: absolute;
-  bottom: 12px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(255, 255, 255, 0.94);
-  border: 1.5px solid var(--ink);
-  color: var(--ink);
+  background: #fff5f3;
+  border: 1px solid var(--danger);
+  color: var(--danger);
   padding: 5px 16px;
   border-radius: 18px;
   font-size: 13px;
@@ -176,11 +176,7 @@ html, body {
   pointer-events: none;
 }
 
-.status-pill.warn {
-  border-color: var(--danger);
-  color: var(--danger);
-  background: #fff5f3;
-}
+.status-pill[hidden] { display: none; }
 
 .side-rack {
   width: 230px;
@@ -207,7 +203,6 @@ html, body {
   padding-bottom: 8px;
 }
 
-#roomPanel small { grid-column: 1 / -1; font-size: 12px; }
 #btnRoom { background: #215979; border-color: #215979; color: white; padding-inline: 8px; }
 #btnRoom:hover:not(:disabled) { background: #124361; }
 
@@ -263,12 +258,6 @@ html, body {
   font-weight: 700;
 }
 
-.rack-hint {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ink-muted);
-}
-
 .rack-sockets {
   display: flex;
   flex-direction: column;
@@ -303,40 +292,15 @@ html, body {
   cursor: not-allowed;
 }
 
-.note-box {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-}
-
-.note-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-muted);
-  margin-bottom: 4px;
-}
-
-.note-box p {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--ink);
-}
-
 @media (max-width: 1020px) {
   .side-rack {
     width: 195px;
   }
 }
 
-.note-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 5px;
-}
-.note-header .note-label { margin: 0; }
 #btnBlind {
+  margin-top: auto;
+  align-self: flex-end;
   font: inherit;
   font-size: 12px;
   padding: 5px 8px;
@@ -346,6 +310,26 @@ html, body {
   border-radius: 4px;
 }
 #btnBlind[aria-pressed="true"] { background: var(--ink); color: white; }
+@media (min-width: 901px) and (min-height: 650px) and (orientation: landscape) {
+  .app-shell { width: min(100%, max(912px, calc((100dvh - 158px) * 16 / 9 + 28px))); justify-content: center; }
+  .desk-area { flex: 0 1 auto; flex-direction: column; }
+  .stage-box { flex: 0 1 auto; aspect-ratio: 16 / 9; background: var(--desk-bg); }
+  #stageCanvas { width: 100%; border: none; box-shadow: none; }
+  .side-rack { flex-direction: row; width: 100%; align-items: center; gap: 12px; padding: 7px 12px; }
+  .rack-slot { padding: 0; border: 0; background: transparent; gap: 8px; }
+  .rack-slot.occupied { background: var(--accent-bg); }
+  .rack-title { display: none; }
+  .rack-lens-icon { width: 38px; height: 38px; font-size: 12px; }
+  .rack-slot:not(.occupied) .rack-lens-icon { opacity: .8; }
+  .rack-sockets { flex-direction: row; flex-wrap: wrap; }
+  .socket-btn { width: auto; min-height: 34px; padding-inline: 16px; }
+  .socket-btn.mounted { opacity: 1; }
+  #btnBlind { align-self: center; margin: 0 0 0 auto; }
+  #roomPanel { border: 0; padding: 0; }
+}
+@media (max-width: 1020px) and (orientation: landscape) {
+  .brand { display: none; }
+}
 @media (max-width: 900px), (max-height: 540px) {
   .app-shell { padding: 6px; gap: 6px; height: 100dvh; }
   .brand { display: none; }
@@ -355,10 +339,13 @@ html, body {
   .desk-area { gap: 6px; }
   .side-rack { padding: 7px; gap: 6px; overflow-y: auto; }
   .rack-title, .rack-slot { display: none; }
-  .note-box { padding-top: 6px; }
-  .status-pill { bottom: 4px; padding: 3px 9px; font-size: 12px; }
+  .status-pill { top: 4px; padding: 3px 9px; font-size: 12px; }
 }
-@media (orientation: portrait) and (max-width: 1020px), (max-width: 640px) {
+@media (orientation: landscape) and (max-width: 700px) {
+  .side-rack { width: 146px; }
+  .ctrl-btn, .tab-btn { padding-inline: 4px; }
+}
+@media (orientation: portrait) and (max-width: 1020px), (max-width: 479px) {
   html, body { height: auto; overflow: auto; }
   .app-shell { height: auto; min-height: 100dvh; padding: 8px; gap: 8px; }
   .brand { display: flex; padding: 4px 0; }
@@ -369,21 +356,14 @@ html, body {
   .desk-area { flex: none; flex-direction: column; gap: 8px; }
   .stage-box { flex: none; flex-direction: column; }
   #stageCanvas { width: 100%; max-height: none; }
-  .status-pill {
-    position: static;
-    transform: none;
-    border: none;
-    border-radius: 0;
-    width: 100%;
-    max-width: 100%;
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-  }
   .side-rack { width: 100%; gap: 10px; padding: 12px; }
   .rack-title { display: block; }
   .rack-sockets { display: flex; flex-direction: row; flex-wrap: wrap; }
   .socket-btn { flex: 1 1 140px; min-height: 44px; text-align: center; }
   #btnBlind { min-height: 36px; }
+}
+@media (orientation: landscape) and (min-width: 480px) {
+  .stage-box { container-type: size; }
+  #stageCanvas { width: min(100%, calc(100cqh * 16 / 9)); max-width: 100%; }
 }
 button { touch-action: manipulation; }

@@ -7,8 +7,6 @@
       "id": "1-1",
       "chapter": "第一章 · 放大",
       "title": "1-1 矮门与断桥",
-      "noteIntro": "门太低了。试试把镜框挪到门边。",
-      "noteClear": "放大门洞能让学徒通过，放大空白也会把两岸推远。",
       "capabilities": {
         "rack": true,
         "flip": false,
@@ -39,11 +37,7 @@
         { "id": "door_lintel", "terrain": "fixed", "x": 264, "y": -500, "w": 24, "h": 916 },
         { "id": "right_floor", "terrain": "fixed", "x": 950, "y": 440, "w": 800, "h": 900 }
       ],
-      "markers": [
-        { "kind": "zone", "x1": 485, "x2": 555, "y": 440, "label": "休息区 (520)" },
-        { "kind": "label", "x": 276, "y": 404, "label": "24px 矮门" },
-        { "kind": "label", "x": 905, "y": 462, "label": "90px 断崖" }
-      ],
+      "markers": [],
       "solution": [
         { "op": "dragLens", "x": 276, "y": 440 },
         { "op": "clickWalk", "x": 520, "y": 440 },
@@ -92,12 +86,119 @@
       ]
     },
     {
+      "key": "under-bridge",
+      "id": "1-2",
+      "chapter": "第一章 · 放大",
+      "title": "1-2 桥下的门",
+      "capabilities": { "rack": true, "flip": false, "stamp": false },
+      "start": { "x": 212, "y": 242 },
+      "goal": { "x": 212, "y": 506 },
+      "initialLens": { "inRack": false, "mountId": "upper", "x": 810, "y": 242, "t": 1, "r": 212, "m": 2 },
+      "mounts": [
+        { "id": "upper", "kind": "rail", "label": "上轨", "x1": 654, "y1": 242, "x2": 810, "y2": 242, "socketX": 654, "socketY": 242, "defaultT": 1 },
+        { "id": "lower", "kind": "rail", "label": "下轨", "x1": 890, "y1": 506, "x2": 490, "y2": 506, "socketX": 890, "socketY": 506, "defaultT": 0.2 }
+      ],
+      "solids": [
+        { "id": "highway", "name": "西桥面", "terrain": "fixed", "x": -20, "y": 242, "w": 780, "h": 34 },
+        { "id": "beam", "name": "吊闸", "terrain": "fixed", "x": 696, "y": 88, "w": 64, "h": 126 },
+        { "id": "pier", "name": "西墩", "terrain": "fixed", "x": 56, "y": 276, "w": 48, "h": 230 },
+        { "id": "exit_post", "name": "门柱", "terrain": "fixed", "x": 330, "y": 276, "w": 36, "h": 230 },
+        { "id": "cap", "name": "柱头", "terrain": "fixed", "x": 308, "y": 276, "w": 80, "h": 22 },
+        { "id": "far", "name": "东桥面", "terrain": "fixed", "x": 860, "y": 242, "w": 440, "h": 34 },
+        { "id": "east", "name": "东墩", "terrain": "fixed", "x": 1092, "y": 276, "w": 56, "h": 504 },
+        { "id": "east_cap", "name": "东墩柱头", "terrain": "fixed", "x": 1070, "y": 276, "w": 100, "h": 22 },
+        { "id": "foot", "name": "西墩底座", "terrain": "fixed", "x": 40, "y": 542, "w": 80, "h": 238 },
+        { "id": "post", "name": "门柱底座", "terrain": "fixed", "x": 316, "y": 542, "w": 64, "h": 238 },
+        { "id": "bracket", "name": "廊柱", "terrain": "fixed", "x": 588, "y": 542, "w": 62, "h": 238 },
+        { "id": "dock", "name": "桥下回廊", "terrain": "fixed", "x": -20, "y": 506, "w": 720, "h": 36 },
+        { "id": "shuttle", "name": "浮板", "terrain": "platform", "x": 768, "y": 506, "w": 84, "h": 22 }
+      ],
+      "markers": [],
+      "solution": [
+        { "op": "dragLens", "x": 654, "y": 242 },
+        { "op": "clickWalk", "x": 810, "y": 242 },
+        { "op": "rackLens", "expectFall": true },
+        { "op": "mountLens", "mountId": "lower" },
+        { "op": "dragLens", "x": 890, "y": 506 },
+        { "op": "clickWalk", "x": 470, "y": 506 },
+        { "op": "dragLens", "x": 490, "y": 506 },
+        { "op": "clickWalk", "x": 212, "y": 506 }
+      ],
+      "altSolutions": [
+        {
+          "name": "半桥主动下落",
+          "steps": [
+            { "op": "dragLens", "x": 720, "y": 242 },
+            { "op": "clickWalk", "x": 810, "y": 506, "expectDrop": true },
+            { "op": "rackLens" },
+            { "op": "mountLens", "mountId": "lower" },
+            { "op": "dragLens", "x": 890, "y": 506 },
+            { "op": "clickWalk", "x": 470, "y": 506 },
+            { "op": "dragLens", "x": 490, "y": 506 },
+            { "op": "clickWalk", "x": 212, "y": 506 }
+          ]
+        },
+        {
+          "name": "过桥后从东岸登上浮板",
+          "steps": [
+            { "op": "dragLens", "x": 654, "y": 242 },
+            { "op": "clickWalk", "x": 1100, "y": 242 },
+            { "op": "rackLens" },
+            { "op": "mountLens", "mountId": "lower" },
+            { "op": "clickWalk", "x": 810, "y": 506, "expectDrop": true },
+            { "op": "dragLens", "x": 890, "y": 506 },
+            { "op": "clickWalk", "x": 470, "y": 506 },
+            { "op": "dragLens", "x": 490, "y": 506 },
+            { "op": "clickWalk", "x": 212, "y": 506 }
+          ]
+        }
+      ],
+      "antiBypassTests": [
+        {
+          "name": "从桥面点正下方的门不能穿过桥面",
+          "steps": [
+            { "op": "clickWalk", "x": 212, "y": 506 }
+          ],
+          "expectWon": false,
+          "expectMaxPlayerX": 212
+        },
+        {
+          "name": "从起点直接换到下轨不能越过吊闸",
+          "steps": [
+            { "op": "rackLens" },
+            { "op": "mountLens", "mountId": "lower" },
+            { "op": "dragLens", "x": 890, "y": 506 },
+            { "op": "clickWalk", "x": 470, "y": 506 }
+          ],
+          "expectWon": false,
+          "expectMaxPlayerX": 212
+        }
+      ],
+      "restoreTests": [
+        {
+          "name": "吊闸下收镜被拒后可调整站位，浮板反向拖到限位后可返回",
+          "steps": [
+            { "op": "dragLens", "x": 654, "y": 242 },
+            { "op": "clickWalk", "x": 748, "y": 242 },
+            { "op": "rackLens", "expectReject": true },
+            { "op": "clickWalk", "x": 810, "y": 242 },
+            { "op": "rackLens", "expectFall": true },
+            { "op": "mountLens", "mountId": "lower" },
+            { "op": "dragLens", "x": 490, "y": 506, "expectBlocked": true },
+            { "op": "dragLens", "x": 890, "y": 506 },
+            { "op": "clickWalk", "x": 470, "y": 506 },
+            { "op": "dragLens", "x": 490, "y": 506 },
+            { "op": "clickWalk", "x": 212, "y": 506 }
+          ],
+          "expectWon": true
+        }
+      ]
+    },
+    {
       "key": "boarding-lift",
       "id": "1-3",
       "chapter": "第一章 · 放大",
       "title": "1-3 登台换位",
-      "noteIntro": "试试站上镜内的平台，看看镜子和小人各往哪边走。",
-      "noteClear": "换个站位，学徒就能在镜内走得更远。",
       "capabilities": {
         "rack": true,
         "flip": false,
@@ -148,8 +249,7 @@
         { "id": "high_cliff", "terrain": "fixed", "x": 748, "y": 364, "w": 800, "h": 900 }
       ],
       "markers": [
-        { "kind": "zone", "x1": 320, "x2": 600, "y": 440, "label": "镜外中转阳台" },
-        { "kind": "crosshair", "x": 700, "y": 416, "label": "中心刻纹" }
+        { "kind": "crosshair", "x": 700, "y": 416 }
       ],
       "solution": [
         { "op": "clickWalk", "x": 230, "y": 440 },

@@ -10,48 +10,36 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">灰盒</span>
         <h1>光学学徒手札</h1>
       </div>
 
       <nav class="level-tabs" id="levelTabs" aria-label="切换关卡"></nav>
 
       <div class="actions">
-        <button class="ctrl-btn" id="btnRack" title="两步式换架：先收镜回架，再点插座装入">回架收镜</button>
-        <button class="ctrl-btn" id="btnUndo" title="撤销上一步 (Z)">撤销 (Z)</button>
-        <button class="ctrl-btn" id="btnReset" title="重开本关 (R)">重开 (R)</button>
-        <button class="ctrl-btn" id="btnDebug" title="显示光学分区、NavGraph、锚点与阻断调试层 (G)">调试层: 关 (G)</button>
+        <button class="ctrl-btn" id="btnRack">回架收镜</button>
+        <button class="ctrl-btn" id="btnUndo">撤销 (Z)</button>
+        <button class="ctrl-btn" id="btnReset">重开 (R)</button>
+        <button class="ctrl-btn" id="btnDebug">调试层: 关 (G)</button>
       </div>
     </header>
 
     <main class="desk-area">
       <div class="stage-box">
         <canvas id="stageCanvas" width="1280" height="720"></canvas>
-        <div class="status-pill" id="statusPill">点地行走；按住镜框或滑块拖动透镜，松手吸附并驻留</div>
+        <div class="status-pill" id="statusPill" role="status" hidden></div>
       </div>
 
       <aside class="side-rack" id="sideRack">
         <section id="roomPanel" hidden>
           <span id="roomName" aria-live="polite"></span>
           <button type="button" class="ctrl-btn" id="btnRoom" disabled></button>
-          <small>点蓝色门框走到门口，再点门框或按 E 换层。</small>
         </section>
         <div class="rack-title">审图台镜架</div>
         <div class="rack-slot" id="rackSlot">
           <div class="rack-lens-icon" id="rackLensIcon">2.0×</div>
           <div class="rack-state-text" id="rackStateText">使用中</div>
         </div>
-        <div class="rack-hint" id="rackHint">
-          自由手持镜：直接拖动镜框或镜柄
-        </div>
         <div class="rack-sockets" id="rackSockets"></div>
-        <div class="note-box">
-          <div class="note-header">
-            <div class="note-label">学徒手札</div>
-            <button type="button" id="btnBlind" aria-pressed="false" title="隐藏解法提示与场景数字">盲测模式</button>
-          </div>
-          <p id="noteText"></p>
-        </div>
       </aside>
     </main>
   </div>

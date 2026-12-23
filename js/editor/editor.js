@@ -80,7 +80,8 @@ function draft(data,base){
 }
 
 const drafts=templates.levels.map(lv=>draft(lv,lv));
-let tab=0,pending="",drag=null,timer,analysis;
+const requested = templates.levels.findIndex(lv => lv.id === location.hash.slice(1));
+let tab=Math.max(0,requested),pending="",drag=null,timer,analysis;
 const active=()=>drafts[tab], level=()=>active().lv;
 const scene=()=>active().room?level().backRoom:level();
 const putBack=()=>level().backRoom ||= {solids:[],markers:[]};
@@ -245,7 +246,7 @@ function shape(r,selected){
     '<text class="tag" y="'+(-o.r+35)+'" text-anchor="middle">'+(o.m===2?"×2":"×½")+'</text></g>';
   }else if(r.type==="rail"){
     const d="M"+o.x1+" "+o.y1+"L"+o.x2+" "+o.y2;
-    s='<path d="'+d+'" stroke="transparent" stroke-width="26"/><path d="'+d+'" stroke="'+(selected?ink:"#986426")+'" stroke-width="9"/><path d="'+d+'" stroke="#fffef9" stroke-width="3"/>'+dot(o.x1,o.y1,12)+dot(o.x2,o.y2,7,ink);
+    s='<path d="'+d+'" stroke="transparent" stroke-width="26"/><path d="'+d+'" stroke="'+(selected?ink:"#986426")+'" stroke-width="4" stroke-dasharray="8 6"/>'+dot(o.x1,o.y1,12)+dot(o.x2,o.y2,7,ink);
   }else if(r.type==="start"){
     s=dot(0,-38,8)+dot(3,-38,1.5,ink)+path("M-8 -30H8V-13H-8Z","#fff")+path("M-4 -13L-7 0M4 -13L7 0");
   }else if(r.type==="goal"||r.type==="passage"){
@@ -320,7 +321,7 @@ function inspect(){
   const {errors,warnings}=analysis;
   const notice=active().importNotice?'<p class="warn">'+esc(active().importNotice)+'</p>':"";
   $("checks").innerHTML=notice+errors.map(t=>'<p class="error">'+esc(t)+'</p>').join("")+warnings.map(t=>'<p class="warn">'+esc(t)+'</p>').join("")||
-    '<p class="ok">初始落脚检查通过</p><span class="small">按 P 进入试玩，验证移镜载人、主动下落与撤桥下落。</span>';
+    '<p class="ok">初始落脚检查通过</p>';
   $("status").className=errors.length?"error":(warnings.length||active().importNotice)?"warn":"";
   $("status").textContent=errors.length?"起点受阻":warnings.length?warnings.length+" 处提醒":active().importNotice?"请核对地形分类":"起点可站立";
   $("routeResult").textContent=active().route;
@@ -358,7 +359,6 @@ function properties(){
     content+='<div class="fieldGrid">'+field("r","半径",o.r)+select("m","倍率",[[2,"凸 ×2"],[.5,"凹 ×½"]],o.m)+'</div>'+select("mountId","初始镜架",mounts,o.mountId);
     if(v.mounts.length>1&&v.mounts.some(m=>m.kind==="free"&&m.id===o.mountId))content+='<button class="full" id="dropFree">移除手持镜架</button>';
     if(rail())content+=field("t","沿轨位置（0 至 1）",round(o.t||0));
-    content+='<span class="small">本版共用一面活动镜。终点门的有效门影也可通关。</span>';
   }
   if(r.type==="goal")content+=select("room","终点所在层",[[0,"前景"],[1,"后景"]],o.room||0);
   if(r.type==="passage")content+='<span class="small">同一位置双向通行，两个场景都需要地面。</span>';
@@ -577,8 +577,6 @@ function exportedLevel(){
   for(const k of ["solution","altSolutions","antiBypassTests","restoreTests","editorSourceKey"])delete v[k];
   if(d.base)v.editorSourceKey=d.base.key;
   if(!d.base||fmt(draft(d.base,d.base).lv)!==fmt(d.lv)){
-    v.noteIntro=v.backRoom?"走到蓝色层门，再点一次门或按 E 换层。":"点击路面或下层平台行走，拖动镜框移镜。";
-    v.noteClear="学徒抵达了终点。";
     v.chapter="手札 · 试玩";
   }
   return v;
