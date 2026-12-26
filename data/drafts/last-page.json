@@ -1,0 +1,76 @@
+{
+  "key": "last-page",
+  "id": "3-3-finale",
+  "chapter": "第三章 · 尺度的秘密",
+  "title": "3-3 最后一页",
+  "worldWidth": 2040,
+  "camera": {"westX":0,"eastX":760,"eastEnterX":1200,"westEnterX":1090,"pad":60},
+  "capabilities": {"rack":true,"flip":false,"stamp":false},
+  "lensOptions": [
+    2,
+    0.5
+  ],
+  "start": {"x":1280,"y":150},
+  "goal": {"x":194,"y":296,"room":0},
+  "initialLens": {"inRack":false,"x":1840,"y":210,"r":200,"m":2,"mountId":"free"},
+  "mounts": [
+    {"id":"free","kind":"free","defaultX":1840,"defaultY":210}
+  ],
+  "passages": [
+    {"id":"A","x":1700,"y":150},
+    {"id":"B","x":640,"y":360}
+  ],
+  "solids": [
+    {"id":"balcony","terrain":"fixed","x":70,"y":296,"w":226,"h":22},
+    {"id":"court","terrain":"fixed","x":320,"y":360,"w":280,"h":22},
+    {"id":"arch","terrain":"fixed","x":600,"y":162,"w":136,"h":168},
+    {"id":"roof","terrain":"fixed","x":30,"y":140,"w":800,"h":22},
+    {"id":"plinth","terrain":"fixed","x":320,"y":430,"w":440,"h":22},
+    {"id":"spine","terrain":"fixed","x":980,"y":-20,"w":140,"h":760},
+    {"id":"veranda","terrain":"fixed","x":1120,"y":150,"w":350,"h":18},
+    {"id":"apron","terrain":"fixed","x":1460,"y":210,"w":580,"h":16},
+    {"id":"landing","x":600,"y":360,"w":160,"h":22,"terrain":"fixed"},
+    {"id":"westPier","x":344,"y":452,"w":32,"h":288,"terrain":"fixed"},
+    {"id":"eastPier","x":624,"y":452,"w":32,"h":288,"terrain":"fixed"},
+    {"id":"stem","x":472,"y":452,"w":56,"h":288,"terrain":"fixed"},
+    {"id":"tower","x":104,"y":318,"w":44,"h":42,"terrain":"fixed"},
+    {"id":"railpost","x":1920,"y":226,"w":36,"h":514,"terrain":"fixed"},
+    {"id":"lintel","x":1496,"y":52,"w":168,"h":92,"terrain":"fixed"},
+    {"id":"top","x":1120,"y":36,"w":920,"h":16,"terrain":"fixed"},
+    {"id":"lintelTop","terrain":"fixed","x":548,"y":34,"w":32,"h":106},
+    {"id":"roofEast","terrain":"fixed","x":890,"y":140,"w":90,"h":22},
+    {"id":"west","terrain":"fixed","x":30,"y":360,"w":230,"h":22},
+    {"id":"base","terrain":"fixed","x":104,"y":382,"w":44,"h":358}
+  ],
+  "backRoom": {
+    "solids": [
+      {"id":"ark","terrain":"platform","x":1400,"y":210,"w":260,"h":34},
+      {"id":"gallery","terrain":"fixed","x":380,"y":430,"w":900,"h":22},
+      {"id":"echo","terrain":"fixed","x":340,"y":360,"w":220,"h":18},
+      {"id":"westStrut","terrain":"fixed","x":404,"y":452,"w":32,"h":288},
+      {"id":"quay","terrain":"fixed","x":1172,"y":452,"w":48,"h":288}
+    ],
+    "markers": []
+  },
+  "markers": [],
+  "solution": [
+    {"op":"dragLens","x":1580,"y":270},
+    {"op":"clickWalk","x":1700,"y":150},
+    {"op":"usePassage","passageId":"A"},
+    {"op":"clickWalk","x":1500,"y":150},
+    {"op":"rackLens","expectDrop":true},
+    {"op":"mountLens","mountId":"free","m":0.5,"x":1540,"y":210},
+    {"op":"dragLens","x":1110,"y":210},
+    {"op":"clickWalk","x":1210,"y":430,"expectDrop":true},
+    {"op":"rackLens"},
+    {"op":"clickWalk","x":1020,"y":430},
+    {"op":"clickWalk","x":640,"y":430},
+    {"op":"mountLens","mountId":"free","m":2,"x":640,"y":430},
+    {"op":"dragLens","x":640,"y":500},
+    {"op":"usePassage","passageId":"B"},
+    {"op":"clickWalk","x":520,"y":360},
+    {"op":"rackLens"},
+    {"op":"mountLens","mountId":"free","m":2,"x":194,"y":232},
+    {"op":"clickWalk","x":194,"y":360}
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "key": "paper-reverse",
+  "id": "3-2-paper",
+  "chapter": "第三章 · 尺度的秘密",
+  "title": "3-2 纸的背面",
+  "worldWidth": 2030,
+  "camera": { "westX": 0, "eastX": 750, "eastEnterX": 1160, "westEnterX": 1100, "pad": 56 },
+  "lensOptions": [2, 0.5],
+  "start": { "x": 835, "y": 190 },
+  "goal": { "x": 120, "y": 395, "room": 0 },
+  "initialLens": { "x": 1060, "y": 407, "r": 200, "m": 2, "mountId": "free" },
+  "mounts": [{ "id": "free", "kind": "free", "defaultX": 1060, "defaultY": 407 }],
+  "passages": [
+    { "id": "A", "x": 1740, "y": 190 },
+    { "id": "B", "x": 500, "y": 315 }
+  ],
+  "solids": [
+    { "id": "short", "terrain": "fixed", "x": 214, "y": 190, "w": 232, "h": 20 },
+    { "id": "tip", "terrain": "fixed", "x": 374, "y": 210, "w": 72, "h": 38 },
+    { "id": "post", "terrain": "fixed", "x": 252, "y": 210, "w": 22, "h": 185 },
+    { "id": "porch", "terrain": "fixed", "x": 250, "y": 435, "w": 380, "h": 22 },
+    { "id": "stoop", "terrain": "fixed", "x": 0, "y": 395, "w": 278, "h": 40 },
+    { "id": "spine", "terrain": "fixed", "x": 640, "y": -20, "w": 134, "h": 780 },
+    { "id": "start", "terrain": "fixed", "x": 790, "y": 190, "w": 110, "h": 22 },
+    { "id": "gateA", "terrain": "fixed", "x": 960, "y": 190, "w": 1000, "h": 22 }
+  ],
+  "backRoom": {
+    "solids": [
+      { "id": "gallery", "terrain": "fixed", "x": 210, "y": 190, "w": 1750, "h": 22 },
+      { "id": "stop", "terrain": "fixed", "x": 1720, "y": 35, "w": 40, "h": 155 },
+      { "id": "ledge", "terrain": "fixed", "x": 580, "y": 315, "w": 830, "h": 22 }
+    ],
+    "markers": []
+  },
+  "markers": [],
+  "solution": [
+    { "op": "dragLens", "x": 1080, "y": 190 },
+    { "op": "clickWalk", "x": 1190, "y": 190 },
+    { "op": "clickWalk", "x": 1740, "y": 190 },
+    { "op": "rackLens" },
+    { "op": "mountLens", "mountId": "free", "m": 2, "x": 1590, "y": 190 },
+    { "op": "usePassage", "passageId": "A" },
+    { "op": "clickWalk", "x": 1340, "y": 190 },
+    { "op": "rackLens" },
+    { "op": "mountLens", "mountId": "free", "m": 2, "x": 1030, "y": 315 },
+    { "op": "clickWalk", "x": 1020, "y": 315, "expectDrop": true },
+    { "op": "rackLens" },
+    { "op": "mountLens", "mountId": "free", "m": 0.5, "x": 500, "y": 440 },
+    { "op": "clickWalk", "x": 500, "y": 315 },
+    { "op": "dragLens", "x": 590, "y": 440 },
+    { "op": "usePassage", "passageId": "B" },
+    { "op": "rackLens", "expectDrop": true },
+    { "op": "mountLens", "mountId": "free", "m": 2, "x": 390, "y": 435 },
+    { "op": "dragLens", "x": 390, "y": 475 },
+    { "op": "clickWalk", "x": 120, "y": 395 }
+  ]
+}

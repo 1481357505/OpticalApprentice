@@ -56,7 +56,7 @@
     const tsCircle = Optics.getTransformedStampCircle(lens, stamp);
 
     const raw = [];
-    const screenSpan = [0, Optics.LOGIC_W];
+    const screenSpan = [0, Optics.getWorldWidth(level)];
 
     for (let i = 0; i < solids.length; i++) {
       const r = solids[i];
@@ -234,7 +234,7 @@
    * and exact 46px clearance succeed cleanly.
    */
   function bodyBoxClearAt(px, py, state, level) {
-    if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.LOGIC_W + 1e-6) return false;
+    if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.getWorldWidth(level) + 1e-6) return false;
     const xLo = px - HALF_FOOT + 1e-3;
     const xHi = px + HALF_FOOT - 1e-3;
     const N = 36;
@@ -579,11 +579,12 @@
    * - Falling past canvas bottom (y > LOGIC_H) fails.
    */
   function traceVerticalDrop(graph, state, level, dropX, startY) {
-    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > Optics.LOGIC_W + 1e-5) {
+    const worldW = Optics.getWorldWidth(level);
+    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > worldW + 1e-5) {
       return {
         ok: false,
         kind: "out_of_bounds",
-        hazardPoint: { x: Math.max(8, Math.min(Optics.LOGIC_W - 8, dropX)), y: startY },
+        hazardPoint: { x: Math.max(8, Math.min(worldW - 8, dropX)), y: startY },
         reason: "迈出位置超出画布边界"
       };
     }
@@ -638,6 +639,53 @@
     }
 
     if (!landNode || !bodyBoxClearAt(dropX, landNode.y, state, level)) {
+      const rawAtHit = hasRawFootTreadAt(graph, dropX, firstHitY, 2.0);
+      if (rawAtHit) {
+        return {
+          ok: false,
+          kind: "low_ceiling",
+          hazardPoint: { x: dropX, y: rawAtHit.y - 24 },
+          reason: "落点上方净空不足或受墙体阻挡"
+        };
+      }
+
+      // Partial edge graze (< 16px foot width at firstHitY):
+      // Distinguish an intermediate baffle obstructing a valid lower platform ("obstructed_shaft")
+      // from overhanging a platform brink with only empty abyss beneath ("insufficient_edge" -> lack_support).
+      const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
+      const hasLowerFullTread =
+        graph.nodes.some(
+          (n) => n.y > firstHitY + 1.5 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4
+        ) ||
+        treads.some(
+          (tr) =>
+            tr.y > firstHitY + 1.5 &&
+            dropX >= tr.x1 + HALF_FOOT - 1e-4 &&
+            dropX <= tr.x2 - HALF_FOOT + 1e-4
+        );
+
+      if (!hasLowerFullTread) {
+        let brinkX = firstHitX;
+        let bestBrinkDist = Infinity;
+        for (const tr of treads) {
+          if (Math.abs(tr.y - firstHitY) <= 2.0) {
+            for (const ex of [tr.x1, tr.x2]) {
+              const d = Math.abs(ex - dropX);
+              if (d < bestBrinkDist) {
+                bestBrinkDist = d;
+                brinkX = ex;
+              }
+            }
+          }
+        }
+        return {
+          ok: false,
+          kind: "insufficient_edge",
+          hazardPoint: { x: brinkX, y: firstHitY },
+          reason: "下方平台边缘不足双脚宽度，外侧悬空"
+        };
+      }
+
       return {
         ok: false,
         kind: "obstructed_shaft",
@@ -724,7 +772,7 @@
    */
   function computeSingleDropPreview(graph, state, level, startNode, startX) {
     if (!graph || !startNode) {
-      return { walkNodes: [], floors: [], links: [], options: [], firstFailure: null };
+      return { walkNodes: [], floors: [], links: [], options: [], failedEdges: [], firstFailure: null };
     }
     const { dist, prev, enterX } = computeDijkstra(graph, startNode.id, startX);
     const walkNodes = [];
@@ -740,6 +788,7 @@
     const dropNodeIds = new Set();
     const links = [];
     const options = [];
+    const failedEdges = [];
     let firstFailure = null;
     const postWalkCache = new Map();
 
@@ -775,6 +824,17 @@
 
         const dropRes = traceVerticalDrop(graph, state, level, dropX, uNode.y);
         if (!dropRes.ok) {
+          failedEdges.push({
+            upperNodeId: uNode.id,
+            upperY: uNode.y,
+            edgeX: side.edgeX,
+            standEdgeX: side.standEdgeX,
+            dir: side.dir,
+            dropX,
+            kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
+            hazardPoint: dropRes.hazardPoint,
+            reason: dropRes.reason
+          });
           if (!firstFailure) {
             firstFailure = {
               x: dropRes.hazardPoint.x,
@@ -814,6 +874,7 @@
           upperY: uNode.y,
           edgeX: side.edgeX,
           standEdgeX: side.standEdgeX,
+          dir: side.dir,
           dropX,
           landNodeId: dropRes.landNode.id,
           landY: dropRes.landY,
@@ -828,7 +889,7 @@
       return { x1: n.fx1, x2: n.fx2, y: n.y };
     });
 
-    return { dist, prev, enterX, walkNodes, floors, links, options, firstFailure };
+    return { dist, prev, enterX, walkNodes, floors, links, options, failedEdges, firstFailure };
   }
 
   /**
@@ -972,8 +1033,108 @@
       }
 
       // If target is strictly below ALL reachable platforms and no drop route exists,
-      // stay in current safe position and point feedback at actual obstruction!
+      // walk to the nearest open edge facing the target and emit a persistent vertical
+      // dashed drop-fail cue showing exactly why it cannot drop cleanly.
       if (targetNode.y > maxReachableY + FLAT_TOL) {
+        const edgeCandidates = [];
+        for (const fe of search.failedEdges || []) {
+          if (fe.upperY >= targetNode.y - FLAT_TOL) continue;
+          const towardBonus = (destX - fe.edgeX) * fe.dir >= 0 ? 0 : 120;
+          edgeCandidates.push({
+            upperNodeId: fe.upperNodeId,
+            upperY: fe.upperY,
+            edgeX: fe.edgeX,
+            standEdgeX: fe.standEdgeX,
+            dropX: fe.dropX,
+            endY:
+              fe.kind === "gap"
+                ? Math.min(Optics.LOGIC_H - 16, targetNode.y)
+                : Math.min(Optics.LOGIC_H - 16, fe.hazardPoint ? fe.hazardPoint.y : targetNode.y),
+            kind: fe.kind,
+            reason: fe.reason,
+            score: Math.abs(fe.edgeX - destX) + towardBonus
+          });
+        }
+        for (const opt of search.options) {
+          if (targetNode.y <= opt.upperY + FLAT_TOL) continue;
+          if (opt.postWalk.dist[targetNode.id] !== Infinity) continue;
+          const towardBonus = (destX - opt.edgeX) * (opt.dir || (opt.dropX >= opt.edgeX ? 1 : -1)) >= 0 ? 0 : 120;
+          edgeCandidates.push({
+            upperNodeId: opt.upperNodeId,
+            upperY: opt.upperY,
+            edgeX: opt.edgeX,
+            standEdgeX: opt.standEdgeX,
+            dropX: opt.dropX,
+            endY: opt.landY,
+            kind: "obstructed_drop",
+            reason: "落点与所点下层平台未连通",
+            score: Math.hypot(opt.dropX - destX, opt.landY - targetNode.y) + towardBonus
+          });
+        }
+
+        if (edgeCandidates.length > 0) {
+          edgeCandidates.sort((a, b) => a.score - b.score);
+          const pick = edgeCandidates[0];
+          const movesCloser = Math.abs(pick.edgeX - destX) < Math.abs(px - destX) - 1e-3;
+          const alreadyNearEdge = Math.abs(pick.edgeX - px) <= 64;
+          if (!movesCloser && !alreadyNearEdge) {
+            const marker = bestFailure || {
+              x: tx,
+              y: targetNode.y,
+              kind: "obstructed_drop",
+              reason: "无法落到该下层平台（边缘或下落通道受阻）"
+            };
+            return {
+              ok: true,
+              reachable: false,
+              activeDrop: false,
+              stayedInPlace: true,
+              waypoints: [],
+              destX: px,
+              destY: py,
+              blockedMarker: marker,
+              dropCue: null,
+              dropFailCue: null
+            };
+          }
+          const upperWps = reconstructWaypoints(
+            graph,
+            startNode.id,
+            px,
+            pick.upperNodeId,
+            pick.standEdgeX,
+            prev,
+            false
+          );
+          const moved =
+            upperWps.length > 1 ||
+            (upperWps.length === 1 && Math.hypot(upperWps[0].x - px, upperWps[0].y - py) > 0.5);
+          return {
+            ok: true,
+            reachable: false,
+            activeDrop: false,
+            stayedInPlace: !moved,
+            waypoints: moved ? upperWps : [],
+            destX: pick.standEdgeX,
+            destY: pick.upperY,
+            blockedMarker: {
+              x: pick.dropX,
+              y: pick.endY,
+              kind: pick.kind,
+              reason: pick.reason
+            },
+            dropCue: null,
+            dropFailCue: {
+              edgeX: pick.edgeX,
+              upperY: pick.upperY,
+              dropX: pick.dropX,
+              endY: pick.endY,
+              kind: pick.kind,
+              reason: pick.reason
+            }
+          };
+        }
+
         const marker = bestFailure || {
           x: tx,
           y: targetNode.y,
@@ -989,7 +1150,8 @@
           destX: px,
           destY: py,
           blockedMarker: marker,
-          dropCue: null
+          dropCue: null,
+          dropFailCue: null
         };
       }
     }

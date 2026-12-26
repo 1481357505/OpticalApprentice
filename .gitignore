@@ -5,3 +5,15 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.log
+
+# Raw audio masters & audition drafts (runtime uses compressed assets/audio/*.mp3)
+assets/audio/*.wav
+assets/audio/source/
+音乐试听/
+
+# Large generated offline bundles (rebuild locally via `node tools/build-standalone.js`)
+dist/*.html
+!dist/editor.html
+
+# Internal AI prompt drafts
+docs/*Gemini*.md

@@ -7,8 +7,63 @@ const read = name => fs.readFileSync(path.join(root, name), "utf8");
 const encode = value => JSON.stringify(value).replace(/</g, "\\u003c");
 const out = path.join(root, "dist");
 const data = JSON.parse(read("data/levels.json"));
+const firstSightDraft = JSON.parse(read("data/drafts/first-sight.json"));
+const againstDraft = JSON.parse(read("data/drafts/against-the-lens.json"));
+const towerDraft = JSON.parse(read("data/drafts/tower-vanishing-floor.json"));
+const secondStoneDraft = JSON.parse(read("data/drafts/second-stone.json"));
+const bridgeDraft = JSON.parse(read("data/drafts/long-bridge-underpass.json"));
+const doorDraft = JSON.parse(read("data/drafts/door-once-passed.json"));
+const liftDraft = JSON.parse(read("data/drafts/halfway-lift.json"));
+const paperDraft = JSON.parse(read("data/drafts/paper-reverse.json"));
+const lastPageDraft = JSON.parse(read("data/drafts/last-page.json"));
+const firstSightData = { version: data.version, canvas: data.canvas, levels: [firstSightDraft] };
+const againstData = { version: data.version, canvas: data.canvas, levels: [againstDraft] };
+const towerData = { version: data.version, canvas: data.canvas, levels: [towerDraft] };
+const secondStoneData = { version: data.version, canvas: data.canvas, levels: [secondStoneDraft] };
+const bridgeData = { version: data.version, canvas: data.canvas, levels: [bridgeDraft] };
+const doorData = { version: data.version, canvas: data.canvas, levels: [doorDraft] };
+const liftData = { version: data.version, canvas: data.canvas, levels: [liftDraft] };
+const paperData = { version: data.version, canvas: data.canvas, levels: [paperDraft] };
+const lastPageData = { version: data.version, canvas: data.canvas, levels: [lastPageDraft] };
+const allEightDrafts = [
+  firstSightDraft,
+  againstDraft,
+  towerDraft,
+  secondStoneDraft,
+  bridgeDraft,
+  doorDraft,
+  liftDraft,
+  paperDraft
+];
+const allNineDrafts = [...allEightDrafts, lastPageDraft];
+const allEightData = { version: data.version, canvas: data.canvas, levels: allEightDrafts };
+const allNineData = { version: data.version, canvas: data.canvas, levels: allNineDrafts };
+const editorData = { version: data.version, canvas: data.canvas, levels: [...data.levels, ...allNineDrafts] };
 const slot = "__OA_LEVEL_DATA__";
+const audioSlot = "__OA_AUDIO_DATA__";
 const core = ["js/core/optics.js", "js/core/nav-graph.js", "js/core/world-state.js"];
+
+// Embed MP3 assets directly as base64 so file:// offline builds never fetch local files.
+// WAV and source directories stay strictly outside bundled HTML.
+const chapterMp3Base64 = {
+  1: fs.readFileSync(path.join(root, "assets/audio/chapter-01-piano.mp3")).toString("base64"),
+  2: fs.readFileSync(path.join(root, "assets/audio/chapter-02-acoustic.mp3")).toString("base64"),
+  3: fs.readFileSync(path.join(root, "assets/audio/chapter-03-ambient.mp3")).toString("base64")
+};
+function pickChapterAudio(levels) {
+  const outAudio = {};
+  for (const lv of levels || []) {
+    const m = typeof lv.id === "string" ? lv.id.match(/^([1-3])-/) : null;
+    let ch = m ? Number(m[1]) : 0;
+    if (!ch && typeof lv.chapter === "string") {
+      if (lv.chapter.startsWith("第一章")) ch = 1;
+      else if (lv.chapter.startsWith("第二章")) ch = 2;
+      else if (lv.chapter.startsWith("第三章")) ch = 3;
+    }
+    if (ch && chapterMp3Base64[ch]) outAudio[ch] = chapterMp3Base64[ch];
+  }
+  return outAudio;
+}
 
 function inline(template, tag, code) {
   if (!template.includes(tag)) throw Error("Missing build tag " + tag);
@@ -21,18 +76,59 @@ function style(name) {
   return "<style>\n" + read(name) + "\n</style>";
 }
 let game = inline(read("index.html"), '<link rel="stylesheet" href="css/style.css" />', style("css/style.css"));
-for (const file of [...core, "js/client/renderer.js", "js/client/main.js"]) {
-  const setup = file === core[0] ? "<script>window.OA_INLINE_LEVELS = " + slot + ";</script>\n" : "";
+for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/main.js"]) {
+  const setup = file === core[0]
+    ? "<script>window.OA_INLINE_LEVELS = " + slot + ";" + audioSlot + "</script>\n"
+    : "";
   game = inline(game, '<script src="' + file + '"></script>', setup + script(file));
 }
-const release = inline(game, slot, encode(data));
+function buildPlayable(htmlBase, payload) {
+  const audioMap = pickChapterAudio(payload.levels);
+  const audioCode = Object.keys(audioMap).length
+    ? "window.OA_INLINE_AUDIO=" + encode(audioMap) + ";"
+    : "";
+  return inline(inline(htmlBase, slot, encode(payload)), audioSlot, audioCode);
+}
+const release = buildPlayable(game, data);
+const firstSightRelease = buildPlayable(game, firstSightData);
+const againstRelease = buildPlayable(game, againstData);
+const towerRelease = buildPlayable(game, towerData);
+const secondStoneRelease = buildPlayable(game, secondStoneData);
+const bridgeRelease = buildPlayable(game, bridgeData);
+const doorRelease = buildPlayable(game, doorData);
+const liftRelease = buildPlayable(game, liftData);
+const paperRelease = buildPlayable(game, paperData);
+const lastPageRelease = buildPlayable(game, lastPageData);
+const allEightRelease = buildPlayable(
+  game.replace("<title>光学学徒手札 · 关卡试玩</title>", "<title>光学学徒手札 · 八关合集</title>"),
+  allEightData
+);
+const allNineRelease = buildPlayable(
+  game.replace("<title>光学学徒手札 · 关卡试玩</title>", "<title>光学学徒手札 · 九关合集</title>"),
+  allNineData
+);
+const editorGame = inline(game, audioSlot, "");
 const editor = inline(inline(read("js/editor/shell.html"), "<!-- styles -->", style("css/editor.css")),
   "<!-- scripts -->", [
-    "<script>window.OA_TEMPLATES=" + encode(data) + ";window.OA_GAME=" + encode(game) + ";</script>",
+    "<script>window.OA_TEMPLATES=" + encode(editorData) + ";window.OA_GAME=" + encode(editorGame) + ";</script>",
     ...[...core,"js/editor/checks.js","js/editor/editor.js"].map(script)
   ].join("\n"));
 fs.mkdirSync(out, { recursive: true });
-for (const [name, html] of [["optical-apprentice-batch1.html",release],["editor.html",editor]]) {
+for (const [name, html] of [
+  ["optical-apprentice-batch1.html", release],
+  ["1-1-初见.html", firstSightRelease],
+  ["1-2-逆行.html", againstRelease],
+  ["1-3-消失的楼层.html", towerRelease],
+  ["2-1-第二块石头.html", secondStoneRelease],
+  ["2-2-长桥的下半生.html", bridgeRelease],
+  ["2-3-门曾经来过.html", doorRelease],
+  ["3-1-半程升降台.html", liftRelease],
+  ["3-2-纸的背面.html", paperRelease],
+  ["3-3-最后一页.html", lastPageRelease],
+  ["光学学徒手札-八关合集.html", allEightRelease],
+  ["光学学徒手札-九关合集.html", allNineRelease],
+  ["editor.html", editor]
+]) {
   fs.writeFileSync(path.join(out,name), html, "utf8");
   console.log("BUNDLED_OK",name,Buffer.byteLength(html,"utf8"));
 }

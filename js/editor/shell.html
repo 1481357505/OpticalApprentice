@@ -37,15 +37,24 @@
         <option value="1">逐像素</option><option value="5">网格 5</option><option value="10" selected>网格 10</option><option value="20">网格 20</option>
       </select>
     </div>
+    <div id="wideBar" hidden>
+      <span class="wideLabel">横向视口</span>
+      <input id="panX" type="range" min="0" max="1280" step="10" value="0" aria-label="横向平移画布" />
+      <span id="panReadout">0–1280</span>
+      <button type="button" id="panLeft">左</button>
+      <button type="button" id="panMid">中</button>
+      <button type="button" id="panRight">右</button>
+      <button type="button" id="panAll" aria-pressed="false">全图</button>
+    </div>
     <div class="paper">
       <div class="sheet">
-        <div class="caption"><span id="roomTitle">前景 · 原始布局</span><span>1280 × 720</span></div>
+        <div class="caption"><span id="roomTitle">前景 · 原始布局</span><span id="canvasSize">1280 × 720</span></div>
         <svg id="board" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="关卡画布，直接拖动模块进行编辑">
           <defs>
             <pattern id="squares" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#deddd5" stroke-width="1.2"/></pattern>
             <pattern id="hatch" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 13L13 0" stroke="#78786e" stroke-opacity=".38" stroke-width="1.4"/></pattern>
           </defs>
-          <rect width="1280" height="720" fill="url(#squares)"/>
+          <rect id="gridBg" width="1280" height="720" fill="url(#squares)"/>
           <g id="drawing"></g><g id="ghostObject"></g>
         </svg>
         <div class="caption"><span id="tip">拖动摆放 · 拖方点缩放</span><span id="xy">X —　Y —</span></div>
@@ -56,6 +65,7 @@
   <aside class="right">
     <h2>关卡设置</h2>
     <label class="field">名称<input id="title" maxlength="50" autocomplete="off"></label>
+    <label class="field">世界宽度<input id="worldWidth" type="number" min="1280" max="4096" step="10" value="1280"></label>
     <div class="saveState" id="saveState"></div>
     <h2 class="divider">对象属性</h2>
     <div id="properties"></div>

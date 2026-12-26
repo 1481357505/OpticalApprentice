@@ -82,9 +82,42 @@ function draft(data,base){
 const drafts=templates.levels.map(lv=>draft(lv,lv));
 const requested = templates.levels.findIndex(lv => lv.id === location.hash.slice(1));
 let tab=Math.max(0,requested),pending="",drag=null,timer,analysis;
+let viewX=0,fitAll=false;
 const active=()=>drafts[tab], level=()=>active().lv;
 const scene=()=>active().room?level().backRoom:level();
 const putBack=()=>level().backRoom ||= {solids:[],markers:[]};
+const worldW=()=>Optics.getWorldWidth(level());
+const viewW=()=>fitAll?worldW():Math.min(Optics.LOGIC_W,worldW());
+const maxViewX=()=>Math.max(0,worldW()-Optics.LOGIC_W);
+function syncView(){
+  const ww=worldW();
+  const wide=ww>Optics.LOGIC_W;
+  if(!wide){fitAll=false;viewX=0}
+  else viewX=clamp(viewX,0,ww-Optics.LOGIC_W);
+  const vx=fitAll?0:viewX;
+  const vw=viewW();
+  svg.setAttribute("viewBox",`${vx} 0 ${vw} 720`);
+  svg.style.aspectRatio=`${vw} / 720`;
+  $("gridBg").setAttribute("width",String(ww));
+  $("canvasSize").textContent=`${ww} × 720`;
+  $("wideBar").hidden=!wide;
+  document.querySelector(".sheet").classList.toggle("fit-wide",fitAll);
+  if(wide){
+    $("panX").max=String(ww-Optics.LOGIC_W);
+    $("panX").value=String(Math.round(viewX));
+    $("panX").disabled=fitAll;
+    $("panReadout").textContent=fitAll?`全图 ${ww}`:`${Math.round(vx)}–${Math.round(vx+vw)}`;
+    $("panAll").setAttribute("aria-pressed",String(fitAll));
+  }
+}
+function ensureVisible(r){
+  if(!r||!r.obj||fitAll||worldW()<=Optics.LOGIC_W)return;
+  const o=r.obj;
+  const cx=r.type==="rail"||(r.type==="mark"&&o.kind==="zone")?(o.x1+o.x2)/2:(o.x+(o.w||0)/2);
+  if(cx<viewX+60||cx>viewX+Optics.LOGIC_W-60){
+    viewX=clamp(cx-Optics.LOGIC_W/2,0,maxViewX());
+  }
+}
 function note(msg){$("toast").hidden=false;$("toast").textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,3800)}
 
 function solidType(o){
@@ -92,6 +125,7 @@ function solidType(o){
   return o.h>o.w*2?"wall":"ground";
 }
 function terrainTag(o){
+  if(o.nonWalkable)return "[桁架]";
   return Optics.resolveSolidTerrain(o)==="platform"?"[平台]":"[固定]";
 }
 
@@ -153,8 +187,8 @@ function history(from,to){
 function changeRoom(room){
   active().room=room;active().sel="";pending="";render();
 }
-function setTab(i){tab=i;pending="";render();$("objects").scrollTop=0}
-function choose(id){active().sel=id;pending="";render()}
+function setTab(i){tab=i;pending="";viewX=0;fitAll=false;render();$("objects").scrollTop=0}
+function choose(id){active().sel=id;pending="";ensureVisible(current());render()}
 function append(type,p){
   const v=level();
   if(active().room&&["ground","platform","wall","mark","goal"].includes(type))putBack();
@@ -183,7 +217,7 @@ function append(type,p){
     attach(v.mounts.find(m=>m.kind==="free")?.id);
   }else if(type==="rail"){
     id="r"+v.mounts.length;
-    const x=clamp(p.x-100,0,1080);
+    const x=clamp(p.x-100,0,Math.max(0,worldW()-200));
     const m={id:unique("rail"),kind:"rail",label:"导轨 "+(v.mounts.filter(t=>t.kind==="rail").length+1),x1:x,x2:x+200,y1:p.y,y2:p.y,socketX:x,socketY:p.y,defaultT:0};
     v.mounts.push(m);attach(m.id);
   }else if(type==="mark"){
@@ -210,7 +244,7 @@ function duplicate(){
     if(r.type==="rail")o.label+=" 副本";
     else if(r.type==="mark")o.label=(r.caption+" 副本").slice(0,60);
     else o.name=(r.caption+" 副本").slice(0,60);
-    const delta=(o.x??o.x1)>1150?-30:30;
+    const delta=(o.x??o.x1)>worldW()-130?-30:30;
     if(r.type==="rail"||(r.type==="mark"&&o.kind==="zone")){o.x1+=delta;o.x2+=delta;if(r.type==="rail"&&o.socketX!==undefined)o.socketX+=delta}
     else o.x+=delta;
     if(r.type==="rail"){o.y1-=30;o.y2-=30;if(o.socketY!==undefined)o.socketY-=30}
@@ -229,7 +263,15 @@ function shape(r,selected){
   const path=(d,fill="none")=>'<path d="'+d+'" fill="'+fill+'"'+line+'/>';
   let s="";
   if(solid(r)){
-    if(isPlat){
+    if(o.nonWalkable){
+      const step=Math.max(12,Math.min(24,Math.round(o.h*1.35)));
+      let diag="";
+      for(let bx=0;bx<o.w-1;bx+=step){
+        const nx=Math.min(o.w,bx+step);
+        diag+="M"+bx+" 0L"+nx+" "+o.h+"M"+nx+" 0L"+bx+" "+o.h;
+      }
+      s='<g transform="translate('+o.x+' '+o.y+')"><rect width="'+o.w+'" height="'+o.h+'" fill="'+(selected?"rgba(220,238,229,0.55)":"rgba(255,253,248,0.12)")+'"'+line+'/><path d="'+diag+'" stroke="'+ink+'" stroke-width="1.2" opacity=".78" pointer-events="none"/></g>';
+    }else if(isPlat){
       const cap=Math.min(5,o.w*0.16);
       let ticks="";
       for(let tx=12;tx<=o.w-10;tx+=20)ticks+="M"+tx+" 0V"+Math.min(7,o.h*0.45);
@@ -266,10 +308,10 @@ function shape(r,selected){
 }
 function outline(r){
   if(!r)return "";
-  const o=r.obj;
+  const o=r.obj,ww=worldW();
   let pts=[],box="",x=o.x,y=o.y;
   if(solid(r)){
-    const x2=x+o.w,y2=y+o.h, xm=clamp((x+x2)/2,15,1265),ym=clamp((y+y2)/2,15,705);
+    const x2=x+o.w,y2=y+o.h, xm=clamp((x+x2)/2,15,ww-15),ym=clamp((y+y2)/2,15,705);
     pts=[["nw",x,y],["ne",x2,y],["sw",x,y2],["se",x2,y2],["n",xm,y],["s",xm,y2],["e",x2,ym],["w",x,ym]];
     if(o.w<65)pts=pts.filter(([p])=>!["n","s"].includes(p));
     if(o.h<38)pts=pts.filter(([p])=>!["w","e"].includes(p));
@@ -287,7 +329,7 @@ function outline(r){
   }
   const tag=r.caption.slice(0,18)+(solid(r)?" "+terrainTag(o)+" · "+o.w+" × "+o.h:"");
   return box+pts.map(([k,a,b])=>'<rect class="handle" data-handle="'+k+'" data-object="'+r.id+'" x="'+(a-9)+'" y="'+(b-9)+'" width="18" height="18" rx="2"/>').join("")+
-    '<text class="tag" x="'+clamp(x+12,15,960)+'" y="'+clamp(y-20,28,695)+'">'+esc(tag)+'</text>';
+    '<text class="tag" x="'+clamp(x+12,15,Math.max(15,ww-320))+'" y="'+clamp(y-20,28,695)+'">'+esc(tag)+'</text>';
 }
 function paint(){
   const d=active(),v=level(),rs=records(),r=current();
@@ -349,7 +391,11 @@ function properties(){
       ["fixed","固定地形（岸 / 长廊 / 墙梁 · 人留原地）"],
       ["platform","独立平台（浮石 / 升降台 · 人随板走）"]
     ],curTerrain);
-    content+='<span class="small">'+(curTerrain==="platform"?"移镜时学徒跟随此板上的同一点移动；接岸后走上岸才留在岸上。":"移镜扫过时，只要仍有足宽与净空支撑，学徒保持水平位置不变。")+'</span>';
+    content+=select("nonWalkable","结构属性",[
+      ["false","常规可站立实体"],
+      ["true","镂空桁架 / 不可站立阻挡（nonWalkable）"]
+    ],String(!!o.nonWalkable));
+    content+='<span class="small">'+(o.nonWalkable?"作为镂空拉杆/桁架阻挡穿越与下落，顶部不可站立。":curTerrain==="platform"?"移镜时学徒跟随此板上的同一点移动；接岸后走上岸才留在岸上。":"移镜扫过时，只要仍有足宽与净空支撑，学徒保持水平位置不变。")+'</span>';
   }
   const coords=isRail?["x1","y1","x2","y2"]:r.type==="mark"&&o.kind==="zone"?["x1","x2","y"]:solid(r)?["x","y","w","h"]:isLens&&rail()?[]:["x","y"];
   content+='<div class="fieldGrid">'+coords.map(key=>field(key,({x:"X",y:"Y",w:"宽度",h:"高度",x1:"起点 X",x2:"终点 X",y1:"起点 Y",y2:"终点 Y"})[key],round(o[key]))).join("")+'</div>';
@@ -357,6 +403,9 @@ function properties(){
     const mounts=v.mounts.map(m=>[m.id,m.label||m.id]);
     if(!v.mounts.some(m=>m.kind==="free"))mounts.push(["","添加手持镜架"]);
     content+='<div class="fieldGrid">'+field("r","半径",o.r)+select("m","倍率",[[2,"凸 ×2"],[.5,"凹 ×½"]],o.m)+'</div>'+select("mountId","初始镜架",mounts,o.mountId);
+    if(Array.isArray(v.lensOptions)&&v.lensOptions.length>1){
+      content+='<span class="small">双镜轮换：'+v.lensOptions.map(m=>m===2?"×2":"×½").join(" / ")+'（编辑、导出与试玩均保留）。</span>';
+    }
     if(v.mounts.length>1&&v.mounts.some(m=>m.kind==="free"&&m.id===o.mountId))content+='<button class="full" id="dropFree">移除手持镜架</button>';
     if(rail())content+=field("t","沿轨位置（0 至 1）",round(o.t||0));
   }
@@ -384,6 +433,8 @@ function render(){
   $("levels").innerHTML=drafts.map((a,i)=>'<option value="'+i+'">'+esc(a.lv.title||a.lv.id)+(fmt(a.lv)!==a.saved?" *":"")+'</option>').join("");
   $("levels").value=tab;
   $("title").value=v.title||v.id;
+  $("worldWidth").value=worldW();
+  syncView();
   const dirty=fmt(v)!==d.saved;
   $("saveState").textContent=(dirty?"● 未另存":"工作副本")+(d.tested?" · "+d.tested:"");
   $("saveState").classList.toggle("changed",dirty);
@@ -398,6 +449,7 @@ function render(){
 function adjust(r,key,value){
   const o=r.obj;
   if(key==="terrain"){active().importNotice="";o.terrain=value==="platform"?"platform":"fixed";return}
+  if(key==="nonWalkable"){if(value==="true")o.nonWalkable=true;else delete o.nonWalkable;return}
   if(key==="mountId"){attach(value);return}
   if(key==="room"){if(value)putBack();active().room=value}
   if(key==="r")value=clamp(value,24,360);
@@ -413,17 +465,28 @@ $("properties").onchange=e=>{
   const el=e.target,k=el.dataset.field;
   if(!k||!current())return;
   if(k!=="mountId"&&!el.value.trim()){properties();return}
-  const val=["name","label","mountId","terrain"].includes(k)?el.value.trim():Number(el.value);
+  const val=["name","label","mountId","terrain","nonWalkable"].includes(k)?el.value.trim():Number(el.value);
   edit(()=>adjust(current(),k,val));
 };
 $("title").onchange=()=>edit(()=>{level().title=$("title").value.trim()||level().id});
+$("worldWidth").onchange=()=>edit(()=>{
+  const w=clamp(Math.round(Number($("worldWidth").value)||Optics.LOGIC_W),Optics.LOGIC_W,4096);
+  if(w<=Optics.LOGIC_W&&level().worldWidth===undefined)delete level().worldWidth;
+  else level().worldWidth=w;
+});
+$("panX").oninput=()=>{fitAll=false;viewX=Number($("panX").value)||0;syncView()};
+$("panLeft").onclick=()=>{fitAll=false;viewX=0;syncView()};
+$("panMid").onclick=()=>{fitAll=false;viewX=Math.round(maxViewX()/2);syncView()};
+$("panRight").onclick=()=>{fitAll=false;viewX=maxViewX();syncView()};
+$("panAll").onclick=()=>{fitAll=!fitAll;syncView()};
 $("objects").onclick=e=>{const b=e.target.closest("[data-pick]");if(b)choose(b.dataset.pick)};
 
 function point(e){
   const b=svg.getBoundingClientRect();
-  return {x:(e.clientX-b.left)*1280/b.width,y:(e.clientY-b.top)*720/b.height};
+  const vx=fitAll?0:viewX;
+  return {x:vx+(e.clientX-b.left)*viewW()/b.width,y:(e.clientY-b.top)*720/b.height};
 }
-function inside(p){return p.x>=0&&p.x<=1280&&p.y>=0&&p.y<=720}
+function inside(p){return p.x>=0&&p.x<=worldW()&&p.y>=0&&p.y<=720}
 function grid(e){return e.altKey?1:Number($("snap").value)}
 function snap(n,g){return Math.round(n/g)*g}
 function floorSnap(x,y){
@@ -457,7 +520,7 @@ function ghost(type,p,e){
   if(type==="wall")Object.assign(o,{x:o.x-18,w:36,h:160,terrain:"fixed"});
   if(type==="lens")Object.assign(o,{m:level().initialLens.m,r:level().initialLens.r});
   if(type==="rail"){
-    const a=clamp(o.x-100,0,1080);
+    const a=clamp(o.x-100,0,Math.max(0,worldW()-200));
     Object.assign(o,{x1:a,x2:a+200,y1:o.y,y2:o.y});
   }
   target.innerHTML=shape({type,id:"preview",obj:o},true);
@@ -527,7 +590,7 @@ function move(e){
   $("xy").textContent=inside(p)?"X "+Math.round(p.x)+"　Y "+Math.round(p.y):"X —　Y —";
   if(!drag||drag.add){ghost(drag?.add||pending,p,e);return}
   if(e.pointerId!==drag.pid)return;
-  let dx=clamp(p.x,0,1280)-drag.start.x,dy=clamp(p.y,0,720)-drag.start.y;
+  let dx=clamp(p.x,0,worldW())-drag.start.x,dy=clamp(p.y,0,720)-drag.start.y;
   if(!drag.moved&&Math.hypot(dx,dy)<3)return;
   drag.moved=true;
   shift(find(drag.id),drag.orig,Math.abs(dx)<1?0:dx,Math.abs(dy)<1?0:dy,grid(e),drag.handle,p);

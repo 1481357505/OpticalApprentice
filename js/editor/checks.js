@@ -105,6 +105,13 @@
     point(lv.goal, "终点");
     check(lv.start.room === undefined || lv.start.room === 0, "出生点应在前景");
     check(lv.goal.room === undefined || [0, 1].includes(lv.goal.room), "终点层号应为 0 或 1");
+    if (lv.worldWidth !== undefined) number(lv.worldWidth, "世界宽度", Optics.LOGIC_W, 4096);
+    if (lv.camera !== undefined) {
+      record(lv.camera, "取景配置");
+      for (const field of ["westX", "eastX", "eastEnterX", "westEnterX", "pad"]) {
+        if (lv.camera[field] !== undefined) number(lv.camera[field], "取景参数 " + field, 0, 4096);
+      }
+    }
     validateRoom(lv, "前景");
     if (lv.backRoom !== undefined) validateRoom(lv.backRoom, "后景");
     if (lv.passages !== undefined) entries(lv.passages, "换层门", 32, point);
@@ -128,6 +135,16 @@
     point(lens, "初始镜心");
     number(lens.r, "透镜半径", 24, 360);
     check(lens.m === 2 || lens.m === 0.5, "透镜倍率只支持 2 或 0.5");
+    if (lv.lensOptions !== undefined) {
+      check(Array.isArray(lv.lensOptions) && lv.lensOptions.length > 0 && lv.lensOptions.length <= 2, "可选镜片应为 1 至 2 项的数组");
+      const seen = new Set();
+      for (const opt of lv.lensOptions) {
+        check(opt === 2 || opt === 0.5, "可选镜片倍率只支持 2 或 0.5");
+        check(!seen.has(opt), "可选镜片倍率不能重复");
+        seen.add(opt);
+      }
+      check(seen.has(lens.m), "初始透镜倍率须包含在 lensOptions 中");
+    }
     if (lens.t !== undefined) number(lens.t, "导轨进度", 0, 1);
     if (lens.inRack !== undefined) check(typeof lens.inRack === "boolean", "透镜在架状态应为布尔值");
     check((lens.inRack && lens.mountId == null) || mounts.has(lens.mountId), "初始透镜找不到对应镜架");
@@ -242,7 +259,10 @@
             break;
           case "mountLens":
             if (!World.getMountById(lv, s.mountId)) return fail("第 " + index + " 步所需的镜架已不存在");
-            action = World.mountLens(state, lv, s.mountId, s.x, s.y);
+            if (s.m !== undefined && !World.getLensOptions(lv).includes(s.m)) {
+              return fail("第 " + index + " 步指定的透镜倍率不可用");
+            }
+            action = World.mountLens(state, lv, s.mountId, s.x, s.y, s.m);
             if (!settleMotion(state, lv)) return fail("第 " + index + " 步装镜下落超时");
             break;
           case "usePassage":

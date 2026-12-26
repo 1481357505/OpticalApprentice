@@ -16,9 +16,28 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
+  function cloneSupport(sup) {
+    return sup ? { ...sup } : null;
+  }
+
+  function cloneCarry(c) {
+    return c ? { ...c } : null;
+  }
+
   function getMountById(level, mountId) {
     if (!level.mounts) return null;
     return level.mounts.find((m) => m.id === mountId) || null;
+  }
+
+  function getLensOptions(level) {
+    if (Array.isArray(level && level.lensOptions) && level.lensOptions.length > 0) {
+      return level.lensOptions.filter((m) => m === 2 || m === 0.5);
+    }
+    const m0 =
+      level && level.initialLens && (level.initialLens.m === 2 || level.initialLens.m === 0.5)
+        ? level.initialLens.m
+        : 2;
+    return [m0];
   }
 
   function createLevelState(level) {
@@ -66,7 +85,8 @@
         conflict: null, // { kind, reason, rimPoint, highlightPlayer }
         snapPreview: null, // { x, y, t, dist, stars }
         clickRipple: null, // { x, y, reachable, age }
-        dropCue: null // { edgeX, upperY, dropX, landY, age }
+        dropCue: null, // { edgeX, upperY, dropX, landY, age }
+        dropFailCue: null // Persistent until next click/lens move: { edgeX, upperY, dropX, endY, kind, reason }
       },
       history: [],
       dragPreSnapshot: null,
@@ -113,6 +133,7 @@
     state.dragTerminated = false;
     state.feedback.clickRipple = null;
     state.feedback.dropCue = null;
+    state.feedback.dropFailCue = null;
     state.won = snap.won;
     state.room = snap.room ?? 0;
     state.player = cloneData(snap.player);
@@ -183,14 +204,113 @@
     return !!state.player.falling;
   }
 
-  // ---------------- Two-Room Passage Transfer ----------------
-  function findPassage(state, level, passageId) {
+  // ---------------- Two-Room Passage Transfer (Shared Side-Effect-Free Query) ----------------
+  function findNearestTargetEdge(graph, x, y, maxDist = 140) {
+    let best = null;
+    let bestDist = maxDist;
+    for (const n of graph.nodes) {
+      if (Math.abs(n.y - y) > NavGraph.FLAT_TOL + 4) continue;
+      for (const ex of [n.sx1, n.sx2]) {
+        const d = Math.abs(ex - x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { x: ex, y: n.y };
+        }
+      }
+    }
+    return best;
+  }
+
+  function findNearestTargetLedgeAnyY(graph, x, y, maxDist = 180) {
+    const sameY = findNearestTargetEdge(graph, x, y, maxDist);
+    if (sameY) return sameY;
+    let best = null;
+    let bestScore = Infinity;
+    for (const n of graph.nodes) {
+      const dy = Math.abs(n.y - y);
+      if (dy > 115) continue;
+      const clampedX = Math.max(n.sx1, Math.min(n.sx2, x));
+      const dx = Math.abs(clampedX - x);
+      const score = dx + dy * 1.1;
+      if (dx <= maxDist && score < bestScore) {
+        bestScore = score;
+        best = { x: clampedX, y: n.y };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Pure read-only doorway status regardless of player distance (even during lens drag).
+   * Reports whether current page and other page are standable at the doorway, plus exact obstacle/gap cue.
+   */
+  function inspectDoorway(state, level, passageId) {
+    if (!state || !level || !level.backRoom || !level.passages?.length) return null;
+    const door =
+      (passageId != null ? level.passages.find((d) => d.id === passageId) : null) || level.passages[0];
+    if (!door) return null;
+
+    const curLv = roomLevel(level, state.room);
+    const curGraph = state.navGraph || NavGraph.buildNavGraph(state, curLv);
+    const curFloor = NavGraph.findStandingNode(curGraph, door.x, door.y, NavGraph.FLAT_TOL);
+    const hereOk = !!(curFloor && NavGraph.bodyBoxClearAt(door.x, curFloor.y, state, curLv));
+
+    const targetRoom = 1 - state.room;
+    const targetLv = roomLevel(level, targetRoom);
+    const targetGraph = NavGraph.buildNavGraph(state, targetLv);
+    const targetFloor = NavGraph.findStandingNode(targetGraph, door.x, door.y, NavGraph.FLAT_TOL);
+    const otherOk = !!(targetFloor && NavGraph.bodyBoxClearAt(door.x, targetFloor.y, state, targetLv));
+
+    let otherFailureKind = null;
+    let otherRimPoint = null;
+    let nearestOtherEdge = null;
+    if (!otherOk) {
+      const rawTread = NavGraph.hasRawFootTreadAt(targetGraph, door.x, door.y, NavGraph.FLAT_TOL);
+      const testY = rawTread ? rawTread.y : door.y;
+      const bodyBlocked = !NavGraph.bodyBoxClearAt(door.x, testY, state, targetLv);
+      const isCrush = !!(rawTread || bodyBlocked);
+      otherFailureKind = isCrush ? "low_ceiling" : "lack_support";
+      nearestOtherEdge = findNearestTargetLedgeAnyY(targetGraph, door.x, door.y, 180);
+      otherRimPoint = isCrush
+        ? diagnoseHeadOrBodyBlock(door.x, testY, state, targetLv)
+        : nearestOtherEdge || { x: door.x, y: door.y };
+    }
+
+    return {
+      door,
+      hereOk,
+      otherOk,
+      bothSidesClear: hereOk && otherOk,
+      targetRoom,
+      otherFailureKind,
+      otherRimPoint,
+      nearestOtherEdge
+    };
+  }
+
+  /**
+   * Pure read-only query shared by usePassage, renderer door frames, and side-rack UI.
+   * Never mutates player, lens, room, feedback, or history.
+   * Statuses: "none" (not standing at door), "at_door_blocked", "ready".
+   */
+  function inspectPassage(state, level, passageId) {
+    const empty = {
+      door: null,
+      status: "none",
+      canUse: false,
+      targetRoom: 1 - state.room,
+      targetFloor: null,
+      targetGraph: null,
+      failureKind: null,
+      rimPoint: null,
+      reason: ""
+    };
     const p = state.player;
     if (!level.backRoom || !level.passages?.length || state.won || p.walking || p.falling || state.lens.dragging) {
-      return null;
+      return empty;
     }
     const floor = NavGraph.findStandingNode(state.navGraph, p.x, p.y, 1e-4);
-    if (!floor) return null;
+    if (!floor) return empty;
     let nearest = null;
     for (const door of level.passages) {
       if (passageId != null && passageId !== door.id) continue;
@@ -198,34 +318,87 @@
       if (NavGraph.findStandingNode(state.navGraph, door.x, door.y, NavGraph.FLAT_TOL) !== floor) continue;
       if (!nearest || Math.abs(door.x - p.x) < Math.abs(nearest.x - p.x)) nearest = door;
     }
-    return nearest;
+    if (!nearest) return empty;
+
+    const targetRoom = 1 - state.room;
+    const target = roomLevel(level, targetRoom);
+    const targetGraph = NavGraph.buildNavGraph(state, target);
+    const targetFloor = NavGraph.findStandingNode(targetGraph, nearest.x, nearest.y, NavGraph.FLAT_TOL);
+
+    if (!targetFloor || !NavGraph.bodyBoxClearAt(nearest.x, targetFloor.y, state, target)) {
+      const rawTread = NavGraph.hasRawFootTreadAt(targetGraph, nearest.x, nearest.y, NavGraph.FLAT_TOL);
+      const testY = rawTread ? rawTread.y : nearest.y;
+      const bodyBlocked = !NavGraph.bodyBoxClearAt(nearest.x, testY, state, target);
+      const isCrush = !!(rawTread || bodyBlocked);
+      const failureKind = isCrush ? "low_ceiling" : "lack_support";
+      const rimPoint = isCrush
+        ? diagnoseHeadOrBodyBlock(nearest.x, testY, state, target)
+        : findNearestTargetEdge(targetGraph, nearest.x, nearest.y) || { x: nearest.x, y: nearest.y };
+      return {
+        door: nearest,
+        status: "at_door_blocked",
+        canUse: false,
+        targetRoom,
+        targetFloor,
+        targetGraph,
+        failureKind,
+        rimPoint,
+        reason: isCrush
+          ? "另一层门口身体空间受阻，请移开墙体或柱脚"
+          : "另一层门口缺少立足路面，请先接通对面踏面"
+      };
+    }
+
+    return {
+      door: nearest,
+      status: "ready",
+      canUse: true,
+      targetRoom,
+      targetFloor,
+      targetGraph,
+      failureKind: null,
+      rimPoint: null,
+      reason: ""
+    };
+  }
+
+  function findPassage(state, level, passageId) {
+    const check = inspectPassage(state, level, passageId);
+    return check.canUse ? check.door : null;
   }
 
   function usePassage(state, level, passageId) {
     if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换景" };
-    const door = findPassage(state, level, passageId);
-    if (!door) return { ok: false, reason: "请先在换层门口站稳" };
-    const room = 1 - state.room;
-    const target = roomLevel(level, room);
-    const graph = NavGraph.buildNavGraph(state, target);
-    const floor = NavGraph.findStandingNode(graph, door.x, door.y, NavGraph.FLAT_TOL);
-    if (!floor || !NavGraph.bodyBoxClearAt(door.x, floor.y, state, target)) {
-      const reason = "另一层门口无法站稳，请检查落脚处和头顶空间";
+    const check = inspectPassage(state, level, passageId);
+    if (check.status === "none") return { ok: false, reason: "请先在换层门口站稳" };
+    if (!check.canUse) {
       state.feedback.conflict = {
-        kind: floor ? "low_ceiling" : "lack_support",
-        reason,
-        rimPoint: { x: door.x, y: floor ? floor.y - 44 : door.y },
-        highlightPlayer: true
+        kind: check.failureKind,
+        reason: check.reason,
+        rimPoint: check.rimPoint,
+        highlightPlayer: true,
+        blockedPassage: true,
+        doorId: check.door.id,
+        doorX: check.door.x,
+        doorY: check.door.y,
+        targetRoom: check.targetRoom
       };
-      return { ok: false, reason };
+      return {
+        ok: false,
+        blockedPassage: true,
+        failureKind: check.failureKind,
+        rimPoint: check.rimPoint,
+        reason: check.reason
+      };
     }
 
+    const door = check.door;
     pushHistory(state);
-    state.room = room;
-    state.navGraph = graph;
+    state.room = check.targetRoom;
+    state.navGraph = check.targetGraph;
     const p = state.player;
     p.x = door.x;
-    p.y = floor.y;
+    p.y = check.targetFloor.y;
     p.falling = false;
     p.walking = false;
     p.waypoints = [];
@@ -234,9 +407,10 @@
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
     state.feedback.snapPreview = computeSnapCandidate(state, level);
+    state.feedback.dropFailCue = null;
     state.feedback.clickRipple = { x: p.x, y: p.y, reachable: true, age: 0 };
     checkVictory(state, level);
-    return { ok: true, room, passageId: door.id };
+    return { ok: true, room: check.targetRoom, passageId: door.id };
   }
 
   function isPointInsideLive(x, y, lens) {
@@ -264,6 +438,7 @@
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
     state.feedback.dropCue = null;
+    state.feedback.dropFailCue = null;
 
     // If clicked while walking on upper ground (not yet falling), settle safe standing point first
     if (state.player.walking) {
@@ -297,6 +472,7 @@
     // If active drop to a lower platform was blocked before departure, stay put without pushing dummy history
     if (plan.stayedInPlace && plan.waypoints.length === 0) {
       state.feedback.blockedMarker = plan.blockedMarker;
+      state.feedback.dropFailCue = plan.dropFailCue || null;
       state.feedback.clickRipple = { x: tx, y: ty, reachable: false, age: 0 };
       refreshSupportState(state);
       return {
@@ -305,7 +481,8 @@
         stayedInPlace: true,
         destX: state.player.x,
         destY: state.player.y,
-        blockedMarker: plan.blockedMarker
+        blockedMarker: plan.blockedMarker,
+        dropFailCue: plan.dropFailCue || null
       };
     }
 
@@ -321,7 +498,14 @@
       state.player.walking = false;
       state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
       state.feedback.blockedMarker = plan.blockedMarker;
-      state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+      state.feedback.clickRipple = {
+        x: tx,
+        y: ty,
+        destX: plan.destX,
+        destY: plan.destY,
+        reachable: plan.reachable,
+        age: 0
+      };
       refreshSupportState(state);
       checkVictory(state, level);
       return {
@@ -339,10 +523,18 @@
     state.player.falling =
       plan.waypoints.length > 0 && (plan.waypoints[0].kind === "stepOut" || plan.waypoints[0].kind === "fall");
     state.feedback.blockedMarker = plan.blockedMarker;
-    state.feedback.clickRipple = { x: tx, y: ty, reachable: plan.reachable, age: 0 };
+    state.feedback.clickRipple = {
+      x: tx,
+      y: ty,
+      destX: plan.destX,
+      destY: plan.destY,
+      reachable: plan.reachable,
+      age: 0
+    };
     if (plan.dropCue) {
       state.feedback.dropCue = { ...plan.dropCue, age: 0 };
     }
+    state.feedback.dropFailCue = plan.dropFailCue ? { ...plan.dropFailCue } : null;
 
     return {
       ok: true,
@@ -350,7 +542,8 @@
       activeDrop: !!plan.activeDrop,
       destX: plan.destX,
       destY: plan.destY,
-      blockedMarker: plan.blockedMarker
+      blockedMarker: plan.blockedMarker,
+      dropFailCue: plan.dropFailCue || null
     };
   }
 
@@ -388,6 +581,7 @@
     state.feedback.conflict = null;
     state.feedback.blockedMarker = null;
     state.feedback.dropCue = null;
+    state.feedback.dropFailCue = null;
     state.feedback.snapPreview = computeSnapCandidate(state, level);
     return { ok: true };
   }
@@ -429,17 +623,17 @@
    * - { ok: false, failureKind: "body_blocked", reason, rimPoint } -> rolled back to L0
    * - { ok: false, failureKind: "support_lost", dropX, dropY, reason, rimPoint } -> state kept at L1 for drop evaluation!
    */
-  function tryMicroStepLens(state, activeLv, nx, ny, nt, allowSupportLoss = true) {
+  function tryMicroStepLens(state, activeLv, nx, ny, nt, allowSupportLoss = true, cachedG0 = null) {
     const prevLens = { x: state.lens.x, y: state.lens.y, t: state.lens.t };
     const prevPlayer = {
       x: state.player.x,
       y: state.player.y,
-      support: state.player.support ? cloneData(state.player.support) : null
+      support: cloneSupport(state.player.support)
     };
-    const prevCarry = state.dragCarry ? cloneData(state.dragCarry) : null;
+    const prevCarry = cloneCarry(state.dragCarry);
 
-    // Determine current ownership at L0
-    const g0 = NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
+    // Determine current ownership at L0 (reuse cachedG0 from previous fixed micro-step when available)
+    const g0 = cachedG0 || NavGraph.buildNavGraph(state, activeLv, prevPlayer.x);
     const node0 = NavGraph.findStandingNode(g0, prevPlayer.x, prevPlayer.y, NavGraph.FLAT_TOL);
     const sup0 = node0 ? NavGraph.resolveFootSupport(node0, prevPlayer.x) : prevPlayer.support;
     const isCarried = !!(sup0 && sup0.carriedByLive);
@@ -578,7 +772,7 @@
       state.player.y = fixedNode.y;
       state.player.lastSafeStand = { x: state.player.x, y: state.player.y };
       state.player.support = NavGraph.resolveFootSupport(fixedNode, state.player.x);
-      return { ok: true };
+      return { ok: true, nextGraph: !state.player.support?.carriedByLive ? g1 : null };
     }
 
     // Failed on fixed terrain: check if floor still exists (head/wall collision) vs floor retracted (support lost)
@@ -655,7 +849,12 @@
     restoreSnapshot(state, preSnap, level);
     state.dragTerminated = true;
     state.feedback.conflict = {
-      kind: dropRes.kind === "abyss" ? "lack_support" : "obstructed_drop",
+      kind:
+        dropRes.kind === "abyss" || dropRes.kind === "insufficient_edge"
+          ? "lack_support"
+          : dropRes.kind === "low_ceiling"
+          ? "low_ceiling"
+          : "obstructed_drop",
       reason: `失去支撑已自动恢复：${dropRes.reason}`,
       rimPoint: dropRes.hazardPoint || { x: dropX, y: dropY },
       breakPoint: { x: dropX, y: dropY },
@@ -684,10 +883,16 @@
       const steps = Math.max(1, Math.ceil(pxDist / 0.5));
 
       const startT = state.lens.t;
+      let cachedG0 = null;
       for (let i = 1; i <= steps; i++) {
         const nextT = startT + (dtTotal * i) / steps;
         const pt = Optics.getRailPoint(mount, nextT);
-        const res = tryMicroStepLens(state, activeLv, pt.x, pt.y, pt.t, true);
+        const res = tryMicroStepLens(state, activeLv, pt.x, pt.y, pt.t, true, cachedG0);
+        if (res.ok) {
+          cachedG0 = res.nextGraph || null;
+          continue;
+        }
+        cachedG0 = null;
         if (!res.ok) {
           if (res.failureKind === "support_lost") {
             // Only drop if a valid lower landing platform exists directly below;
@@ -732,7 +937,8 @@
       }
     } else {
       // Free handheld 2D drag with <= 0.5px swept subdivision
-      const clampedX = Math.max(20, Math.min(Optics.LOGIC_W - 20, targetX));
+      const worldW = Optics.getWorldWidth(activeLv);
+      const clampedX = Math.max(20, Math.min(worldW - 20, targetX));
       const clampedY = Math.max(20, Math.min(Optics.LOGIC_H - 20, targetY));
       const dxTotal = clampedX - state.lens.x;
       const dyTotal = clampedY - state.lens.y;
@@ -749,6 +955,7 @@
       const targetCloseToFloor =
         playerOnFixed && horizIntent && Math.abs(clampedY - baseFloorY) <= NavGraph.FLAT_TOL;
 
+      let cachedG0 = null;
       for (let i = 0; i < steps; i++) {
         // Gentle horizontal rim tolerance on continuous fixed ground:
         // when dragging nearly horizontally with small vertical jitter (<= FLAT_TOL),
@@ -766,11 +973,13 @@
           }
         }
 
-        const resFull = tryMicroStepLens(state, activeLv, stepTargetX, stepTargetY, state.lens.t, true);
+        const resFull = tryMicroStepLens(state, activeLv, stepTargetX, stepTargetY, state.lens.t, true, cachedG0);
         if (resFull.ok) {
+          cachedG0 = resFull.nextGraph || null;
           lastBlock = null;
           continue;
         }
+        cachedG0 = null;
 
         // If the requested micro-step hit a small rim height mismatch on fixed flat ground,
         // smoothly step lens.y onto baseFloorY before treating it as a block.
@@ -975,6 +1184,18 @@
       const dySet = new Set([0]);
       if (Math.abs(1 - M) > 1e-5) {
         const yVals = collectLevelElevations(activeLv);
+        const treadYs = collectWalkableTops(activeLv, M);
+        for (const yOut of treadYs) {
+          for (const yBase of treadYs) {
+            const yInNow = Ly + M * (yBase - Ly);
+            if (Math.abs(yInNow - yOut) <= FREE_ALIGN_Y + 1e-6) {
+              const lyExact = (yOut - M * yBase) / (1 - M);
+              if (Math.abs(lyExact - Ly) <= 12.0) {
+                dySet.add(lyExact - Ly);
+              }
+            }
+          }
+        }
         for (const yOut of yVals) {
           for (const yBase of yVals) {
             const yInNow = Ly + M * (yBase - Ly);
@@ -1033,6 +1254,8 @@
     return xs;
   }
 
+  const FREE_ALIGN_Y = 10;
+
   function collectLevelElevations(level) {
     const s = new Set();
     for (const r of level.solids) {
@@ -1042,30 +1265,121 @@
     return Array.from(s);
   }
 
+  function collectWalkableTops(level, m = 2) {
+    const s = new Set();
+    for (const r of level.solids) {
+      if (r.disabled || r.nonWalkable) continue;
+      s.add(r.y);
+      if (m < 0) s.add(r.y + r.h);
+    }
+    return Array.from(s);
+  }
+
+  /**
+   * Computes a safe vertical alignment candidate (within ±maxDy, default ±10px)
+   * for free lens placement based on nearby real walkable surfaces and their imaged heights.
+   * Only accepts candidates that create a real flush rim seam AND pass full standing/clearance checks.
+   * Never relaxes collision, hardcodes coordinates, or auto-solves steps.
+   */
+  function resolveFreePlacement(state, level, targetX, targetY, maxDy = FREE_ALIGN_Y, candidateM) {
+    const activeLv = roomLevel(level, state.room);
+    const worldW = Optics.getWorldWidth(activeLv);
+    const cx = Math.max(20, Math.min(worldW - 20, targetX));
+    const cy = Math.max(20, Math.min(Optics.LOGIC_H - 20, targetY));
+    const M = candidateM !== undefined ? candidateM : state.lens.m;
+    const rawFallback = { x: cx, y: cy, aligned: false, dy: 0, seams: 0 };
+    if (!Number.isFinite(M) || Math.abs(1 - M) <= 1e-5) return rawFallback;
+
+    const treadYs = collectWalkableTops(activeLv, M);
+    const candYs = new Set();
+    for (const yOut of treadYs) {
+      for (const yBase of treadYs) {
+        const yInNow = cy + M * (yBase - cy);
+        if (Math.abs(yInNow - yOut) > maxDy + 1e-6) continue;
+        const lyExact = (yOut - M * yBase) / (1 - M);
+        if (lyExact < 20 || lyExact > Optics.LOGIC_H - 20) continue;
+        if (Math.abs(lyExact - cy) <= maxDy + 1e-6) {
+          candYs.add(Math.round(lyExact * 1000) / 1000);
+        }
+      }
+    }
+
+    let best = null;
+    for (const ly of candYs) {
+      const testLens = { ...state.lens, inRack: false, m: M, x: cx, y: ly, t: 0, dragging: false };
+      const testState = { lens: testLens, stamp: state.stamp };
+      const testGraph = NavGraph.buildNavGraph(testState, activeLv);
+      const stand = NavGraph.findStandingNode(testGraph, state.player.x, state.player.y, NavGraph.FLAT_TOL);
+      if (!stand || Math.abs(stand.y - state.player.y) > 0.5) continue;
+      if (!NavGraph.bodyBoxClearAt(state.player.x, stand.y, testState, activeLv)) continue;
+
+      const exactStars = testGraph.rimConnections.filter((st) => st.exact);
+      if (exactStars.length === 0) continue;
+
+      const dy = Math.abs(ly - cy);
+      if (
+        !best ||
+        exactStars.length > best.seams ||
+        (exactStars.length === best.seams && dy < best.absDy - 1e-4)
+      ) {
+        best = {
+          x: cx,
+          y: ly,
+          aligned: dy > 1e-4,
+          dy: ly - cy,
+          absDy: dy,
+          seams: exactStars.length
+        };
+      }
+    }
+
+    if (!best) return rawFallback;
+    return { x: best.x, y: best.y, aligned: best.aligned, dy: best.dy, seams: best.seams };
+  }
+
   // Snapping only helps align seams; it must never skip gaps or trigger support-loss drops!
   function simulateSnapSafetyAndStars(state, activeLv, tx, ty, tt) {
+    // Fast pre-check: verify target lens position actually yields exact rim seams BEFORE running 24 micro-steps.
+    const targetLens = { ...state.lens, x: tx, y: ty, t: tt };
+    const targetGraph = NavGraph.buildNavGraph({ lens: targetLens, stamp: state.stamp }, activeLv);
+    const stars = targetGraph.rimConnections.filter((st) => st.exact);
+    if (stars.length === 0) return { ok: false, stars: [] };
+
     const clone = {
       won: state.won,
       room: state.room,
-      player: cloneData(state.player),
-      lens: cloneData(state.lens),
-      stamp: cloneData(state.stamp),
+      player: {
+        ...state.player,
+        lastSafeStand: { ...state.player.lastSafeStand },
+        support: cloneSupport(state.player.support)
+      },
+      lens: { ...state.lens },
+      stamp: { ...state.stamp },
       feedback: {},
-      dragCarry: state.dragCarry ? cloneData(state.dragCarry) : null,
+      dragCarry: cloneCarry(state.dragCarry),
       navGraph: null
     };
     const steps = Math.max(1, Math.ceil(Math.hypot(tx - clone.lens.x, ty - clone.lens.y) / 0.5));
     const sx = clone.lens.x;
     const sy = clone.lens.y;
     const st = clone.lens.t;
+    let cachedG0 = null;
 
     for (let i = 1; i <= steps; i++) {
       const r = i / steps;
-      const res = tryMicroStepLens(clone, activeLv, sx + (tx - sx) * r, sy + (ty - sy) * r, st + (tt - st) * r, false);
+      const res = tryMicroStepLens(
+        clone,
+        activeLv,
+        sx + (tx - sx) * r,
+        sy + (ty - sy) * r,
+        st + (tt - st) * r,
+        false,
+        cachedG0
+      );
       if (!res.ok) return { ok: false, stars: [] };
+      cachedG0 = res.nextGraph || null;
     }
-    const g = NavGraph.buildNavGraph(clone, activeLv);
-    return { ok: true, stars: g.rimConnections.filter((st) => st.exact) };
+    return { ok: true, stars };
   }
 
   // ---------------- Discrete Rack & Socket Operations (With Support-Loss Drop!) ----------------
@@ -1093,6 +1407,7 @@
       refreshSupportState(state);
       state.feedback.conflict = null;
       state.feedback.blockedMarker = null;
+      state.feedback.dropFailCue = null;
       state.feedback.snapPreview = computeSnapCandidate(state, level);
       checkVictory(state, level);
       return { ok: true, startedFall: false };
@@ -1129,13 +1444,21 @@
     return applyDiscreteLensChange(state, level, { inRack: true, mountId: null });
   }
 
-  function mountLens(state, level, mountId, customX, customY) {
+  function mountLens(state, level, mountId, customX, customY, candidateM) {
     if (isLensLocked(state)) return { ok: false, locked: true, reason: "下落途中不可换架" };
     if (!state.lens.inRack || state.won) {
       return { ok: false, reason: "请先点【回架】收起当前活镜，再装入目标位置" };
     }
 
     const activeLv = roomLevel(level, state.room);
+    let nextM = state.lens.m;
+    if (candidateM !== undefined) {
+      const allowed = getLensOptions(activeLv);
+      if (!allowed.includes(candidateM)) {
+        return { ok: false, reason: "该关卡不支持此倍率透镜" };
+      }
+      nextM = candidateM;
+    }
     const mount = getMountById(activeLv, mountId);
     let mx = customX !== undefined ? customX : state.lens.x;
     let my = customY !== undefined ? customY : state.lens.y;
@@ -1147,7 +1470,7 @@
       mx = pt.x;
       my = pt.y;
     } else if (mount && mount.kind === "free") {
-      if (customX === undefined) mx = mount.defaultX !== undefined ? mount.defaultX : Optics.LOGIC_W * 0.5;
+      if (customX === undefined) mx = mount.defaultX !== undefined ? mount.defaultX : Optics.getWorldWidth(activeLv) * 0.5;
       if (customY === undefined) my = mount.defaultY !== undefined ? mount.defaultY : 200;
     }
 
@@ -1156,7 +1479,8 @@
       mountId,
       x: mx,
       y: my,
-      t: mt
+      t: mt,
+      m: nextM
     });
   }
 
@@ -1276,8 +1600,9 @@
     }
 
     const valid = [];
+    const worldW = Optics.getWorldWidth(activeLv);
     for (const c of candidates) {
-      if (c.x < 0 || c.x > Optics.LOGIC_W || c.y < 0 || c.y > Optics.LOGIC_H) continue;
+      if (c.x < 0 || c.x > worldW || c.y < 0 || c.y > Optics.LOGIC_H) continue;
 
       // Threshold must NOT be buried/occluded by solids just above threshold line!
       const halfSpan = Math.min(10, 12 * c.scale);
@@ -1310,6 +1635,68 @@
     return valid;
   }
 
+  /**
+   * Side-effect-free hit-test for clicking anywhere on a currently visible, valid goal door
+   * (original 1x, 0.5x concave image, or 2x convex image) using the real wireframe silhouette
+   * (width 32*s, rect height 36*s, top arch radius 16*s) and circular lens clipping.
+   * Returns the matching valid threshold so UI routing still uses normal clickSurface pathfinding.
+   */
+  function findVisibleGoalHit(state, level, px, py, pad = 2, graphOverride) {
+    if (!state || !level) return null;
+    const thresholds = getVisibleGoalThresholds(state, level, graphOverride);
+    if (!thresholds.length) return null;
+    const activeLv = roomLevel(level, state.room);
+    const liveOn = Optics.isLiveActive(state.lens);
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const th of thresholds) {
+      if (liveOn) {
+        const dLens = Math.hypot(px - state.lens.x, py - state.lens.y);
+        if (th.layer === "live" && dLens > state.lens.r) continue;
+        if (th.layer === "base" && dLens <= state.lens.r) continue;
+      }
+      const gx = th.x;
+      const gy = th.rawY !== undefined ? th.rawY : th.y;
+      const s = th.scale;
+      const halfW = 16 * s + pad;
+      const rectTop = gy - 36 * s;
+      const bottomSlack = Math.min(10, 4 * s + pad);
+      const inRect = Math.abs(px - gx) <= halfW && py >= rectTop && py <= gy + bottomSlack;
+      const inArch = py <= rectTop && Math.hypot(px - gx, py - rectTop) <= halfW;
+      if (!inRect && !inArch) continue;
+
+      // Reject clicks directly on an opaque solid covering the upper door silhouette
+      if (py < gy - 1.5 && Optics.isVerticalColumnBlocked(px, py - 0.5, py + 0.5, state, activeLv)) {
+        continue;
+      }
+
+      const score = Math.hypot(px - gx, py - (gy - 20 * s));
+      if (score < bestScore) {
+        bestScore = score;
+        best = th;
+      }
+    }
+    return best;
+  }
+
+  function matchVictoryThreshold(state, level) {
+    if (!state || !level || !state.navGraph) return null;
+    if (state.room !== (level.goal.room ?? 0) || state.player.falling) return null;
+    const activeLv = roomLevel(level, state.room);
+    const stand = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 2.5);
+    if (!stand) return null;
+    if (!NavGraph.bodyBoxClearAt(state.player.x, state.player.y, state, activeLv)) return null;
+
+    const thresholds = getVisibleGoalThresholds(state, level, state.navGraph);
+    for (const th of thresholds) {
+      if (th.nodeId === stand.id && Math.abs(state.player.x - th.x) <= th.tolX) {
+        return th;
+      }
+    }
+    return null;
+  }
+
   function checkVictory(state, level) {
     if (
       state.won ||
@@ -1321,17 +1708,10 @@
       return false;
     }
 
-    const activeLv = roomLevel(level, state.room);
-    const stand = NavGraph.findStandingNode(state.navGraph, state.player.x, state.player.y, 2.5);
-    if (!stand) return false;
-    if (!NavGraph.bodyBoxClearAt(state.player.x, state.player.y, state, activeLv)) return false;
-
-    const thresholds = getVisibleGoalThresholds(state, level, state.navGraph);
-    for (const th of thresholds) {
-      if (th.nodeId === stand.id && Math.abs(state.player.x - th.x) <= th.tolX) {
-        state.won = true;
-        return true;
-      }
+    const matched = matchVictoryThreshold(state, level);
+    if (matched) {
+      state.won = true;
+      return true;
     }
     return false;
   }
@@ -1340,7 +1720,10 @@
     WALK_SPEED,
     FALL_SPEED,
     getMountById,
+    getLensOptions,
     roomLevel,
+    inspectDoorway,
+    inspectPassage,
     findPassage,
     usePassage,
     createLevelState,
@@ -1357,10 +1740,13 @@
     updateLensDrag,
     endLensDrag,
     computeSnapCandidate,
+    resolveFreePlacement,
     rackLens,
     mountLens,
     step,
     getVisibleGoalThresholds,
+    findVisibleGoalHit,
+    matchVictoryThreshold,
     checkVictory
   };
 });

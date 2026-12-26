@@ -1,0 +1,38 @@
+{
+  "key": "second-stone",
+  "id": "2-1-stone",
+  "chapter": "第二章 · 重叠的世界",
+  "title": "2-1 第二块石头",
+  "worldWidth": 1280,
+  "capabilities": { "rack": true, "flip": false, "stamp": false },
+  "start": { "x": 124, "y": 190 },
+  "goal": { "x": 152, "y": 415 },
+  "initialLens": { "inRack": false, "x": 640, "y": 490, "r": 200, "m": 0.5, "mountId": "well", "t": 0 },
+  "mounts": [
+    { "id": "well", "label": "桥井", "kind": "rail", "x1": 640, "y1": 490, "x2": 640, "y2": 340, "socketX": 640, "socketY": 490, "defaultT": 0 }
+  ],
+  "solids": [
+    { "id": "start", "terrain": "fixed", "x": -20, "y": 190, "w": 266, "h": 22 },
+    { "id": "stone", "terrain": "platform", "x": 246, "y": 190, "w": 788, "h": 22 },
+    { "id": "east", "terrain": "fixed", "x": 748, "y": 290, "w": 552, "h": 24 },
+    { "id": "west", "terrain": "fixed", "x": -20, "y": 340, "w": 600, "h": 20 },
+    { "id": "porch", "terrain": "fixed", "x": -20, "y": 415, "w": 526, "h": 22 },
+    { "id": "westColumn", "terrain": "fixed", "x": 52, "y": 212, "w": 36, "h": 128 },
+    { "id": "jamb", "terrain": "fixed", "x": 52, "y": 360, "w": 36, "h": 55 },
+    { "id": "frontFoot", "terrain": "fixed", "x": 52, "y": 437, "w": 36, "h": 303 },
+    { "id": "backFoot", "terrain": "fixed", "x": 304, "y": 437, "w": 64, "h": 303 },
+    { "id": "outerFoot", "terrain": "fixed", "x": 1120, "y": 314, "w": 48, "h": 426 },
+    { "id": "innerFoot", "terrain": "fixed", "x": 916, "y": 314, "w": 32, "h": 426 }
+  ],
+  "markers": [],
+  "solution": [
+    { "op": "dragLens", "x": 640, "y": 340 },
+    { "op": "clickWalk", "x": 640, "y": 265 },
+    { "op": "dragLens", "x": 640, "y": 490 },
+    { "op": "clickWalk", "x": 348, "y": 340 },
+    { "op": "dragLens", "x": 640, "y": 340 },
+    { "op": "clickWalk", "x": 542, "y": 340 },
+    { "op": "dragLens", "x": 640, "y": 490 },
+    { "op": "clickWalk", "x": 152, "y": 415 }
+  ]
+}

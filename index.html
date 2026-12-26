@@ -15,40 +15,205 @@
 
       <nav class="level-tabs" id="levelTabs" aria-label="切换关卡"></nav>
 
+      <div class="menu-shade" id="menuShade" aria-hidden="true" hidden></div>
+      <aside class="level-menu" id="levelMenu" role="dialog" aria-modal="true" aria-label="章节选关" hidden></aside>
+
       <div class="actions">
         <button class="ctrl-btn" id="btnRack">回架收镜</button>
-        <button class="ctrl-btn" id="btnUndo">撤销 (Z)</button>
-        <button class="ctrl-btn" id="btnReset">重开 (R)</button>
-        <button class="ctrl-btn" id="btnDebug">调试层: 关 (G)</button>
+        <button class="ctrl-btn" id="btnUndo" aria-keyshortcuts="Z"><span>撤销</span><kbd>Z</kbd></button>
+        <button class="ctrl-btn" id="btnReset" aria-keyshortcuts="R">重开<kbd>R</kbd></button>
+        <button class="ctrl-btn sound-btn" id="btnMusic" type="button" aria-pressed="false" title="切换背景音乐">音乐开</button>
+        <button class="ctrl-btn sound-btn" id="btnSound" type="button" aria-pressed="false" title="切换操作音效">音效开</button>
+        <button class="ctrl-btn" id="btnDebug" hidden>调试层: 关 (G)</button>
+        <button class="ctrl-btn hint-btn" id="btnHint" type="button" aria-expanded="false" aria-controls="hintCard" aria-keyshortcuts="?">提示<kbd>?</kbd></button>
       </div>
+
+      <aside class="hint-card" id="hintCard" role="region" aria-label="下一步提示" hidden>
+        <div class="hint-card-head">
+          <span class="hint-card-tag" id="hintStageTag">下一步提示</span>
+          <button type="button" class="hint-close-btn" id="btnHintClose" aria-label="收起提示">×</button>
+        </div>
+        <p class="hint-card-body" id="hintCardBody" aria-live="polite"></p>
+        <div class="hint-card-foot" id="hintCardFoot" hidden>
+          <button type="button" class="hint-more-btn" id="btnHintMore" hidden>下一层提示 (2/3)</button>
+          <button type="button" class="hint-spot-btn" id="btnHintSpot" aria-pressed="false" hidden>在画面指一下镜位</button>
+        </div>
+      </aside>
     </header>
 
     <main class="desk-area">
       <div class="stage-box">
-        <canvas id="stageCanvas" width="1280" height="720"></canvas>
+        <canvas id="stageCanvas" width="1280" height="720" aria-label="透镜解谜画面"></canvas>
+        <div class="page-turn-toast" id="pageTurnToast" aria-hidden="true" hidden>
+          <span class="page-turn-chapter" id="pageTurnChapter"></span>
+          <strong class="page-turn-title" id="pageTurnTitle"></strong>
+        </div>
         <div class="status-pill" id="statusPill" role="status" hidden></div>
+        <aside class="finale-card" id="finaleCard" role="dialog" aria-label="通关结局" hidden>
+          <div class="finale-badge" id="finaleProgressBadge">3-3 最后一页</div>
+          <h2 class="finale-title" id="finaleTitle">光学学徒手札</h2>
+          <div class="finale-sketch-wrap" id="finaleSketchWrap">
+            <canvas id="finaleSketchCanvas" width="420" height="188" aria-label="通关画稿"></canvas>
+            <div class="finale-sketch-bar" id="finaleSketchBar" hidden>
+              <div class="finale-variant-tabs" id="finaleVariantTabs"></div>
+              <span class="finale-variant-count" id="finaleVariantCount"></span>
+            </div>
+          </div>
+          <p class="finale-quote" id="finaleQuote">从第一座桥走到最后一扇门。</p>
+          <div class="finale-actions">
+            <button type="button" class="ctrl-btn" id="btnFinaleInspect">留在本页</button>
+            <button type="button" class="ctrl-btn" id="btnFinaleBook" hidden>翻阅手札</button>
+            <button type="button" class="ctrl-btn" id="btnFinaleChapters">章节目录</button>
+            <button type="button" class="ctrl-btn win-next-btn" id="btnFinaleFirst">回到 1-1 初见</button>
+          </div>
+        </aside>
+        <div class="win-bar" id="winBar" role="status" aria-live="polite" hidden>
+          <span class="win-bar-text" id="winBarText"></span>
+          <div class="win-bar-actions">
+            <button type="button" class="ctrl-btn" id="btnWinJournal" hidden>结局画稿</button>
+            <button type="button" class="ctrl-btn" id="btnWinReplay">重玩本关</button>
+            <button type="button" class="ctrl-btn win-next-btn" id="btnWinNext"></button>
+          </div>
+        </div>
       </div>
 
       <aside class="side-rack" id="sideRack">
         <section id="roomPanel" hidden>
           <span id="roomName" aria-live="polite"></span>
-          <button type="button" class="ctrl-btn" id="btnRoom" disabled></button>
+          <div class="room-panel-actions">
+            <button type="button" class="ctrl-btn room-peek-btn" id="btnPeekRoom" aria-pressed="false" aria-keyshortcuts="Q" title="对照查看另一页结构（不移动学徒、不计步）">看后景</button>
+            <button type="button" class="ctrl-btn" id="btnRoom" disabled></button>
+          </div>
         </section>
         <div class="rack-title">审图台镜架</div>
-        <div class="rack-slot" id="rackSlot">
+        <div class="rack-slot" id="rackSlot" role="button" tabindex="0">
           <div class="rack-lens-icon" id="rackLensIcon">2.0×</div>
           <div class="rack-state-text" id="rackStateText">使用中</div>
         </div>
+        <div class="lens-options" id="lensOptions" hidden></div>
         <div class="rack-sockets" id="rackSockets"></div>
       </aside>
     </main>
   </div>
 
-  <!-- Optional inline data injected by build-standalone.js; dev server fetches data/levels.json -->
+  <section class="notebook-cover" id="notebookCover" role="dialog" aria-modal="true" aria-labelledby="coverTitle" hidden>
+    <div class="notebook-cover-card">
+      <div class="cover-folio">
+        <span class="notebook-cover-kicker" id="coverKicker">三章 · 九页</span>
+        <span class="cover-marks" id="coverMarks" aria-hidden="true"></span>
+        <span class="notebook-cover-progress" id="coverProgress" hidden></span>
+      </div>
+      <h2 class="notebook-cover-title" id="coverTitle">光学学徒手札</h2>
+      <div class="cover-scene" aria-hidden="true">
+        <svg viewBox="0 0 756 252" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+          <defs>
+            <pattern id="coverHatch" width="8" height="8" patternUnits="userSpaceOnUse">
+              <path d="M-2 2 2 -2M0 8 8 0M6 10 10 6" stroke-width=".85" stroke="#bab6a8"/>
+            </pattern>
+            <clipPath id="coverGlass"><circle cx="378" cy="118" r="100"/></clipPath>
+            <g id="coverBank">
+              <path d="M216 196V132H256V210M240 204V132" fill="#f7f4ec"/>
+              <path d="M216 132H256V150H216Z" stroke="none" fill="url(#coverHatch)"/>
+              <path d="M34 118H278V132H64" fill="#f7f4ec"/>
+              <path d="M45 118H278V132H64Z" fill="url(#coverHatch)" stroke="none"/>
+              <path d="M88 132h-7m55-14H102m92 14v26m22 43v3" stroke-width="1.2"/>
+            </g>
+            <g id="coverBridge">
+              <path d="M328 118H428V132H328Z" fill="#fffefa"/>
+              <path d="M332 119V131M424 119V131M369 127v5m9-8v8m9-5v5" stroke-width="1.3"/>
+            </g>
+          </defs>
+          <use href="#coverBank"/>
+          <use href="#coverBank" transform="translate(756 0) scale(-1 1)"/>
+          <g transform="translate(170 118) scale(1.18)">
+            <path d="M-6 0 -3 -16H3L6 0"/>
+            <rect x="-7" y="-34" width="14" height="18" fill="#fffefa"/>
+            <circle cy="-40" r="5.7" fill="#fffefa"/>
+            <circle cx="2.5" cy="-40" r="1.4" fill="currentColor" stroke="none"/>
+          </g>
+          <g transform="translate(586 118) scale(1.18)">
+            <path d="M-16 0V-36A16 16 0 0 1 16 -36V0Z" fill="#fff3d6"/>
+            <path d="M-19 -1H19" stroke-width="3.2"/>
+            <path d="M0 -37 3 -27 11 -24 3 -21 0 -11 -3 -21 -11 -24 -3 -27Z" fill="#c58824" stroke-width="1.25"/>
+          </g>
+          <use href="#coverBridge"/>
+          <!-- When the convex lens advances by d the image moves by -d in world space. -->
+          <g class="cover-optic">
+            <circle cx="378" cy="118" r="100" fill="#fbf3df"/>
+            <g clip-path="url(#coverGlass)">
+              <g class="cover-image">
+                <use href="#coverBridge" transform="translate(-378 -118) scale(2)" stroke-width="1.15"/>
+              </g>
+              <path d="M292 88A92 92 0 0 1 370 26" stroke="#fffef8" stroke-width="4"/>
+            </g>
+            <path d="M449 189 480 220" stroke-width="6"/>
+            <circle cx="482" cy="222" r="9" fill="#fffdf7" stroke-width="2.5"/>
+            <circle cx="378" cy="118" r="100" stroke-width="2.8"/>
+          </g>
+        </svg>
+      </div>
+      <div class="notebook-cover-actions">
+        <button type="button" class="ctrl-btn cover-primary-btn" id="btnCoverStart">翻开手札</button>
+        <button type="button" class="ctrl-btn" id="btnCoverChapters">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M1 3H3M1 8H3M1 13H3M5 3H15M5 8H15M5 13H15"/>
+          </svg>
+          章节目录
+        </button>
+        <button type="button" class="ctrl-btn" id="btnCoverJournal" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45">
+            <path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 0 3 15V2.5Z"/>
+            <path d="M3 13.5h10M5.5 5.5h5M5.5 8h4"/>
+          </svg>
+          手札画页
+        </button>
+        <button type="button" class="ctrl-btn" id="btnCoverFirst" hidden>翻到 1-1 初见</button>
+      </div>
+      <span class="cover-orientation">横屏游玩，视野更宽</span>
+    </div>
+  </section>
+
+  <section class="journal-modal" id="journalModal" role="dialog" aria-modal="true" aria-labelledby="journalPageTitle" hidden>
+    <div class="journal-book" id="journalBook" data-chapter="1">
+      <header class="journal-head">
+        <span class="journal-chapter" id="journalChapter">第一章 · 消失的边界</span>
+        <span class="journal-folio" id="journalFolio">01 / 09</span>
+        <button type="button" class="journal-close" id="btnJournalClose" aria-label="合上手札">×</button>
+      </header>
+
+      <div class="journal-title-row">
+        <h2 class="journal-page-title" id="journalPageTitle">1-1 初见</h2>
+        <span class="journal-variant-tag" id="journalVariantTag" hidden></span>
+      </div>
+
+      <div class="journal-stage" id="journalStage">
+        <canvas id="journalCanvas" width="520" height="250" aria-label="手札画页"></canvas>
+        <button type="button" class="journal-corner-btn" id="btnJournalCorner" hidden title="切换结局画稿"></button>
+      </div>
+
+      <p class="journal-caption" id="journalCaption"></p>
+
+      <nav class="journal-nav" aria-label="手札翻页">
+        <button type="button" class="ctrl-btn journal-turn-btn" id="btnJournalPrev" aria-label="上一页">‹ 上一页</button>
+        <div class="journal-index" id="journalIndex" role="tablist" aria-label="选择画页"></div>
+        <button type="button" class="ctrl-btn journal-turn-btn" id="btnJournalNext" aria-label="下一页">下一页 ›</button>
+      </nav>
+
+      <div class="journal-foot" id="journalFoot">
+        <button type="button" class="journal-go-btn" id="btnJournalGo" hidden>前往这一关</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Offline builds inline the campaign. The development page fetches the drafts. -->
   <script src="js/core/optics.js"></script>
   <script src="js/core/nav-graph.js"></script>
   <script src="js/core/world-state.js"></script>
   <script src="js/client/renderer.js"></script>
+  <script src="js/client/hints.js"></script>
+  <script src="js/client/audio.js"></script>
+  <script src="js/client/bookmarks.js"></script>
+  <script src="js/client/journal.js"></script>
   <script src="js/client/main.js"></script>
 </body>
 </html>

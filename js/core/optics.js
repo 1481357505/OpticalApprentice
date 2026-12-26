@@ -12,6 +12,11 @@
   const LOGIC_W = 1280;
   const LOGIC_H = 720;
 
+  function getWorldWidth(level) {
+    const w = level && level.worldWidth;
+    return Number.isFinite(w) && w > 0 ? w : LOGIC_W;
+  }
+
   function isLiveActive(lens) {
     return !!(lens && !lens.inRack && lens.r > 0 && lens.m !== 0);
   }
@@ -97,7 +102,7 @@
   }
 
   function isSolidScreen(x, y, state, level) {
-    if (x < 0 || x > LOGIC_W) return true;
+    if (x < 0 || x > getWorldWidth(level)) return true;
     const mapped = screenToBase(x, y, state.lens, state.stamp);
     return hitBaseSolid(mapped.x, mapped.y, state.activeSolids || level.solids) !== null;
   }
@@ -136,7 +141,7 @@
    * visible solid appears, or null if clear.
    */
   function firstVerticalColumnHit(x, yTop, yBottom, state, level) {
-    if (x < 0 || x > LOGIC_W) return yTop;
+    if (x < 0 || x > getWorldWidth(level)) return yTop;
     if (yBottom - yTop <= 2e-5) return null;
 
     const solids = state.activeSolids || level.solids;
@@ -315,6 +320,7 @@
   return {
     LOGIC_W,
     LOGIC_H,
+    getWorldWidth,
     isLiveActive,
     isStampActive,
     resolveSolidTerrain,
