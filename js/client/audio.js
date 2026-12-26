@@ -867,54 +867,64 @@
       return next;
     },
     getMusicState: () => {
-      const tone = computeAcousticTarget(desiredMusic.chapter, desiredMusic.room, desiredMusic.lensMode);
+      const ch = desiredMusic.chapter;
+      const tone = computeAcousticTarget(ch, desiredMusic.room, desiredMusic.lensMode);
+      const bufInfo = decodedBuffers[ch]
+        ? "dec:" + Math.round(decodedBuffers[ch].duration) + "s"
+        : rawBuffers[ch]
+        ? "raw:" + Math.round(rawBuffers[ch].byteLength / 1024) + "K"
+        : fetchPromises[ch]
+        ? "fetching"
+        : decodePromises[ch]
+        ? "decoding"
+        : "empty";
+      const htmlInfo = activeHtmlAudio
+        ? `rs=${activeHtmlAudio.el.readyState},ns=${activeHtmlAudio.el.networkState},${activeHtmlAudio.el.paused ? "paused" : "play"},t=${(activeHtmlAudio.el.currentTime || 0).toFixed(1)}`
+        : "none";
+      const base = {
+        muted: musicMuted,
+        sr: ctx ? ctx.sampleRate : 0,
+        ctxState: ctx ? ctx.state : "none",
+        loadingChapter,
+        bufInfo,
+        htmlInfo,
+        lastError: lastAudioError,
+        room: desiredMusic.room,
+        lensMode: desiredMusic.lensMode,
+        tone
+      };
       if (activeHtmlAudio && !activeHtmlAudio.el.paused) {
         return {
+          ...base,
           chapter: activeHtmlAudio.chapter,
           playing: true,
           fallback: "html-audio",
           offset: activeHtmlAudio.el.currentTime || 0,
           duration: activeHtmlAudio.el.duration || 0,
-          gain: DEFAULT_MUSIC_GAIN,
-          room: desiredMusic.room,
-          lensMode: desiredMusic.lensMode,
-          ctxState: ctx ? ctx.state : "none",
-          loadingChapter,
-          lastError: lastAudioError,
-          tone
+          gain: DEFAULT_MUSIC_GAIN
         };
       }
       if (!activePlayer || !ctx) {
         return {
-          chapter: desiredMusic.chapter,
+          ...base,
+          chapter: ch,
           playing: false,
           fallback: activeHtmlAudio ? "html-audio-paused" : null,
-          offset: chapterOffsets[desiredMusic.chapter] || 0,
-          duration: decodedBuffers[desiredMusic.chapter]?.duration || 0,
-          gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN,
-          room: desiredMusic.room,
-          lensMode: desiredMusic.lensMode,
-          ctxState: ctx ? ctx.state : "none",
-          loadingChapter,
-          lastError: lastAudioError,
-          tone
+          offset: chapterOffsets[ch] || 0,
+          duration: decodedBuffers[ch]?.duration || 0,
+          gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN
         };
       }
       const elapsed = Math.max(0, ctx.currentTime - activePlayer.startedAt);
       const offset = activePlayer.duration > 0 ? (activePlayer.startOffset + elapsed) % activePlayer.duration : 0;
       return {
+        ...base,
         chapter: activePlayer.chapter,
         playing: true,
         fallback: null,
         offset,
         duration: activePlayer.duration,
-        gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN,
-        room: desiredMusic.room,
-        lensMode: desiredMusic.lensMode,
-        ctxState: ctx.state,
-        loadingChapter,
-        lastError: lastAudioError,
-        tone
+        gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN
       };
     }
   };

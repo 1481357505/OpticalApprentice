@@ -1465,14 +1465,18 @@
     btnDebug.disabled = false;
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
-    if (statusPill && allowDebugUi && debugOn && AudioFx && typeof AudioFx.getMusicState === "function") {
-      const ms = AudioFx.getMusicState();
-      statusPill.dataset.audioDebug = "1";
-      statusPill.textContent = `BGM ch=${ms.chapter} play=${ms.playing} mode=${ms.fallback || "webaudio"} ctx=${ms.ctxState}${ms.lastError ? " err=" + ms.lastError : ""}`;
-      statusPill.hidden = false;
-    } else if (statusPill && statusPill.dataset.audioDebug === "1") {
-      delete statusPill.dataset.audioDebug;
-      statusPill.hidden = true;
+    function updateAudioDebugPill() {
+      if (!statusPill) return;
+      if (allowDebugUi && debugOn && AudioFx && typeof AudioFx.getMusicState === "function") {
+        const ms = AudioFx.getMusicState();
+        statusPill.dataset.audioDebug = "1";
+        statusPill.textContent = `BGM ch=${ms.chapter} m=${ms.muted ? 1 : 0} play=${ms.playing} mode=${ms.fallback || "wa"} t=${(ms.offset || 0).toFixed(1)}s ctx=${ms.ctxState}/${ms.sr} buf=${ms.bufInfo} html=${ms.htmlInfo}${ms.lastError ? " err=" + ms.lastError : ""}`;
+        statusPill.hidden = false;
+      } else if (statusPill.dataset.audioDebug === "1") {
+        delete statusPill.dataset.audioDebug;
+        statusPill.hidden = true;
+        statusPill.textContent = "";
+      }
     }
 
     if (btnHint && hintCard) {
@@ -1558,8 +1562,13 @@
     }
 
     // Keep gameplay completely free of hint/failure popup text; rely on visual feedback on canvas.
-    statusPill.hidden = true;
-    statusPill.textContent = "";
+    if (allowDebugUi && debugOn) {
+      updateAudioDebugPill();
+    } else {
+      delete statusPill.dataset.audioDebug;
+      statusPill.hidden = true;
+      statusPill.textContent = "";
+    }
   }
 
   function toViewCoords(e) {
@@ -2510,6 +2519,7 @@
 
     let last = performance.now();
     let acc = 0;
+    let debugPillAcc = 0;
     const STEP = 1 / 60;
     let lastPreview = null;
 
@@ -2519,6 +2529,14 @@
       if (coverOpen || bookOpen || document.hidden) {
         requestAnimationFrame(frame);
         return;
+      }
+      if (debugOn && statusPill && statusPill.dataset.audioDebug === "1" && AudioFx && typeof AudioFx.getMusicState === "function") {
+        debugPillAcc += dt;
+        if (debugPillAcc >= 0.4) {
+          debugPillAcc = 0;
+          const ms = AudioFx.getMusicState();
+          statusPill.textContent = `BGM ch=${ms.chapter} m=${ms.muted ? 1 : 0} play=${ms.playing} mode=${ms.fallback || "wa"} t=${(ms.offset || 0).toFixed(1)}s ctx=${ms.ctxState}/${ms.sr} buf=${ms.bufInfo} html=${ms.htmlInfo}${ms.lastError ? " err=" + ms.lastError : ""}`;
+        }
       }
       acc += dt;
       while (acc >= STEP) {
