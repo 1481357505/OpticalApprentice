@@ -143,6 +143,8 @@
 
     const now = ctx.currentTime;
     const dur = immediate ? 0.02 : TONE_RAMP_SEC;
+    const maxLp = Math.max(2000, ((ctx.sampleRate || 44100) * 0.45));
+    const safeLpHz = Math.min(target.lpHz, maxLp);
 
     musicLp.frequency.cancelScheduledValues(now);
     musicShelf.gain.cancelScheduledValues(now);
@@ -150,13 +152,13 @@
     musicSpaceSend.gain.cancelScheduledValues(now);
 
     if (immediate) {
-      musicLp.frequency.setValueAtTime(target.lpHz, now);
+      musicLp.frequency.setValueAtTime(safeLpHz, now);
       musicShelf.gain.setValueAtTime(target.shelfDb, now);
       musicDry.gain.setValueAtTime(target.dry, now);
       musicSpaceSend.gain.setValueAtTime(target.wet, now);
     } else {
-      musicLp.frequency.setValueAtTime(Math.max(40, musicLp.frequency.value), now);
-      musicLp.frequency.exponentialRampToValueAtTime(Math.max(40, target.lpHz), now + dur);
+      musicLp.frequency.setValueAtTime(Math.min(maxLp, Math.max(40, musicLp.frequency.value)), now);
+      musicLp.frequency.exponentialRampToValueAtTime(Math.max(40, safeLpHz), now + dur);
       musicShelf.gain.setValueAtTime(musicShelf.gain.value, now);
       musicShelf.gain.linearRampToValueAtTime(target.shelfDb, now + dur);
       musicDry.gain.setValueAtTime(musicDry.gain.value, now);
@@ -265,13 +267,23 @@
         desiredMusic.enabled &&
         !desiredMusic.hidden &&
         desiredMusic.chapter >= 1 &&
-        (!activePlayer || activePlayer.chapter !== desiredMusic.chapter) &&
-        (!activeHtmlAudio || activeHtmlAudio.chapter !== desiredMusic.chapter) &&
-        loadingChapter !== desiredMusic.chapter
+        (!activePlayer || activePlayer.chapter !== desiredMusic.chapter)
       ) {
-        refreshMusic(RESUME_FADE_SEC);
+        // Inside a real user gesture on online mobile/WeChat, start streaming <audio> immediately
+        // if the decoded Web Audio buffer isn't ready yet so BGM begins in <1s without waiting for full download.
+        if (!decodedBuffers[desiredMusic.chapter] && !hasInlineTrack(desiredMusic.chapter)) {
+          tryStartHtmlAudioFallback(desiredMusic.chapter);
+        }
+        if (loadingChapter !== desiredMusic.chapter) {
+          refreshMusic(RESUME_FADE_SEC);
+        }
       } else if (activeHtmlAudio && activeHtmlAudio.el.paused && !musicMuted && desiredMusic.enabled && !desiredMusic.hidden) {
-        activeHtmlAudio.el.play().catch(() => {});
+        const pr = activeHtmlAudio.el.play();
+        if (pr && typeof pr.catch === "function") {
+          pr.catch((err) => {
+            lastAudioError = "html-resume:" + (err && err.name ? err.name : String(err));
+          });
+        }
       }
       return ctx;
     } catch (_e) {
@@ -396,6 +408,13 @@
     return decodePromises[ch];
   }
 
+  function hasInlineTrack(ch) {
+    const inline = root.OA_INLINE_AUDIO && root.OA_INLINE_AUDIO[ch];
+    return typeof inline === "string" && inline.length > 0;
+  }
+
+  let sharedHtmlEl = null;
+
   function stopHtmlAudioFallback() {
     if (!activeHtmlAudio) return;
     const h = activeHtmlAudio;
@@ -405,40 +424,71 @@
         chapterOffsets[h.chapter] = h.el.currentTime;
       }
       h.el.pause();
-      h.el.src = "";
     } catch (_e) { /* noop */ }
   }
 
   function tryStartHtmlAudioFallback(ch) {
     if (typeof root.Audio !== "function" || !TRACK_FILES[ch]) return false;
+    if (hasInlineTrack(ch)) return false;
     if (root.location && root.location.protocol === "file:") return false;
     if (musicMuted || !desiredMusic.enabled || desiredMusic.hidden || desiredMusic.chapter !== ch) return false;
     if (activeHtmlAudio && activeHtmlAudio.chapter === ch) {
-      if (activeHtmlAudio.el.paused) activeHtmlAudio.el.play().catch(() => {});
+      if (activeHtmlAudio.el.paused) {
+        const pr = activeHtmlAudio.el.play();
+        if (pr && typeof pr.catch === "function") {
+          pr.catch((err) => {
+            lastAudioError = "html-play:" + (err && err.name ? err.name : String(err));
+          });
+        }
+      }
       return true;
     }
     stopHtmlAudioFallback();
     try {
-      const el = new root.Audio(TRACK_FILES[ch]);
-      el.loop = true;
-      el.preload = "auto";
-      el.playsInline = true;
+      if (!sharedHtmlEl) {
+        sharedHtmlEl = new root.Audio();
+        sharedHtmlEl.loop = true;
+        sharedHtmlEl.preload = "auto";
+        sharedHtmlEl.playsInline = true;
+        if (typeof sharedHtmlEl.setAttribute === "function") {
+          sharedHtmlEl.setAttribute("playsinline", "");
+          sharedHtmlEl.setAttribute("webkit-playsinline", "");
+        }
+        sharedHtmlEl.addEventListener("error", () => {
+          const code = sharedHtmlEl.error ? sharedHtmlEl.error.code : "unknown";
+          lastAudioError = "html-err:" + code;
+        });
+      }
+      const el = sharedHtmlEl;
+      const targetSrc = TRACK_FILES[ch];
+      if (el.dataset ? el.dataset.oaTrack !== targetSrc : el._oaTrack !== targetSrc) {
+        el.src = targetSrc;
+        if (el.dataset) el.dataset.oaTrack = targetSrc;
+        el._oaTrack = targetSrc;
+      }
       el.volume = DEFAULT_MUSIC_GAIN;
       const offset = chapterOffsets[ch] || 0;
       if (offset > 0) {
-        el.addEventListener("loadedmetadata", () => {
-          try {
-            if (el.duration > 0) el.currentTime = offset % el.duration;
-          } catch (_e) { /* noop */ }
-        }, { once: true });
+        if (el.readyState >= 1 && el.duration > 0) {
+          try { el.currentTime = offset % el.duration; } catch (_e) { /* noop */ }
+        } else {
+          el.addEventListener("loadedmetadata", () => {
+            try {
+              if (el.duration > 0) el.currentTime = offset % el.duration;
+            } catch (_e) { /* noop */ }
+          }, { once: true });
+        }
       }
       activeHtmlAudio = { chapter: ch, el };
       const pr = el.play();
       if (pr && typeof pr.catch === "function") {
-        pr.catch(() => {});
+        pr.catch((err) => {
+          lastAudioError = "html-play:" + (err && err.name ? err.name : String(err));
+        });
       }
       return true;
-    } catch (_e) {
+    } catch (err) {
+      lastAudioError = "html-init:" + (err && err.message ? err.message : String(err));
       activeHtmlAudio = null;
       return false;
     }
@@ -571,6 +621,10 @@
     if (activeHtmlAudio && activeHtmlAudio.chapter !== ch) {
       stopHtmlAudioFallback();
     }
+    // Online mobile/WeChat: start streaming <audio> immediately while Web Audio finishes fetching/decoding.
+    if (!rawBuffers[ch] && !hasInlineTrack(ch)) {
+      tryStartHtmlAudioFallback(ch);
+    }
     loadChapterBuffer(ac, ch).then((buf) => {
       if (gen !== requestGen) return;
       loadingChapter = 0;
@@ -585,16 +639,16 @@
         return;
       }
       if (!buf) {
-        // Fallback to native streaming <audio> if fetch/decode fails on mobile WebView.
         tryStartHtmlAudioFallback(ch);
         return;
       }
       if (activePlayer && activePlayer.chapter === ch) return;
+      const wasStreaming = !!(activeHtmlAudio && activeHtmlAudio.chapter === ch && !activeHtmlAudio.el.paused);
       stopHtmlAudioFallback();
-      const had = !!activePlayer;
+      const had = !!activePlayer || wasStreaming;
       stopActivePlayer(fadeSec);
       applyAcousticTone(!had);
-      startPlayer(ctx, ch, buf, fadeSec);
+      startPlayer(ctx, ch, buf, wasStreaming ? 0.16 : fadeSec);
     });
   }
 

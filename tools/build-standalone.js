@@ -69,18 +69,33 @@ function inline(template, tag, code) {
   if (!template.includes(tag)) throw Error("Missing build tag " + tag);
   return template.replace(tag, () => code);
 }
+function inlineAsset(template, pattern, code, label) {
+  if (!pattern.test(template)) throw Error("Missing build tag " + label);
+  return template.replace(pattern, () => code);
+}
 function script(name) {
   return "<script>\n" + read(name).replace(/<\/script/gi, "<\\/script") + "\n</script>";
 }
 function style(name) {
   return "<style>\n" + read(name) + "\n</style>";
 }
-let game = inline(read("index.html"), '<link rel="stylesheet" href="css/style.css" />', style("css/style.css"));
+let game = inlineAsset(
+  read("index.html"),
+  /<link rel="stylesheet" href="css\/style\.css(?:\?[^"]*)?" \/>/,
+  style("css/style.css"),
+  "css/style.css"
+);
 for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/main.js"]) {
   const setup = file === core[0]
     ? "<script>window.OA_INLINE_LEVELS = " + slot + ";" + audioSlot + "</script>\n"
     : "";
-  game = inline(game, '<script src="' + file + '"></script>', setup + script(file));
+  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  game = inlineAsset(
+    game,
+    new RegExp('<script src="' + escaped + '(?:\\?[^"]*)?"><\\/script>'),
+    setup + script(file),
+    file
+  );
 }
 function buildPlayable(htmlBase, payload) {
   const audioMap = pickChapterAudio(payload.levels);

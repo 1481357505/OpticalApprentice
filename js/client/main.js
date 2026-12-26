@@ -1465,6 +1465,15 @@
     btnDebug.disabled = false;
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
+    if (statusPill && allowDebugUi && debugOn && AudioFx && typeof AudioFx.getMusicState === "function") {
+      const ms = AudioFx.getMusicState();
+      statusPill.dataset.audioDebug = "1";
+      statusPill.textContent = `BGM ch=${ms.chapter} play=${ms.playing} mode=${ms.fallback || "webaudio"} ctx=${ms.ctxState}${ms.lastError ? " err=" + ms.lastError : ""}`;
+      statusPill.hidden = false;
+    } else if (statusPill && statusPill.dataset.audioDebug === "1") {
+      delete statusPill.dataset.audioDebug;
+      statusPill.hidden = true;
+    }
 
     if (btnHint && hintCard) {
       btnHint.setAttribute("aria-expanded", String(hintOpen));
@@ -2135,6 +2144,7 @@
       document.addEventListener("pointerdown", unlockAudio, { passive: true });
       document.addEventListener("touchend", unlockAudio, { passive: true });
       document.addEventListener("click", unlockAudio, { passive: true });
+      document.addEventListener("WeixinJSBridgeReady", unlockAudio, { passive: true });
       document.addEventListener("keydown", unlockAudio, { once: true });
     }
 
