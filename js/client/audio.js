@@ -47,15 +47,20 @@
   const lastAt = Object.create(null);
 
   const decodedBuffers = Object.create(null);
+  const rawBuffers = Object.create(null);
+  const fetchPromises = Object.create(null);
   const decodePromises = Object.create(null);
-  const failedChapters = Object.create(null);
+  const retryAfter = Object.create(null);
   const chapterOffsets = Object.create(null);
 
   let activePlayer = null; // { chapter, src, gain, startedAt, startOffset, duration }
+  let activeHtmlAudio = null; // { chapter, el } fallback when Web Audio decode fails on mobile
   const fadingPlayers = new Set();
   let desiredMusic = { enabled: false, chapter: 0, room: 0, lensMode: "none", hidden: false };
   let lastToneKey = "";
   let requestGen = 0;
+  let loadingChapter = 0;
+  let lastAudioError = "";
 
   function safeGetStorage(key) {
     try {
@@ -224,8 +229,21 @@
     try {
       if (!ctx) {
         ctx = new AC();
+        ctx.onstatechange = () => {
+          if (ctx && ctx.state === "running") {
+            refreshMusic(RESUME_FADE_SEC);
+          }
+        };
       }
-      if (ctx.state === "suspended") {
+      if (ctx.state !== "running") {
+        // Silent 1-sample kick improves AudioContext unlock reliability on iOS Safari & WeChat WebView.
+        try {
+          const b = ctx.createBuffer(1, 1, 22050);
+          const s = ctx.createBufferSource();
+          s.buffer = b;
+          s.connect(ctx.destination);
+          s.start(0);
+        } catch (_e) { /* noop */ }
         ctx.resume().then(() => {
           refreshMusic(RESUME_FADE_SEC);
         }).catch(() => {});
@@ -242,7 +260,19 @@
         }
       }
       ensureBuses(ctx);
-      refreshMusic(RESUME_FADE_SEC);
+      if (
+        !musicMuted &&
+        desiredMusic.enabled &&
+        !desiredMusic.hidden &&
+        desiredMusic.chapter >= 1 &&
+        (!activePlayer || activePlayer.chapter !== desiredMusic.chapter) &&
+        (!activeHtmlAudio || activeHtmlAudio.chapter !== desiredMusic.chapter) &&
+        loadingChapter !== desiredMusic.chapter
+      ) {
+        refreshMusic(RESUME_FADE_SEC);
+      } else if (activeHtmlAudio && activeHtmlAudio.el.paused && !musicMuted && desiredMusic.enabled && !desiredMusic.hidden) {
+        activeHtmlAudio.el.play().catch(() => {});
+      }
       return ctx;
     } catch (_e) {
       return null;
@@ -281,10 +311,50 @@
     });
   }
 
+  function fetchChapterBytes(ch) {
+    if (rawBuffers[ch]) return Promise.resolve(rawBuffers[ch]);
+    if (fetchPromises[ch]) return fetchPromises[ch];
+    if (!TRACK_FILES[ch]) return Promise.resolve(null);
+    if (typeof root.fetch !== "function" || (root.location && root.location.protocol === "file:")) {
+      return Promise.resolve(null);
+    }
+    fetchPromises[ch] = root.fetch(TRACK_FILES[ch])
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.arrayBuffer();
+      })
+      .then((ab) => {
+        delete fetchPromises[ch];
+        if (!ab || !ab.byteLength) return null;
+        rawBuffers[ch] = ab;
+        return ab;
+      })
+      .catch((err) => {
+        delete fetchPromises[ch];
+        lastAudioError = "fetch:" + (err && err.message ? err.message : String(err));
+        retryAfter[ch] = Date.now() + 2500;
+        if (root.console && typeof root.console.warn === "function") {
+          root.console.warn("[OA.Audio] Failed to fetch chapter " + ch + " music:", err);
+        }
+        return null;
+      });
+    return fetchPromises[ch];
+  }
+
+  function preloadChapter(levelOrKey) {
+    if (musicMuted) return;
+    const ch = resolveChapter(levelOrKey);
+    if (!ch || decodedBuffers[ch] || rawBuffers[ch]) return;
+    const inline = root.OA_INLINE_AUDIO && root.OA_INLINE_AUDIO[ch];
+    if (typeof inline === "string" && inline.length > 0) return;
+    fetchChapterBytes(ch);
+  }
+
   function loadChapterBuffer(ac, ch) {
     if (decodedBuffers[ch]) return Promise.resolve(decodedBuffers[ch]);
     if (decodePromises[ch]) return decodePromises[ch];
-    if (failedChapters[ch] || !TRACK_FILES[ch]) return Promise.resolve(null);
+    if (!TRACK_FILES[ch]) return Promise.resolve(null);
+    if (retryAfter[ch] && Date.now() < retryAfter[ch]) return Promise.resolve(null);
 
     const inline = root.OA_INLINE_AUDIO && root.OA_INLINE_AUDIO[ch];
     let p;
@@ -293,14 +363,12 @@
         .then(() => base64ToArrayBuffer(inline))
         .then((ab) => decodeBufferCompat(ac, ab));
     } else if (typeof root.fetch === "function" && (!root.location || root.location.protocol !== "file:")) {
-      p = root.fetch(TRACK_FILES[ch])
-        .then((r) => {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.arrayBuffer();
-        })
-        .then((ab) => decodeBufferCompat(ac, ab));
+      p = fetchChapterBytes(ch).then((ab) => {
+        if (!ab) return null;
+        // Clone so detached ArrayBuffer never corrupts cached bytes on retry.
+        return decodeBufferCompat(ac, ab.slice(0));
+      });
     } else {
-      failedChapters[ch] = true;
       return Promise.resolve(null);
     }
 
@@ -308,21 +376,72 @@
       .then((buf) => {
         delete decodePromises[ch];
         if (!buf || !(buf.duration > 0)) {
-          failedChapters[ch] = true;
+          retryAfter[ch] = Date.now() + 2500;
           return null;
         }
+        delete retryAfter[ch];
+        delete rawBuffers[ch];
         decodedBuffers[ch] = buf;
         return buf;
       })
       .catch((err) => {
         delete decodePromises[ch];
-        failedChapters[ch] = true;
+        lastAudioError = "decode:" + (err && err.message ? err.message : String(err));
+        retryAfter[ch] = Date.now() + 3000;
         if (root.console && typeof root.console.warn === "function") {
-          root.console.warn("[OA.Audio] Failed to load chapter " + ch + " music:", err);
+          root.console.warn("[OA.Audio] Failed to decode chapter " + ch + " music:", err);
         }
         return null;
       });
     return decodePromises[ch];
+  }
+
+  function stopHtmlAudioFallback() {
+    if (!activeHtmlAudio) return;
+    const h = activeHtmlAudio;
+    activeHtmlAudio = null;
+    try {
+      if (Number.isFinite(h.el.currentTime) && h.el.currentTime > 0) {
+        chapterOffsets[h.chapter] = h.el.currentTime;
+      }
+      h.el.pause();
+      h.el.src = "";
+    } catch (_e) { /* noop */ }
+  }
+
+  function tryStartHtmlAudioFallback(ch) {
+    if (typeof root.Audio !== "function" || !TRACK_FILES[ch]) return false;
+    if (root.location && root.location.protocol === "file:") return false;
+    if (musicMuted || !desiredMusic.enabled || desiredMusic.hidden || desiredMusic.chapter !== ch) return false;
+    if (activeHtmlAudio && activeHtmlAudio.chapter === ch) {
+      if (activeHtmlAudio.el.paused) activeHtmlAudio.el.play().catch(() => {});
+      return true;
+    }
+    stopHtmlAudioFallback();
+    try {
+      const el = new root.Audio(TRACK_FILES[ch]);
+      el.loop = true;
+      el.preload = "auto";
+      el.playsInline = true;
+      el.volume = DEFAULT_MUSIC_GAIN;
+      const offset = chapterOffsets[ch] || 0;
+      if (offset > 0) {
+        el.addEventListener("loadedmetadata", () => {
+          try {
+            if (el.duration > 0) el.currentTime = offset % el.duration;
+          } catch (_e) { /* noop */ }
+        }, { once: true });
+      }
+      activeHtmlAudio = { chapter: ch, el };
+      const pr = el.play();
+      if (pr && typeof pr.catch === "function") {
+        pr.catch(() => {});
+      }
+      return true;
+    } catch (_e) {
+      activeHtmlAudio = null;
+      return false;
+    }
   }
 
   function savePlayerOffset(p) {
@@ -415,7 +534,9 @@
 
     if (!shouldPlay) {
       requestGen += 1;
+      loadingChapter = 0;
       stopActivePlayer(musicMuted || desiredMusic.hidden ? PAUSE_FADE_SEC : fadeSec);
+      stopHtmlAudioFallback();
       if (musicMuted || desiredMusic.hidden) stopAllFadingNow();
       return;
     }
@@ -426,20 +547,33 @@
       return;
     }
 
-    const gen = ++requestGen;
-    const ac = ctx;
-    const hadPlayer = !!activePlayer;
     if (decodedBuffers[ch]) {
+      loadingChapter = 0;
+      stopHtmlAudioFallback();
+      const hadPlayer = !!activePlayer;
       stopActivePlayer(fadeSec);
       applyAcousticTone(!hadPlayer);
-      startPlayer(ac, ch, decodedBuffers[ch], fadeSec);
+      startPlayer(ctx, ch, decodedBuffers[ch], fadeSec);
       return;
     }
 
-    // Fade out previous chapter while decoding the requested chapter asynchronously.
+    // Already loading this exact chapter — keep in-flight fetch/decode untouched!
+    if (loadingChapter === ch && decodePromises[ch]) {
+      applyAcousticTone(false);
+      return;
+    }
+
+    const gen = ++requestGen;
+    loadingChapter = ch;
+    const ac = ctx;
+    // Fade out previous chapter while fetching/decoding the requested chapter asynchronously.
     stopActivePlayer(fadeSec);
+    if (activeHtmlAudio && activeHtmlAudio.chapter !== ch) {
+      stopHtmlAudioFallback();
+    }
     loadChapterBuffer(ac, ch).then((buf) => {
-      if (!buf || gen !== requestGen) return;
+      if (gen !== requestGen) return;
+      loadingChapter = 0;
       if (
         musicMuted ||
         !desiredMusic.enabled ||
@@ -450,7 +584,13 @@
       ) {
         return;
       }
+      if (!buf) {
+        // Fallback to native streaming <audio> if fetch/decode fails on mobile WebView.
+        tryStartHtmlAudioFallback(ch);
+        return;
+      }
       if (activePlayer && activePlayer.chapter === ch) return;
+      stopHtmlAudioFallback();
       const had = !!activePlayer;
       stopActivePlayer(fadeSec);
       applyAcousticTone(!had);
@@ -472,10 +612,13 @@
     desiredMusic.lensMode = nextLensMode;
     if (!nextEnabled || !nextChapter) {
       requestGen += 1;
+      loadingChapter = 0;
       stopActivePlayer(PAUSE_FADE_SEC);
+      stopHtmlAudioFallback();
       return;
     }
-    if (chapterChanged || enabledChanged || !activePlayer) {
+    if (chapterChanged) preloadChapter(nextChapter);
+    if (chapterChanged || enabledChanged || (!activePlayer && !activeHtmlAudio)) {
       refreshMusic(chapterChanged ? SWITCH_FADE_SEC : RESUME_FADE_SEC);
     } else if (toneChanged) {
       applyAcousticTone(false);
@@ -488,7 +631,9 @@
     desiredMusic.hidden = nextHidden;
     if (nextHidden) {
       requestGen += 1;
+      loadingChapter = 0;
       stopActivePlayer(0);
+      stopHtmlAudioFallback();
       stopAllFadingNow();
     } else {
       refreshMusic(RESUME_FADE_SEC);
@@ -591,10 +736,15 @@
     saveAudioPrefs();
     if (musicMuted) {
       requestGen += 1;
+      loadingChapter = 0;
       stopActivePlayer(PAUSE_FADE_SEC);
+      stopHtmlAudioFallback();
       stopAllFadingNow();
     } else {
+      // Allow immediate retry when user explicitly turns music back on.
+      for (const k of Object.keys(retryAfter)) delete retryAfter[k];
       ensureContext();
+      refreshMusic(RESUME_FADE_SEC);
     }
     return musicMuted;
   }
@@ -609,6 +759,7 @@
   root.OA = root.OA || {};
   root.OA.Audio = {
     unlock: ensureContext,
+    preloadChapter,
     resolveChapter,
     play,
     syncMusic,
@@ -631,10 +782,14 @@
       saveAudioPrefs();
       if (m) {
         requestGen += 1;
+        loadingChapter = 0;
         stopActivePlayer(PAUSE_FADE_SEC);
+        stopHtmlAudioFallback();
         stopAllFadingNow();
       } else {
+        for (const k of Object.keys(retryAfter)) delete retryAfter[k];
         ensureContext();
+        refreshMusic(RESUME_FADE_SEC);
       }
       return m;
     },
@@ -645,25 +800,49 @@
       saveAudioPrefs();
       if (next) {
         requestGen += 1;
+        loadingChapter = 0;
         stopActivePlayer(PAUSE_FADE_SEC);
+        stopHtmlAudioFallback();
         stopAllFadingNow();
       } else {
+        for (const k of Object.keys(retryAfter)) delete retryAfter[k];
         ensureContext();
+        refreshMusic(RESUME_FADE_SEC);
         play("arm");
       }
       return next;
     },
     getMusicState: () => {
       const tone = computeAcousticTarget(desiredMusic.chapter, desiredMusic.room, desiredMusic.lensMode);
+      if (activeHtmlAudio && !activeHtmlAudio.el.paused) {
+        return {
+          chapter: activeHtmlAudio.chapter,
+          playing: true,
+          fallback: "html-audio",
+          offset: activeHtmlAudio.el.currentTime || 0,
+          duration: activeHtmlAudio.el.duration || 0,
+          gain: DEFAULT_MUSIC_GAIN,
+          room: desiredMusic.room,
+          lensMode: desiredMusic.lensMode,
+          ctxState: ctx ? ctx.state : "none",
+          loadingChapter,
+          lastError: lastAudioError,
+          tone
+        };
+      }
       if (!activePlayer || !ctx) {
         return {
           chapter: desiredMusic.chapter,
           playing: false,
+          fallback: activeHtmlAudio ? "html-audio-paused" : null,
           offset: chapterOffsets[desiredMusic.chapter] || 0,
           duration: decodedBuffers[desiredMusic.chapter]?.duration || 0,
           gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN,
           room: desiredMusic.room,
           lensMode: desiredMusic.lensMode,
+          ctxState: ctx ? ctx.state : "none",
+          loadingChapter,
+          lastError: lastAudioError,
           tone
         };
       }
@@ -672,11 +851,15 @@
       return {
         chapter: activePlayer.chapter,
         playing: true,
+        fallback: null,
         offset,
         duration: activePlayer.duration,
         gain: musicBus ? musicBus.gain.value : DEFAULT_MUSIC_GAIN,
         room: desiredMusic.room,
         lensMode: desiredMusic.lensMode,
+        ctxState: ctx.state,
+        loadingChapter,
+        lastError: lastAudioError,
         tone
       };
     }

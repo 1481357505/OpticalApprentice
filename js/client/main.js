@@ -2131,11 +2131,17 @@
     btnJournalGo = document.getElementById("btnJournalGo");
 
     if (AudioFx && !root.OA_EDITOR_PREVIEW) {
-      document.addEventListener("pointerdown", () => AudioFx.unlock(), { passive: true });
-      document.addEventListener("keydown", () => AudioFx.unlock(), { once: true });
+      const unlockAudio = () => AudioFx.unlock();
+      document.addEventListener("pointerdown", unlockAudio, { passive: true });
+      document.addEventListener("touchend", unlockAudio, { passive: true });
+      document.addEventListener("click", unlockAudio, { passive: true });
+      document.addEventListener("keydown", unlockAudio, { once: true });
     }
 
     await loadLevelsFromSource();
+    if (AudioFx && !root.OA_EDITOR_PREVIEW && typeof AudioFx.preloadChapter === "function" && levelsData?.levels?.length) {
+      AudioFx.preloadChapter(levelsData.levels[resumeIndex()] || levelsData.levels[0]);
+    }
 
     roomPanel = document.getElementById("roomPanel");
     roomName = document.getElementById("roomName");
