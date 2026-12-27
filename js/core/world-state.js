@@ -1181,39 +1181,73 @@
         }
       }
     } else {
-      const dySet = new Set([0]);
+      const dyMap = new Map([[0, 0]]);
+      const addDy = (v) => {
+        const k = Math.round(v * 10000);
+        if (!dyMap.has(k)) dyMap.set(k, v);
+      };
       if (Math.abs(1 - M) > 1e-5) {
-        const yVals = collectLevelElevations(activeLv);
-        const treadYs = collectWalkableTops(activeLv, M);
-        for (const yOut of treadYs) {
-          for (const yBase of treadYs) {
+        const reach = state.lens.r + 24;
+        const nearOutYs = new Set();
+        const nearBaseYs = new Set();
+        const nearTreadOutYs = new Set();
+        const nearTreadBaseYs = new Set();
+        for (const r of activeLv.solids) {
+          if (r.disabled) continue;
+          const baseNearX = r.x <= Lx + reach && r.x + r.w >= Lx - reach;
+          const sxA = Lx + M * (r.x - Lx);
+          const sxB = Lx + M * (r.x + r.w - Lx);
+          const liveNearX = Math.min(sxA, sxB) <= Lx + reach && Math.max(sxA, sxB) >= Lx - reach;
+          if (baseNearX) {
+            nearOutYs.add(r.y);
+            nearOutYs.add(r.y + r.h);
+            if (!r.nonWalkable) {
+              nearTreadOutYs.add(r.y);
+              if (M < 0) nearTreadOutYs.add(r.y + r.h);
+            }
+          }
+          if (liveNearX) {
+            nearBaseYs.add(r.y);
+            nearBaseYs.add(r.y + r.h);
+            if (!r.nonWalkable) {
+              nearTreadBaseYs.add(r.y);
+              if (M < 0) nearTreadBaseYs.add(r.y + r.h);
+            }
+          }
+        }
+        for (const yOut of nearTreadOutYs) {
+          for (const yBase of nearTreadBaseYs) {
             const yInNow = Ly + M * (yBase - Ly);
             if (Math.abs(yInNow - yOut) <= FREE_ALIGN_Y + 1e-6) {
               const lyExact = (yOut - M * yBase) / (1 - M);
               if (Math.abs(lyExact - Ly) <= 12.0) {
-                dySet.add(lyExact - Ly);
+                addDy(lyExact - Ly);
               }
             }
           }
         }
-        for (const yOut of yVals) {
-          for (const yBase of yVals) {
+        for (const yOut of nearOutYs) {
+          for (const yBase of nearBaseYs) {
             const yInNow = Ly + M * (yBase - Ly);
             if (Math.abs(yInNow - yOut) <= NavGraph.FLAT_TOL + 1e-6) {
               const lyExact = (yOut - M * yBase) / (1 - M);
               if (Math.abs(lyExact - Ly) <= 12.0) {
-                dySet.add(lyExact - Ly);
+                addDy(lyExact - Ly);
               }
             }
           }
         }
       }
 
-      for (const dy of dySet) {
+      const testedPairs = new Set();
+      for (const dy of dyMap.values()) {
         for (const x of contactCentersX(state.lens, activeLv, Ly + dy)) {
           const dx = x - Lx;
           const dist = Math.hypot(dx, dy);
-          if (dist > 12.01 || (dx === 0 && dy === 0)) continue;
+          if (dist > 12.01 || (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6)) continue;
+          const pairKey = Math.round(dx * 500) + ":" + Math.round(dy * 500);
+          if (testedPairs.has(pairKey)) continue;
+          testedPairs.add(pairKey);
           const check = simulateSnapSafetyAndStars(state, activeLv, Lx + dx, Ly + dy, state.lens.t);
           if (check.ok && check.stars.length > 0) {
             candidates.push({ x: Lx + dx, y: Ly + dy, t: state.lens.t, dist, stars: check.stars });

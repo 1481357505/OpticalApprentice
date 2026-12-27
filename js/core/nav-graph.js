@@ -229,14 +229,122 @@
   }
 
   /**
-   * Checks open rectangle (px - 8, px + 8) x (py - 46, py) at <= 0.45px column spacing
-   * so no solid (minimum screen width >= 0.5px) can slip through, while exact 16px width
-   * and exact 46px clearance succeed cleanly.
+   * Exact analytical blocked X-intervals for the open vertical strip (y - CLEARANCE_H, y)
+   * clipped to [xMin, xMax]. Valid whenever stamp is inactive (all standard levels).
+   * Returns merged sorted array of [a, b] intervals where at least one visible solid
+   * intersects {x} x (y - CLEARANCE_H, y). Zero sampling, O(solids).
+   */
+  function computeAnalyticalBlockedIntervals(y, xMin, xMax, state, level) {
+    const solids = state.activeSolids || level.solids;
+    const lens = state.lens;
+    const liveOn = Optics.isLiveActive(lens);
+    const yTop = y - CLEARANCE_H;
+    const yBot = y;
+    const rawCuts = [];
+
+    const lx = liveOn ? lens.x : 0;
+    const ly = liveOn ? lens.y : 0;
+    const lr = liveOn ? lens.r : 0;
+    const lr2 = lr * lr;
+    const lm = liveOn ? lens.m : 1;
+
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (r.disabled) continue;
+
+      // 1. Base 1x solid outside the live lens circle
+      const bvTop = r.y > yTop ? r.y : yTop;
+      const bvBot = r.y + r.h < yBot ? r.y + r.h : yBot;
+      if (bvBot - bvTop > 2e-5) {
+        const bx1 = r.x - 1e-9 > xMin ? r.x - 1e-9 : xMin;
+        const bx2 = r.x + r.w + 1e-9 < xMax ? r.x + r.w + 1e-9 : xMax;
+        if (bx2 > bx1) {
+          if (!liveOn) {
+            rawCuts.push([bx1, bx2]);
+          } else {
+            // Segment (bvTop, bvBot) is completely hidden inside the convex circle iff both endpoints are inside.
+            const dTop = Math.abs(bvTop - ly);
+            const dBot = Math.abs(bvBot - ly);
+            const dMax = dTop > dBot ? dTop : dBot;
+            const remMin = lr2 - dMax * dMax;
+            if (remMin <= 0) {
+              rawCuts.push([bx1, bx2]);
+            } else {
+              const hMin = Math.sqrt(remMin);
+              const holeL = lx - hMin;
+              const holeR = lx + hMin;
+              if (holeR <= bx1 || holeL >= bx2) {
+                rawCuts.push([bx1, bx2]);
+              } else {
+                if (holeL > bx1) rawCuts.push([bx1, holeL]);
+                if (holeR < bx2) rawCuts.push([holeR, bx2]);
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Live-lens imaged solid inside the circle
+      if (liveOn) {
+        const syA = ly + lm * (r.y - ly);
+        const syB = ly + lm * (r.y + r.h - ly);
+        const sy1 = syA < syB ? syA : syB;
+        const sy2 = syA > syB ? syA : syB;
+        const ivTop = sy1 > yTop ? sy1 : yTop;
+        const ivBot = sy2 < yBot ? sy2 : yBot;
+        if (ivBot - ivTop > 2e-5) {
+          // Closest Y in [ivTop, ivBot] to lens center determines widest chord touching the strip.
+          const yNear = ly < ivTop ? ivTop : ly > ivBot ? ivBot : ly;
+          const dyNear = yNear - ly;
+          const remMax = lr2 - dyNear * dyNear;
+          if (remMax > 0) {
+            const hMax = Math.sqrt(remMax);
+            const sxA = lx + lm * (r.x - lx);
+            const sxB = lx + lm * (r.x + r.w - lx);
+            const sx1 = sxA < sxB ? sxA : sxB;
+            const sx2 = sxA > sxB ? sxA : sxB;
+            let ix1 = sx1 > lx - hMax ? sx1 : lx - hMax;
+            let ix2 = sx2 < lx + hMax ? sx2 : lx + hMax;
+            if (ix1 < xMin) ix1 = xMin;
+            if (ix2 > xMax) ix2 = xMax;
+            if (ix2 > ix1 + 1e-6) {
+              rawCuts.push([ix1, ix2]);
+            }
+          }
+        }
+      }
+    }
+
+    if (rawCuts.length <= 1) return rawCuts;
+    rawCuts.sort((a, b) => a[0] - b[0]);
+    const merged = [rawCuts[0]];
+    for (let i = 1; i < rawCuts.length; i++) {
+      const cur = rawCuts[i];
+      const prev = merged[merged.length - 1];
+      if (cur[0] <= prev[1] + 1e-5) {
+        if (cur[1] > prev[1]) prev[1] = cur[1];
+      } else {
+        merged.push(cur);
+      }
+    }
+    return merged;
+  }
+
+  /**
+   * Exact analytical check for open rectangle (px - 8, px + 8) x (py - 46, py).
+   * Falls back to fine column sampling only when legacy stamp lens is active.
    */
   function bodyBoxClearAt(px, py, state, level) {
     if (px - HALF_FOOT < -1e-6 || px + HALF_FOOT > Optics.getWorldWidth(level) + 1e-6) return false;
     const xLo = px - HALF_FOOT + 1e-3;
     const xHi = px + HALF_FOOT - 1e-3;
+    if (!Optics.isStampActive(state.stamp)) {
+      const cuts = computeAnalyticalBlockedIntervals(py, xLo, xHi, state, level);
+      for (let i = 0; i < cuts.length; i++) {
+        if (cuts[i][1] - cuts[i][0] > 1e-5) return false;
+      }
+      return true;
+    }
     const N = 36;
     for (let i = 0; i <= N; i++) {
       const x = xLo + ((xHi - xLo) * i) / N;
@@ -272,11 +380,39 @@
     const nodes = [];
     const blockedIntervals = [];
 
+    const useAnalytical = !Optics.isStampActive(state.stamp);
     const STEP_SAMPLE = 0.45;
     for (let tIdx = 0; tIdx < mergedTreads.length; tIdx++) {
       const tr = mergedTreads[tIdx];
       const totalLen = tr.x2 - tr.x1;
       if (totalLen < 1) continue;
+
+      if (useAnalytical) {
+        let startBoundX = tr.x1;
+        let endBoundX = tr.x2;
+        if (focusX !== null) {
+          const margin = 2 * MIN_TREAD_W;
+          startBoundX = Math.max(tr.x1, focusX - margin);
+          endBoundX = Math.min(tr.x2, focusX + margin);
+          if (endBoundX - startBoundX < 1e-3) continue;
+        }
+        const cuts = computeAnalyticalBlockedIntervals(tr.y, startBoundX, endBoundX, state, level);
+        let cursor = startBoundX;
+        for (let cIdx = 0; cIdx < cuts.length; cIdx++) {
+          const cut = cuts[cIdx];
+          if (cut[0] > cursor + 1e-5) {
+            emitNodeIfWideEnough(cursor, cut[0], tr, nodes, state, level);
+          }
+          if (cut[1] - cut[0] >= 1.5) {
+            blockedIntervals.push({ x1: cut[0], x2: cut[1], y: tr.y });
+          }
+          if (cut[1] > cursor) cursor = cut[1];
+        }
+        if (endBoundX > cursor + 1e-5) {
+          emitNodeIfWideEnough(cursor, endBoundX, tr, nodes, state, level);
+        }
+        continue;
+      }
 
       const count = Math.max(2, Math.ceil(totalLen / STEP_SAMPLE));
       let first = 0;

@@ -77,6 +77,7 @@
 
   const pointer = { x: 640, y: 360, down: false, active: false };
   let gesture = null;
+  let pendingDrag = null;
   let armedMountId = null;
   let armedLensM = null;
   let placementPreview = null;
@@ -1785,6 +1786,38 @@
     canvas.setPointerCapture(e.pointerId);
   }
 
+  function applyDragTarget(tx, ty, viewPt, starting) {
+    const lv = currentLevel();
+    const res = WorldState.updateLensDrag(state, lv, tx, ty);
+    const exactNow = (state.feedback.snapPreview?.stars || []).filter((s) => s.exact).length;
+    const clearDoorsNow = countClearDoorways(state, lv);
+    if (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount) {
+      playSfx("snap");
+    }
+    if (clearDoorsNow > lastClearDoorCount) {
+      passagePeek = null;
+    }
+    lastExactSnapCount = exactNow;
+    lastClearDoorCount = clearDoorsNow;
+    if (res.blocked) {
+      playSfx("block");
+    }
+    if (res.startedFall || res.autoRestored || !state.lens.dragging) {
+      releasePointer();
+    }
+    if (viewPt && gesture) updateCanvasCursor(viewPt);
+    // The canvas follows each drag sample. Rebuild the controls only on a transition.
+    if (starting || !gesture) syncUI();
+  }
+
+  function flushPendingDrag() {
+    if (!pendingDrag) return;
+    const req = pendingDrag;
+    pendingDrag = null;
+    if (!gesture || !gesture.dragging || state.player.falling) return;
+    applyDragTarget(req.x, req.y, req.viewPt, false);
+  }
+
   function onPointerMove(e) {
     const g = gesture;
     if (g && g.id !== e.pointerId) return;
@@ -1805,6 +1838,8 @@
     if (!g.grab) return;
     const lv = currentLevel();
     const starting = !g.dragging;
+    const targetX = g.lensX + pt.x - g.start.x;
+    const targetY = g.lensY + pt.y - g.start.y;
     if (starting) {
       if (!WorldState.beginLensDrag(state, lv).ok) {
         releasePointer();
@@ -1812,31 +1847,18 @@
       }
       g.dragging = true;
       updateCanvasCursor(viewPt);
+      applyDragTarget(targetX, targetY, viewPt, true);
+      return;
     }
-    const res = WorldState.updateLensDrag(state, lv, g.lensX + pt.x - g.start.x, g.lensY + pt.y - g.start.y);
-    const exactNow = (state.feedback.snapPreview?.stars || []).filter((s) => s.exact).length;
-    const clearDoorsNow = countClearDoorways(state, lv);
-    if (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount) {
-      playSfx("snap");
-    }
-    if (clearDoorsNow > lastClearDoorCount) {
-      passagePeek = null;
-    }
-    lastExactSnapCount = exactNow;
-    lastClearDoorCount = clearDoorsNow;
-    if (res.blocked) {
-      playSfx("block");
-    }
-    if (res.startedFall || res.autoRestored || !state.lens.dragging) {
-      releasePointer();
-    }
-    // The canvas follows each drag sample. Rebuild the controls only on a transition.
-    if (starting || !gesture) syncUI();
+    // Coalesce high-frequency 120Hz/240Hz touch/mouse pointermove events to one update per display frame.
+    pendingDrag = { x: targetX, y: targetY, viewPt };
+    paintTail = 12;
   }
 
   function releasePointer() {
     const g = gesture;
     gesture = null;
+    pendingDrag = null;
     pointer.down = false;
     if (g && g.touch) pointer.active = false;
     if (g && canvas.hasPointerCapture(g.id)) canvas.releasePointerCapture(g.id);
@@ -1844,7 +1866,8 @@
 
   function finishInterruptedDrag(e) {
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
-    if (gesture.dragging && state.lens.dragging && !state.player.falling) {
+    flushPendingDrag();
+    if (gesture && gesture.dragging && state.lens.dragging && !state.player.falling) {
       WorldState.endLensDrag(state, currentLevel());
     }
     releasePointer();
@@ -1854,6 +1877,7 @@
 
   function cancelGesture(e) {
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
+    pendingDrag = null;
     if (gesture.dragging && state.lens.dragging) WorldState.cancelLensDrag(state, currentLevel());
     releasePointer();
     syncUI();
@@ -1865,6 +1889,7 @@
     if (!g || g.id !== e.pointerId) return;
     const endView = toViewCoords(e);
     if (endView.x !== pointer.x || endView.y !== pointer.y) onPointerMove(e);
+    flushPendingDrag();
     // onPointerMove may have already released gesture if support-loss triggered fall/restore
     if (!gesture) {
       syncUI();
@@ -2529,6 +2554,9 @@
       if (coverOpen || bookOpen || document.hidden) {
         requestAnimationFrame(frame);
         return;
+      }
+      if (pendingDrag) {
+        flushPendingDrag();
       }
       if (debugOn && statusPill && statusPill.dataset.audioDebug === "1" && AudioFx && typeof AudioFx.getMusicState === "function") {
         debugPillAcc += dt;
