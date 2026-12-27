@@ -299,7 +299,7 @@
    * hatch lines remain completely anchored to the paper when the lens moves,
    * giving immediate visual contrast against independent platform ticks that move with the slab.
    */
-  function drawFixedTerrainHatchScreenSpace(ctx, state, level, insideLens, camX = 0) {
+  function drawFixedTerrainHatchScreenSpace(ctx, state, level, insideLens, camX = 0, viewW = W) {
     const activeLv = level.backRoom ? root.OA.WorldState.roomLevel(level, state.room) : level;
     const L = insideLens ? state.lens : null;
     if (insideLens && !Optics.isLiveActive(L)) return;
@@ -308,7 +308,7 @@
     const pencil = isPencilStyle(level);
     const spacing = blueprint ? 16 : 12;
     const viewLeft = camX;
-    const viewRight = camX + W;
+    const viewRight = camX + viewW;
     ctx.save();
     ctx.strokeStyle = blueprint
       ? "rgba(32, 48, 64, 0.085)"
@@ -360,7 +360,7 @@
     ctx.restore();
   }
 
-  function drawWireframeWorld(ctx, state, level, insideLens, blind, camX = 0) {
+  function drawWireframeWorld(ctx, state, level, insideLens, blind, camX = 0, viewW = W) {
     const worldW = Optics.getWorldWidth(level);
     const pencil = isPencilStyle(level);
     const blueprint = isBlueprintStyle(level);
@@ -404,7 +404,7 @@
       ctx.lineWidth = insideLens ? 0.6 : 1;
       const step = insideLens ? 20 : 40;
       const gridMinX = Math.floor((camX - 400) / step) * step;
-      const gridMaxX = Math.ceil((camX + W + 400) / step) * step;
+      const gridMaxX = Math.ceil((camX + viewW + 400) / step) * step;
       const padMinX = insideLens ? Math.floor((Math.min(gridMinX, -400)) / step) * step : gridMinX;
       const padMaxX = insideLens ? Math.ceil((Math.max(gridMaxX, worldW + 400)) / step) * step : gridMaxX;
       ctx.beginPath();
@@ -1131,14 +1131,83 @@
       ctx.stroke();
     }
 
-    // Seam-join closure marks (通路接上就让接缝合拢)
+    // Seam-join closure marks & subtle drag-release snap preview (通路接上就让接缝合拢，松手自动对齐预览)
     const snap = state.feedback.snapPreview;
-    if (snap && snap.stars && snap.stars.length > 0) {
-      for (const st of snap.stars) {
-        drawSeamJoinMark(ctx, st.x, st.y, st.exact);
+    if (snap) {
+      if (
+        L.dragging &&
+        snap.dist > 0.5 &&
+        Number.isFinite(snap.x) &&
+        Number.isFinite(snap.y)
+      ) {
+        ctx.save();
+        ctx.strokeStyle = blueprint ? "rgba(33, 78, 120, 0.30)" : "rgba(182, 124, 24, 0.32)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(snap.x, snap.y, L.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(snap.x - 4.5, snap.y);
+        ctx.lineTo(snap.x + 4.5, snap.y);
+        ctx.moveTo(snap.x, snap.y - 4.5);
+        ctx.lineTo(snap.x, snap.y + 4.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (snap.stars && snap.stars.length > 0) {
+        for (const st of snap.stars) {
+          drawSeamJoinMark(ctx, st.x, st.y, st.exact);
+        }
+      }
+      if (snap.goalLandings && snap.goalLandings.length > 0) {
+        for (const gl of snap.goalLandings) {
+          drawGoalSnapMark(ctx, gl.x, gl.y, snap.dist <= 0.5);
+        }
+      }
+      if (snap.clearPassages && snap.clearPassages.length > 0) {
+        for (const cp of snap.clearPassages) {
+          drawPassageSnapMark(ctx, cp.x, cp.y, snap.dist <= 0.5);
+        }
       }
     }
 
+    ctx.restore();
+  }
+
+  function drawGoalSnapMark(ctx, x, y, exact) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = exact ? "#b87914" : "rgba(184, 121, 20, 0.72)";
+    ctx.fillStyle = exact ? "#f0b93a" : "rgba(240, 185, 58, 0.45)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(10, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(4, 0);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPassageSnapMark(ctx, x, y, exact) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = exact ? "#1d5b8a" : "rgba(29, 91, 138, 0.72)";
+    ctx.lineWidth = exact ? 2.1 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, -3);
+    ctx.lineTo(-11, 1);
+    ctx.lineTo(11, 1);
+    ctx.lineTo(11, -3);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1696,6 +1765,66 @@
           Math.hypot(conf.breakPoint.x - conf.rimPoint.x, conf.breakPoint.y - conf.rimPoint.y) > 12)
       ) {
         drawCauseMarker(ctx, conf.breakPoint.x, conf.breakPoint.y, "lack_support");
+      }
+    }
+
+    // 5. Repeated same-class failure: restrained local pulse at the exact geometric cause
+    const rc = state.feedback.repeatCue;
+    if (rc && Number.isFinite(rc.x) && Number.isFinite(rc.y)) {
+      const dur = rc.duration || 1.85;
+      const p = Math.min(1, Math.max(0, (rc.age || 0) / dur));
+      const wave = Math.abs(Math.sin(p * Math.PI * 3));
+      const alpha = Math.pow(wave, 0.72) * (1 - p * 0.65) * 0.85;
+      if (alpha > 0.04) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#b83624";
+        ctx.fillStyle = "rgba(184, 54, 36, 0.10)";
+        const expand = 4 + wave * 6;
+        if (rc.kind === "low_ceiling") {
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(rc.x - 16 - expand * 0.5, rc.y);
+          ctx.lineTo(rc.x + 16 + expand * 0.5, rc.y);
+          ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(rc.x - 12, rc.y - 4);
+          ctx.lineTo(rc.x + 12, rc.y - 4);
+          ctx.moveTo(rc.x - 6, rc.y + 8 + wave * 2);
+          ctx.lineTo(rc.x, rc.y + 3 + wave * 2);
+          ctx.lineTo(rc.x + 6, rc.y + 8 + wave * 2);
+          ctx.stroke();
+        } else if (rc.kind === "wall" || rc.kind === "high_step") {
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(rc.x, rc.y - 16 - expand * 0.5);
+          ctx.lineTo(rc.x, rc.y + 16 + expand * 0.5);
+          ctx.stroke();
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(rc.x, rc.y, 10 + expand, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (rc.kind === "blocked_passage") {
+          ctx.lineWidth = 2.4;
+          ctx.strokeRect(rc.x - 17 - expand * 0.3, rc.y - 50 - expand * 0.3, 34 + expand * 0.6, 50 + expand * 0.3);
+        } else {
+          // gap / lack_support: highlight the missing footing or break edge locally
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(rc.x - 14 - expand * 0.4, rc.y - 5);
+          ctx.lineTo(rc.x - 14 - expand * 0.4, rc.y + 3);
+          ctx.lineTo(rc.x - 6, rc.y + 3);
+          ctx.moveTo(rc.x + 14 + expand * 0.4, rc.y - 5);
+          ctx.lineTo(rc.x + 14 + expand * 0.4, rc.y + 3);
+          ctx.lineTo(rc.x + 6, rc.y + 3);
+          ctx.stroke();
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(rc.x, rc.y + 1, 11 + expand, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
   }
@@ -2419,22 +2548,90 @@
     void camX;
   }
 
+  function drawOverviewPlayerLocator(ctx, state, level, zoom, pulsePhase = 0) {
+    const p = state.player;
+    const blueprint = isBlueprintStyle(level);
+    const invZ = 1 / Math.max(0.35, zoom);
+    const accent = blueprint ? "#1d5b8a" : "#9c621d";
+    const cy = p.y - 22;
+    const baseR = 25 * Math.min(1.55, Math.max(1, invZ * 0.88));
+    const wave = 0.5 + 0.5 * Math.sin(pulsePhase * 3.1);
+
+    ctx.save();
+    // Subtle outer pulse ring around apprentice
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.24 + 0.2 * (1 - wave);
+    ctx.lineWidth = 1.4 * invZ;
+    ctx.beginPath();
+    ctx.arc(p.x, cy, baseR + wave * 9 * invZ, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Crisp restrained inner circle + short architectural callout pin above head
+    ctx.globalAlpha = 0.84;
+    ctx.lineWidth = 1.75 * invZ;
+    ctx.setLineDash([4 * invZ, 3 * invZ]);
+    ctx.beginPath();
+    ctx.arc(p.x, cy, baseR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const pinTop = Math.max(18, cy - baseR - 22 * invZ);
+    ctx.lineWidth = 1.4 * invZ;
+    ctx.beginPath();
+    ctx.moveTo(p.x, cy - baseR - 2 * invZ);
+    ctx.lineTo(p.x, pinTop);
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(p.x, pinTop, 3.4 * invZ, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function render(ctx, state, level, opts) {
     const worldW = Optics.getWorldWidth(level);
     const maxCamX = Math.max(0, worldW - W);
-    const camX = Math.max(0, Math.min(maxCamX, (opts && opts.cameraX) || 0));
+    const zoom = opts && Number.isFinite(opts.cameraZoom) ? Math.max(0.25, opts.cameraZoom) : 1;
+    const isZoomedView = Math.abs(zoom - 1) > 1e-3 || !!(opts && (opts.overview || opts.introOverview));
+    const camX = isZoomedView
+      ? (opts && Number.isFinite(opts.cameraX) ? opts.cameraX : 0)
+      : Math.max(0, Math.min(maxCamX, (opts && opts.cameraX) || 0));
+    const camY = isZoomedView && opts && Number.isFinite(opts.cameraY) ? opts.cameraY : 0;
+    const viewW = W / zoom;
 
     ctx.clearRect(0, 0, W, H);
 
+    const blueprint = isBlueprintStyle(level);
+    const pencil = isPencilStyle(level);
     const peekActive = !!(opts && opts.peekOtherRoom && level.backRoom);
     const viewState = peekActive ? { ...state, room: 1 - state.room } : state;
 
+    if (isZoomedView) {
+      // Quiet desk surface behind the full architectural sheet when zoomed out
+      ctx.fillStyle = blueprint ? "#e7eef5" : pencil ? "#e6dfd0" : "#e8e5dd";
+      ctx.fillRect(0, 0, W, H);
+    }
+
     ctx.save();
-    ctx.translate(-camX, 0);
+    if (isZoomedView) {
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX, -camY);
+      // Soft architectural sheet shadow + paper clip boundary
+      ctx.save();
+      ctx.fillStyle = blueprint ? "rgba(22, 36, 52, 0.10)" : "rgba(38, 32, 22, 0.11)";
+      ctx.fillRect(6 / zoom, 8 / zoom, worldW, H);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.rect(0, 0, worldW, H);
+      ctx.clip();
+    } else {
+      ctx.translate(-camX, 0);
+    }
 
     // 1. Base 1x World + paper-anchored fixed-terrain reference hatching
-    drawWireframeWorld(ctx, viewState, level, false, opts && opts.blind, camX);
-    drawFixedTerrainHatchScreenSpace(ctx, viewState, level, false, camX);
+    drawWireframeWorld(ctx, viewState, level, false, opts && opts.blind, camX, viewW);
+    drawFixedTerrainHatchScreenSpace(ctx, viewState, level, false, camX, viewW);
 
     // 2. Use the same optical transform for held previews and mounted lenses.
     const preview = opts && opts.armPreview;
@@ -2452,11 +2649,11 @@
       ctx.translate(L.x, L.y);
       ctx.scale(L.m, L.m);
       ctx.translate(-L.x, -L.y);
-      drawWireframeWorld(ctx, glass, level, true, opts && opts.blind, camX);
+      drawWireframeWorld(ctx, glass, level, true, opts && opts.blind, camX, viewW);
       ctx.restore();
 
       // Fixed-terrain hatching stays anchored to paper even inside the lens!
-      drawFixedTerrainHatchScreenSpace(ctx, glass, level, true, camX);
+      drawFixedTerrainHatchScreenSpace(ctx, glass, level, true, camX, viewW);
 
       ctx.restore();
     }
@@ -2464,28 +2661,37 @@
     // 3. Rails, Passages & Lens Frame FIRST, then Apprentice IN FRONT OF Lens Frame (DESIGN_SPEC v3.0)
     drawRailsAndSockets(ctx, state, level);
     drawPassages(ctx, state, level);
-    drawHintSpot(ctx, state, opts && opts.hintSpot, level, camX, {
-      armed: !!(opts && opts.armed),
-      cameraPanning: !!(opts && opts.cameraPanning)
-    });
-    drawArmPreview(ctx, state, opts && opts.armPreview, level);
+    if (!opts?.overview && !opts?.introOverview) {
+      drawHintSpot(ctx, state, opts && opts.hintSpot, level, camX, {
+        armed: !!(opts && opts.armed),
+        cameraPanning: !!(opts && opts.cameraPanning)
+      });
+      drawArmPreview(ctx, state, opts && opts.armPreview, level);
+    }
     drawLensFrameAndSeams(ctx, state, level);
     if (peekActive) {
       drawDashedApprenticeSilhouette(ctx, state.player.x, state.player.y, "#1c4e76", state.player.facing || 1);
-      drawHintPill(
-        ctx,
-        state.player.x,
-        Math.max(10, state.player.y - 72),
-        "当前位置",
-        "#1c4e76",
-        "rgba(244, 249, 254, 0.95)",
-        worldW,
-        camX
-      );
+      if (!opts?.overview && !opts?.introOverview) {
+        drawHintPill(
+          ctx,
+          state.player.x,
+          Math.max(10, state.player.y - 72),
+          "当前位置",
+          "#1c4e76",
+          "rgba(244, 249, 254, 0.95)",
+          worldW,
+          camX
+        );
+      }
     } else {
       drawApprentice(ctx, state, level);
     }
-    drawFeedbackOverlays(ctx, state, level, camX, opts && opts.passagePeek);
+    if (opts && (opts.overview || opts.introOverview)) {
+      drawOverviewPlayerLocator(ctx, state, level, zoom, opts.overviewPulse || 0);
+    }
+    if (!opts?.overview && !opts?.introOverview) {
+      drawFeedbackOverlays(ctx, state, level, camX, opts && opts.passagePeek);
+    }
 
     // 4a. World-space Debug Geometry
     if (opts && opts.debug) {
@@ -2494,7 +2700,16 @@
 
     ctx.restore();
 
-    if (peekActive) {
+    if (isZoomedView) {
+      // Crisp thin architectural sheet outline around the full level page
+      ctx.save();
+      ctx.strokeStyle = blueprint ? "rgba(22, 36, 52, 0.36)" : "rgba(38, 32, 22, 0.34)";
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-camX * zoom, -camY * zoom, worldW * zoom, H * zoom);
+      ctx.restore();
+    }
+
+    if (peekActive && !opts?.overview && !opts?.introOverview) {
       const otherName = state.room === 0 ? "后景" : "前景";
       const curName = state.room === 0 ? "前景" : "后景";
       drawHintPill(

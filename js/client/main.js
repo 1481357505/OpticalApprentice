@@ -17,6 +17,7 @@
   const Hints = root.OA.Hints;
   const AudioFx = root.OA.Audio || null;
   const Journal = root.OA.Journal || null;
+  const Coach = root.OA.Coach || null;
 
   let levelsData = null;
   let activeLevelIdx = 0;
@@ -41,6 +42,10 @@
   let bookLastVariant = null;
   let bookAnimId = 0;
   let bookSwipe = null;
+  let moreOpen = false;
+  let guideOpen = false;
+  let activeCoachStep = null;
+  let lastCoachRendered = "";
   let roomFlipFlash = 0;
   let peekOtherRoom = false;
   let peekPressAt = 0;
@@ -49,12 +54,15 @@
   let pendingDoorInspectId = null;
   let lastClearDoorCount = 0;
   let lastExactSnapCount = 0;
+  let recentFailures = [];
   let walkSoundAcc = 0;
   let pageToastTimer = null;
   const CLEARED_KEY = "oa-cleared-v1";
   const LAST_LEVEL_KEY = "oa-last-level-v1";
   const STATS_KEY = "oa-playtest-stats-v1";
+  const INTRO_SEEN_KEY = "oa-wide-intro-seen-v1";
   const clearedIds = loadClearedIds();
+  const introSeenIds = loadIntroSeenIds();
   const playtestStats = loadPlaytestStats();
   let savedResumeId = loadSavedResumeId();
   let statsSaveAcc = 0;
@@ -86,12 +94,22 @@
   let cameraX = 0;
   let cameraTargetX = 0;
   let cameraPan = null;
+  let manualPanActive = false;
+  let overviewMode = false;
+  let overviewExiting = false;
+  let overviewCam = { x: 0, y: 0, zoom: 1 };
+  let overviewAnim = null;
+  let overviewSavedCamX = 0;
+  const overviewPointers = new Map();
+  let overviewGesture = null;
+  let introAnim = null;
   const reduceMotion = root.matchMedia?.("(prefers-reduced-motion: reduce)");
   let winReported = false;
   let roomPanel, roomName, btnRoom, btnPeekRoom;
 
   let canvas, ctx, statusPill, rackSlot, rackStateText, rackSockets, lensOptionsEl, appShell, btnRack, btnUndo, btnDebug;
   let btnMusic, btnSound, btnHint, hintCard, hintStageTag, hintCardBody, hintCardFoot, btnHintMore, btnHintSpot;
+  let btnOverview, btnPanLeft, btnPanRight, btnRecenter, introSkipPill, overviewBar, overviewBadge, btnOverviewFit, btnOverviewPeek, btnOverviewExit;
   let levelMenu, btnLevelPicker, btnPrevLevel, btnNextLevel, winBar, winBarText, btnWinNext;
   let notebookCover, coverKicker, coverProgress, btnCoverStart, btnCoverFirst, btnCoverChapters, btnCoverJournal;
   let pageTurnToast, pageTurnChapter, pageTurnTitle;
@@ -99,6 +117,9 @@
   let btnFinaleInspect, btnFinaleBook, btnFinaleChapters, btnFinaleFirst, btnWinJournal;
   let journalModal, journalBook, journalChapter, journalFolio, btnJournalClose, journalPageTitle, journalVariantTag;
   let journalStage, journalCanvas, btnJournalCorner, journalCaption, btnJournalPrev, journalIndex, btnJournalNext, btnJournalGo;
+  let btnMore, moreMenu, btnOpenGuide, btnResetCoach, btnCoverGuide;
+  let guideModal, guideGrid, btnGuideClose, btnGuideResetCoach;
+  let coachPill, coachIcon, coachTitle, coachBody, btnCoachSkip;
 
   function syncMusicState(lv) {
     if (!AudioFx || typeof AudioFx.syncMusic !== "function") return;
@@ -191,8 +212,8 @@
   function syncCoverUI() {
     if (!notebookCover || !levelsData) return;
     notebookCover.hidden = !coverOpen;
-    notebookCover.inert = bookOpen;
-    appShell.inert = coverOpen || bookOpen;
+    notebookCover.inert = bookOpen || guideOpen;
+    appShell.inert = coverOpen || bookOpen || guideOpen;
     if (!coverOpen) return;
     if (btnCoverJournal) {
       btnCoverJournal.hidden = !(Journal && useCompactPicker() && !root.OA_EDITOR_PREVIEW);
@@ -225,6 +246,9 @@
     if (coverOpen) {
       menuOpen = false;
       hintOpen = false;
+      moreOpen = false;
+      if (moreMenu) moreMenu.hidden = true;
+      if (btnMore) btnMore.setAttribute("aria-expanded", "false");
       journalOpen = false;
       stopSketchAnim();
     }
@@ -242,6 +266,10 @@
     else {
       document.title = "光学学徒手札 · " + currentLevel().title;
       syncMusicState(currentLevel());
+      if (!bookmarks.has(currentLevel())) {
+        startWideIntroPan(currentLevel());
+        syncUI();
+      }
     }
     if (showMenu) toggleMenu(true);
     else showPageTurnToast(currentLevel());
@@ -295,7 +323,78 @@
     return playtestStats.levels[k];
   }
 
+  function getClientSnapOpts(isTouch, dragDir, prevSnap) {
+    const rect = canvas ? canvas.getBoundingClientRect() : null;
+    const radius =
+      WorldState && typeof WorldState.computeSnapRadius === "function"
+        ? WorldState.computeSnapRadius(!!isTouch, rect ? rect.width : 0)
+        : 12;
+    return {
+      radius,
+      dragDir: dragDir || null,
+      prevSnap: prevSnap || null
+    };
+  }
+
+  function noteRepeatedFailure(kind, x, y) {
+    if (!state || !state.feedback) return;
+    let visKind = String(kind || "lack_support");
+    let fx = x;
+    let fy = y;
+    const conf = state.feedback.conflict;
+    const bm = state.feedback.blockedMarker;
+    const dfc = state.feedback.dropFailCue;
+
+    if (visKind === "door_blocked" || visKind === "blocked_passage") {
+      visKind = "blocked_passage";
+    } else if (conf && (visKind === "drag_blocked" || visKind === "stow_blocked" || visKind === "mount_blocked" || visKind === "low_ceiling" || visKind === "lack_support")) {
+      if (conf.kind) visKind = conf.kind;
+      const pt = conf.rimPoint || conf.breakPoint || state.player;
+      if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+        fx = pt.x;
+        fy = pt.y;
+      }
+    } else if (dfc && (visKind === "walk_blocked" || visKind === "goal_blocked")) {
+      visKind = dfc.kind === "gap" ? "gap" : "low_ceiling";
+      fx = dfc.dropX;
+      fy = dfc.endY;
+    } else if (bm && (visKind === "walk_blocked" || visKind === "goal_blocked")) {
+      visKind = bm.kind || "lack_support";
+      fx = bm.x;
+      fy = bm.y;
+    }
+
+    if (!Number.isFinite(fx) || !Number.isFinite(fy)) return;
+
+    const bucket =
+      visKind === "low_ceiling" || visKind === "wall" || visKind === "high_step"
+        ? visKind
+        : visKind === "blocked_passage"
+        ? "blocked_passage"
+        : "lack_support";
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    recentFailures = recentFailures.filter((f) => nowMs - f.at <= 14000);
+    recentFailures.push({ bucket, kind: visKind, x: fx, y: fy, at: nowMs });
+    if (recentFailures.length > 16) recentFailures.shift();
+
+    const sameBucket = recentFailures.filter((f) => f.bucket === bucket);
+    const nearMatches = sameBucket.filter((f) => Math.hypot(f.x - fx, f.y - fy) <= 220);
+    const repeatCount = nearMatches.length >= 2 ? nearMatches.length : sameBucket.length;
+    if (repeatCount >= 2) {
+      state.feedback.repeatCue = {
+        kind: visKind,
+        x: fx,
+        y: fy,
+        count: repeatCount,
+        age: 0,
+        duration: 1.85
+      };
+      paintTail = 12;
+    }
+  }
+
   function recordFailureSpot(lv, x, y, kind) {
+    noteRepeatedFailure(kind, x, y);
     if (root.OA_EDITOR_PREVIEW) return;
     const st = getLevelStat(lv);
     if (!st || !Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -327,6 +426,33 @@
       return (root.localStorage && root.localStorage.getItem(LAST_LEVEL_KEY)) || "";
     } catch (_e) {
       return "";
+    }
+  }
+
+  function loadIntroSeenIds() {
+    const out = new Set();
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(INTRO_SEEN_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) arr.forEach((k) => typeof k === "string" && out.add(k));
+      }
+    } catch (_e) {
+      // Ignore storage access errors.
+    }
+    return out;
+  }
+
+  function markIntroSeen(lv) {
+    const k = levelProgressKey(lv);
+    if (!k || introSeenIds.has(k)) return;
+    introSeenIds.add(k);
+    try {
+      if (root.localStorage) {
+        root.localStorage.setItem(INTRO_SEEN_KEY, JSON.stringify(Array.from(introSeenIds)));
+      }
+    } catch (_e) {
+      // Ignore storage access errors.
     }
   }
 
@@ -429,6 +555,17 @@
           openJournalBook(curPage ? curPage.index : 0, true);
         });
         hRight.appendChild(jBtn);
+      }
+      if (Coach && guideModal) {
+        const gBtn = document.createElement("button");
+        gBtn.type = "button";
+        gBtn.className = "level-menu-cover-btn";
+        gBtn.textContent = "操作指南";
+        gBtn.addEventListener("click", () => {
+          toggleMenu(false);
+          openGuideModal();
+        });
+        hRight.appendChild(gBtn);
       }
       const coverBtn = document.createElement("button");
       coverBtn.type = "button";
@@ -553,8 +690,13 @@
     menuOpen = typeof force === "boolean" ? force : !menuOpen;
     if (menuOpen) {
       finishInterruptedDrag();
+      if (overviewMode || overviewExiting) exitOverview(true);
+      introAnim = null;
       hintOpen = false;
       hintSpotOn = false;
+      moreOpen = false;
+      if (moreMenu) moreMenu.hidden = true;
+      if (btnMore) btnMore.setAttribute("aria-expanded", "false");
       buildLevelMenu();
     }
     syncUI();
@@ -638,7 +780,275 @@
     return Math.max(0, Math.min(maxCam, target));
   }
 
+  function isWideLevel(lv) {
+    return !!(lv && Optics.getWorldWidth(lv) > Optics.LOGIC_W + 4);
+  }
+
+  function getOverviewMinZoom(lv) {
+    const worldW = Math.max(Optics.LOGIC_W, Optics.getWorldWidth(lv));
+    return Math.max(0.32, Math.min(0.95, (Optics.LOGIC_W - 44) / worldW));
+  }
+
+  function clampOverviewCamera(x, y, zoom, lv) {
+    const minZ = getOverviewMinZoom(lv);
+    const z = Math.max(minZ, Math.min(1.35, zoom));
+    const worldW = Optics.getWorldWidth(lv);
+    const vw = Optics.LOGIC_W / z;
+    const vh = Optics.LOGIC_H / z;
+    const padX = 22 / z;
+    const cx = vw >= worldW ? (worldW - vw) * 0.5 : Math.max(-padX, Math.min(worldW - vw + padX, x));
+    const cy = vh >= Optics.LOGIC_H ? (Optics.LOGIC_H - vh) * 0.5 : Math.max(0, Math.min(Optics.LOGIC_H - vh, y));
+    return { x: cx, y: cy, zoom: z };
+  }
+
+  function fitOverviewCamera(lv) {
+    return clampOverviewCamera(0, 0, getOverviewMinZoom(lv), lv);
+  }
+
+  function startOverviewAnim(toCam, duration = 0.34, onDone = null) {
+    if (reduceMotion?.matches || duration <= 0) {
+      overviewCam = { x: toCam.x, y: toCam.y, zoom: toCam.zoom };
+      overviewAnim = null;
+      paintTail = 12;
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+    overviewAnim = {
+      fromX: overviewCam.x,
+      fromY: overviewCam.y,
+      fromZoom: overviewCam.zoom,
+      toX: toCam.x,
+      toY: toCam.y,
+      toZoom: toCam.zoom,
+      time: 0,
+      duration,
+      onDone
+    };
+    paintTail = 12;
+  }
+
+  function clearOverviewImmediate() {
+    overviewMode = false;
+    overviewExiting = false;
+    overviewAnim = null;
+    overviewPointers.clear();
+    overviewGesture = null;
+    manualPanActive = false;
+    introAnim = null;
+    if (canvas) {
+      canvas.classList.remove("overview-active", "overview-dragging");
+    }
+  }
+
+  function enterOverview() {
+    const lv = currentLevel();
+    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || state.player.falling) return;
+    if (overviewMode && !overviewExiting) return;
+    cancelGesture();
+    armedMountId = null;
+    armedLensM = null;
+    hintOpen = false;
+    hintSpotOn = false;
+    moreOpen = false;
+    if (moreMenu) moreMenu.hidden = true;
+    if (btnMore) btnMore.setAttribute("aria-expanded", "false");
+    menuOpen = false;
+    introAnim = null;
+    overviewSavedCamX = cameraX;
+    overviewCam = { x: cameraX, y: 0, zoom: 1 };
+    overviewMode = true;
+    overviewExiting = false;
+    overviewPointers.clear();
+    overviewGesture = null;
+    startOverviewAnim(fitOverviewCamera(lv), 0.36, () => syncOverviewHud(lv));
+    syncUI();
+  }
+
+  function exitOverview(instant = false) {
+    if (!overviewMode && !overviewExiting) return;
+    overviewPointers.clear();
+    overviewGesture = null;
+    peekOtherRoom = false;
+    keyQHeld = false;
+    if (canvas) canvas.classList.remove("overview-dragging");
+    const target = { x: overviewSavedCamX, y: 0, zoom: 1 };
+    overviewExiting = true;
+    startOverviewAnim(target, instant ? 0 : 0.30, () => {
+      overviewMode = false;
+      overviewExiting = false;
+      cameraX = overviewSavedCamX;
+      cameraTargetX = overviewSavedCamX;
+      cameraPan = null;
+      syncUI();
+    });
+    syncUI();
+  }
+
+  function toggleOverview() {
+    if (overviewMode && !overviewExiting) exitOverview(false);
+    else enterOverview();
+  }
+
+  function skipIntroAnim() {
+    if (!introAnim) return;
+    cameraX = introAnim.to.x;
+    cameraTargetX = introAnim.to.x;
+    cameraPan = null;
+    introAnim = null;
+    paintTail = 12;
+    syncUI();
+  }
+
+  function startWideIntroPan(lv) {
+    if (
+      !isWideLevel(lv) ||
+      root.OA_EDITOR_PREVIEW ||
+      coverOpen ||
+      reduceMotion?.matches ||
+      introSeenIds.has(levelProgressKey(lv))
+    ) {
+      return;
+    }
+    markIntroSeen(lv);
+    const fit = fitOverviewCamera(lv);
+    introAnim = {
+      phase: "hold",
+      time: 0,
+      holdDur: 0.85,
+      panDur: 0.92,
+      from: fit,
+      to: { x: cameraTargetX, y: 0, zoom: 1 }
+    };
+    paintTail = 12;
+  }
+
+  function panCameraBy(dir) {
+    const lv = currentLevel();
+    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || menuOpen) return;
+    if (introAnim) {
+      skipIntroAnim();
+      return;
+    }
+    if (overviewMode && !overviewExiting) {
+      const step = (Optics.LOGIC_W / overviewCam.zoom) * 0.45 * dir;
+      const next = clampOverviewCamera(overviewCam.x + step, overviewCam.y, overviewCam.zoom, lv);
+      startOverviewAnim(next, 0.24, () => syncOverviewHud(lv));
+      syncOverviewHud(lv);
+      return;
+    }
+    if (gesture || state.lens.dragging || state.player.falling) return;
+    const maxCam = Math.max(0, Optics.getWorldWidth(lv) - Optics.LOGIC_W);
+    const nextX = Math.max(0, Math.min(maxCam, cameraTargetX + dir * 480));
+    if (Math.abs(nextX - cameraTargetX) < 1) return;
+    manualPanActive = true;
+    cameraTargetX = nextX;
+    cameraPan = { from: cameraX, duration: 0.26, time: 0 };
+    paintTail = 12;
+    syncUI();
+  }
+
+  function recenterCameraToApprentice() {
+    if (overviewMode) {
+      exitOverview(false);
+      return;
+    }
+    manualPanActive = false;
+    const target = computeCameraTarget(state, currentLevel(), cameraTargetX, true);
+    cameraTargetX = target;
+    cameraPan = { from: cameraX, duration: 0.28, time: 0 };
+    paintTail = 12;
+    syncUI();
+  }
+
+  function syncOverviewHud(lv) {
+    const wide = isWideLevel(lv);
+    const blockedByModal =
+      coverOpen ||
+      bookOpen ||
+      guideOpen ||
+      menuOpen ||
+      journalOpen ||
+      !!(finaleCard && !finaleCard.hidden);
+
+    if (btnOverview) {
+      const ovOn = !!(overviewMode && !overviewExiting);
+      btnOverview.hidden = !wide;
+      btnOverview.disabled = !!state.player.falling;
+      btnOverview.setAttribute("aria-pressed", String(ovOn));
+      btnOverview.classList.toggle("active-on", ovOn);
+      btnOverview.innerHTML = ovOn ? "退出全图<kbd>M</kbd>" : "查看全图<kbd>M</kbd>";
+    }
+
+    if (introSkipPill) {
+      introSkipPill.hidden = !introAnim || blockedByModal;
+    }
+
+    if (overviewBar) {
+      const showBar = !!(overviewMode && !overviewExiting && !blockedByModal);
+      overviewBar.hidden = !showBar;
+      if (showBar) {
+        const minZ = getOverviewMinZoom(lv);
+        const atFit = overviewCam.zoom <= minZ + 0.025;
+        const pct = Math.round(overviewCam.zoom * 100);
+        const roomSuffix =
+          lv.backRoom ? (peekOtherRoom ? (state.room === 0 ? " · 后景" : " · 前景") : state.room === 0 ? " · 前景" : " · 后景") : "";
+        if (overviewBadge) {
+          overviewBadge.textContent = `观察模式 · ${atFit ? "全图" : pct + "%"}${roomSuffix}`;
+        }
+        if (btnOverviewFit) btnOverviewFit.disabled = atFit;
+        if (btnOverviewPeek) {
+          btnOverviewPeek.hidden = !lv.backRoom;
+          if (lv.backRoom) {
+            const otherLabel = state.room === 0 ? "后景" : "前景";
+            const curLabel = state.room === 0 ? "前景" : "后景";
+            btnOverviewPeek.textContent = peekOtherRoom ? `返回${curLabel}` : `看${otherLabel}`;
+            btnOverviewPeek.setAttribute("aria-pressed", String(peekOtherRoom));
+          }
+        }
+      }
+    }
+
+    if (canvas) {
+      canvas.classList.toggle("overview-active", !!(overviewMode && !overviewExiting));
+      if (!overviewMode) canvas.classList.remove("overview-dragging");
+    }
+
+    const showPan =
+      wide &&
+      !blockedByModal &&
+      !introAnim &&
+      !state.lens.dragging &&
+      !state.player.falling &&
+      !(winBar && !winBar.hidden);
+    if (btnPanLeft && btnPanRight) {
+      if (!showPan) {
+        btnPanLeft.hidden = true;
+        btnPanRight.hidden = true;
+      } else if (overviewMode && !overviewExiting) {
+        const worldW = Optics.getWorldWidth(lv);
+        const vw = Optics.LOGIC_W / overviewCam.zoom;
+        const canScroll = vw < worldW - 6;
+        btnPanLeft.hidden = !canScroll || overviewCam.x <= 4;
+        btnPanRight.hidden = !canScroll || overviewCam.x >= worldW - vw - 4;
+      } else if (!overviewExiting) {
+        const maxCam = Math.max(0, Optics.getWorldWidth(lv) - Optics.LOGIC_W);
+        btnPanLeft.hidden = cameraTargetX <= 2;
+        btnPanRight.hidden = cameraTargetX >= maxCam - 2;
+      } else {
+        btnPanLeft.hidden = true;
+        btnPanRight.hidden = true;
+      }
+    }
+
+    if (btnRecenter) {
+      const autoCam = wide ? computeCameraTarget(state, lv, cameraTargetX, true) : 0;
+      const offCenter = manualPanActive && Math.abs(cameraTargetX - autoCam) > 40;
+      btnRecenter.hidden = !offCenter || overviewMode || overviewExiting || !!introAnim || blockedByModal;
+    }
+  }
+
   function snapCameraToPlayer() {
+    manualPanActive = false;
     cameraTargetX = computeCameraTarget(state, currentLevel(), cameraTargetX, true);
     cameraX = cameraTargetX;
     cameraPan = null;
@@ -647,12 +1057,15 @@
   function updateCamera(dt) {
     // Map the entire gesture to a stationary page. Freeze a pan the instant
     // the player touches down, including during a new walk or drop.
+    if (overviewMode || overviewExiting || introAnim) return;
     if (gesture || state.lens.dragging || state.player.walking || state.player.falling) return;
-    const target = computeCameraTarget(state, currentLevel(), cameraTargetX);
-    if (target !== cameraTargetX) {
-      cameraTargetX = target;
-      const distance = Math.abs(target - cameraX);
-      cameraPan = { from: cameraX, duration: Math.min(0.58, 0.22 + distance / 2700), time: 0 };
+    if (!manualPanActive) {
+      const target = computeCameraTarget(state, currentLevel(), cameraTargetX);
+      if (target !== cameraTargetX) {
+        cameraTargetX = target;
+        const distance = Math.abs(target - cameraX);
+        cameraPan = { from: cameraX, duration: Math.min(0.58, 0.22 + distance / 2700), time: 0 };
+      }
     }
     if (!cameraPan) return;
     cameraPan.time += dt;
@@ -692,7 +1105,7 @@
   // The rack, lens buttons, rail sockets and handle share the same transaction.
   // A free lens stays in hand during a fall. A rail can only engage after a safe stow.
   function operateLens(target = null, requestedM) {
-    if (state.player.falling || state.won) return;
+    if (overviewMode || overviewExiting || introAnim || state.player.falling || state.won) return;
     cancelGesture();
     const lv = currentLevel();
     const m = requestedM ?? state.lens.m;
@@ -710,7 +1123,12 @@
         syncUI();
         return;
       }
+      if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("stow");
       if (!rail || result.startedFall) playSfx("stow");
+    }
+
+    if (requestedM !== undefined && Coach && !root.OA_EDITOR_PREVIEW && WorldState.getLensOptions(lv).length > 1) {
+      Coach.markDone("switchLens");
     }
 
     if (rail && !state.player.falling) {
@@ -719,6 +1137,7 @@
       const result = WorldState.mountLens(state, lv, target.id, undefined, undefined, m);
       if (result.ok && history) state.history = history;
       playSfx(result.ok ? "mount" : "block");
+      if (!result.ok) recordFailureSpot(lv, state.player.x, state.player.y, "mount_blocked");
     } else if (target && !rail && !cancel) {
       armedMountId = target.id;
       armedLensM = m;
@@ -1021,6 +1440,113 @@
     syncUI();
   }
 
+  function buildGuideCards() {
+    if (!guideGrid || !Coach) return;
+    const cards = [
+      { id: "walk", title: "点击地面移动", desc: "点可达路面自动走过去；点下层台阶会自动落下。" },
+      { id: "drag", title: "拖动透镜", desc: "按住镜框、镜柄或镜内空白处拖动，改变镜里的路。" },
+      { id: "platform", title: "固定地面与石板", desc: "斜纹地面原地不动；带刻痕的石板会带着人走。" },
+      { id: "stow", title: "轻点镜柄收镜", desc: "轻点镜柄圆圈或按「回架」收镜；选镜后点画面放下。" },
+      { id: "switchLens", title: "凹凸镜与换镜", desc: "凸镜放大（×2），凹镜缩小（×½）；一次只能放一面。" },
+      { id: "room", title: "前后景切换", desc: "走到层门前点门翻页；点「看后景」可随时对照。" }
+    ];
+    guideGrid.replaceChildren(...cards.map((c) => {
+      const el = document.createElement("div");
+      el.className = "guide-card";
+      el.innerHTML =
+        `<span class="guide-card-icon">${Coach.getGestureSvg(c.id)}</span>` +
+        `<div class="guide-card-meta"><strong>${c.title}</strong><span>${c.desc}</span></div>`;
+      return el;
+    }));
+  }
+
+  function setMoreMenuOpen(open) {
+    moreOpen = !!open;
+    if (moreMenu) moreMenu.hidden = !moreOpen;
+    if (btnMore) btnMore.setAttribute("aria-expanded", String(moreOpen));
+    syncUI();
+  }
+
+  function openGuideModal() {
+    if (!guideModal) return;
+    moreOpen = false;
+    menuOpen = false;
+    if (moreMenu) moreMenu.hidden = true;
+    if (btnMore) btnMore.setAttribute("aria-expanded", "false");
+    buildGuideCards();
+    guideOpen = true;
+    guideModal.hidden = false;
+    if (notebookCover) notebookCover.inert = true;
+    if (appShell) appShell.inert = true;
+    if (btnGuideClose) btnGuideClose.focus({ preventScroll: true });
+    syncUI();
+  }
+
+  function closeGuideModal() {
+    if (!guideOpen) return;
+    guideOpen = false;
+    if (guideModal) guideModal.hidden = true;
+    if (notebookCover) notebookCover.inert = bookOpen;
+    if (appShell) appShell.inert = coverOpen || bookOpen;
+    syncUI();
+  }
+
+  function syncCoachUI(lv) {
+    document.querySelectorAll(".coach-ui-highlight").forEach((el) => el.classList.remove("coach-ui-highlight"));
+    if (!Coach || !coachPill || root.OA_EDITOR_PREVIEW) {
+      activeCoachStep = null;
+      if (coachPill) coachPill.hidden = true;
+      return;
+    }
+    const hideCoach =
+      coverOpen ||
+      bookOpen ||
+      guideOpen ||
+      menuOpen ||
+      hintOpen ||
+      hintSpotOn ||
+      moreOpen ||
+      journalOpen ||
+      overviewMode ||
+      overviewExiting ||
+      !!introAnim ||
+      state.won ||
+      !!(finaleCard && !finaleCard.hidden);
+    const step = Coach.pickActiveStep(state, lv, {
+      disabled: false,
+      hidden: hideCoach,
+      armed: !!(armedMountId && state.lens.inRack)
+    });
+    activeCoachStep = step;
+    if (!step) {
+      coachPill.hidden = true;
+      lastCoachRendered = "";
+      return;
+    }
+    const meta = Coach.getStepMeta(step);
+    if (!meta) {
+      coachPill.hidden = true;
+      return;
+    }
+    if (step !== lastCoachRendered) {
+      lastCoachRendered = step;
+      if (coachIcon) coachIcon.innerHTML = Coach.getGestureSvg(step);
+      if (coachTitle) coachTitle.textContent = meta.title;
+      if (coachBody) coachBody.textContent = meta.body;
+      if (btnCoachSkip) btnCoachSkip.textContent = meta.skipLabel || "知道了";
+    }
+    coachPill.hidden = false;
+    const uiTarget = Coach.getUiTarget(step);
+    if (uiTarget === "rack" && btnRack && !btnRack.disabled) {
+      btnRack.classList.add("coach-ui-highlight");
+    } else if (uiTarget === "lensOptions" && lensOptionsEl && !lensOptionsEl.hidden) {
+      lensOptionsEl.classList.add("coach-ui-highlight");
+    } else if (uiTarget === "roomPanel" && roomPanel && !roomPanel.hidden) {
+      roomPanel.classList.add("coach-ui-highlight");
+    }
+    paintTail = 12;
+  }
+
   function closeJournalBook() {
     if (!bookOpen) return;
     bookOpen = false;
@@ -1115,6 +1641,7 @@
 
   function selectLevel(idx, isInitialBoot = false) {
     cancelGesture();
+    clearOverviewImmediate();
     beforeRestart = null;
     pointer.active = false;
     armedMountId = null;
@@ -1142,6 +1669,7 @@
     passagePeek = null;
     pendingDoorInspectId = null;
     lastExactSnapCount = 0;
+    recentFailures = [];
     const prevChapter = state && levelsData.levels[activeLevelIdx] ? levelsData.levels[activeLevelIdx].chapter : "";
     activeLevelIdx = Math.max(0, Math.min(levelsData.levels.length - 1, idx));
     const lv = currentLevel();
@@ -1170,6 +1698,9 @@
       rememberPage(activeLevelIdx);
     }
     snapCameraToPlayer();
+    if (!restored) {
+      startWideIntroPan(lv);
+    }
 
     if (!unopened && levelsData.levels.length > 1 && !root.OA_EDITOR_PREVIEW) {
       document.title = "光学学徒手札 · " + (lv.title || lv.id);
@@ -1197,7 +1728,9 @@
     if (state.history.length || state.won) beforeRestart = null;
     const lv = currentLevel();
     syncMusicState(lv);
-    const locked = !!state.player.falling;
+    const fallLocked = !!state.player.falling;
+    const viewPaused = !!(overviewMode || overviewExiting || introAnim);
+    const locked = fallLocked || viewPaused;
     savePosition();
     const lensOpts = WorldState.getLensOptions(lv);
     const hasDualLens = lensOpts.length > 1;
@@ -1323,7 +1856,7 @@
         const otherLabel = state.room ? "前景" : "后景";
         btnPeekRoom.textContent = (peekOtherRoom ? "返回" + (state.room ? "后景" : "前景") : "看" + otherLabel) + peekKey;
         btnPeekRoom.setAttribute("aria-pressed", String(peekOtherRoom));
-        btnPeekRoom.disabled = locked || state.won;
+        btnPeekRoom.disabled = !!state.player.falling || overviewExiting || !!introAnim || state.won;
       }
       if (pCheck.status === "at_door_blocked") {
         btnRoom.textContent = (state.room ? "前景受阻" : "后景受阻") + key;
@@ -1374,8 +1907,10 @@
     rackSlot.classList.toggle("occupied", state.lens.inRack);
     rackSlot.classList.toggle("arming", !!(armedMountId && !locked));
     rackSlot.classList.toggle("repositionable", !!(hasFreeMount && !locked && !state.won));
-    rackStateText.textContent = locked
+    rackStateText.textContent = fallLocked
       ? "下落锁镜"
+      : viewPaused
+      ? "观察中"
       : armedMountId
       ? "点画面放置"
       : state.lens.inRack
@@ -1397,10 +1932,14 @@
         btn.disabled = locked || (isMounted && !hasFreeMount) || state.won;
         const stateEl = btn.querySelector(".lens-opt-state");
         if (stateEl) {
-          stateEl.textContent = locked
+          stateEl.textContent = fallLocked
             ? isArmed
               ? "落锁 · 待放"
               : "落锁"
+            : viewPaused
+            ? isMounted
+              ? "使用中"
+              : "观察中"
             : isMounted
             ? hasFreeMount
               ? "使用中 · 换位"
@@ -1437,20 +1976,22 @@
       btn.disabled = locked || (isHere && m.kind !== "free") || state.won;
     });
 
-    btnUndo.disabled = !beforeRestart && state.history.length === 0 && !state.lens.dragging && !armedMountId;
+    btnUndo.disabled = locked || (!beforeRestart && state.history.length === 0 && !state.lens.dragging && !armedMountId);
+    const btnResetEl = document.getElementById("btnReset");
+    if (btnResetEl) btnResetEl.disabled = overviewMode || overviewExiting || !!introAnim;
     btnUndo.firstElementChild.textContent = beforeRestart ? "撤回重开" : armedMountId && state.history.length === 0 ? "取消" : "撤销";
     if (btnMusic && AudioFx && typeof AudioFx.isMusicMuted === "function") {
       const mMuted = AudioFx.isMusicMuted();
       btnMusic.setAttribute("aria-pressed", String(mMuted));
       btnMusic.classList.toggle("muted", mMuted);
-      btnMusic.textContent = mMuted ? "音乐关" : "音乐开";
+      btnMusic.innerHTML = `<span class="more-menu-label">背景音乐</span><span class="more-menu-state">${mMuted ? "关" : "开"}</span>`;
       btnMusic.title = mMuted ? "开启背景音乐" : "关闭背景音乐";
     }
     if (btnSound && AudioFx) {
       const sMuted = typeof AudioFx.isSfxMuted === "function" ? AudioFx.isSfxMuted() : AudioFx.isMuted();
       btnSound.setAttribute("aria-pressed", String(sMuted));
       btnSound.classList.toggle("muted", sMuted);
-      btnSound.textContent = sMuted ? "音效关" : "音效开";
+      btnSound.innerHTML = `<span class="more-menu-label">操作音效</span><span class="more-menu-state">${sMuted ? "关" : "开"}</span>`;
       btnSound.title = sMuted ? "开启操作音效" : "关闭操作音效";
     }
     const allowDebugUi =
@@ -1562,6 +2103,9 @@
       btnHint.classList.toggle("active-on", hintOpen || hintSpotOn);
     }
 
+    syncCoachUI(lv);
+    syncOverviewHud(lv);
+
     // Keep gameplay completely free of hint/failure popup text; rely on visual feedback on canvas.
     if (allowDebugUi && debugOn) {
       updateAudioDebugPill();
@@ -1657,6 +2201,10 @@
 
   function updateCanvasCursor(viewPt) {
     if (!canvas) return;
+    if (overviewMode || overviewExiting || introAnim) {
+      canvas.style.cursor = "";
+      return;
+    }
     if (state.won || state.player.falling) {
       canvas.style.cursor = "default";
       return;
@@ -1720,14 +2268,18 @@
   // Hover shows the outline. Holding a selected lens shows the actual image
   // and exact seams, without changing support, history, sound or win state.
   function previewPlacement(lv) {
+    if (overviewMode || overviewExiting || introAnim) return null;
     if (!armedMountId || !state.lens.inRack || state.player.falling || !insideCanvas(pointer)) return null;
     const holding = !!(gesture && gesture.armMount && !gesture.socket);
     if (!holding && (!pointer.active || gesture)) return null;
     const m = armedLensM ?? state.lens.m;
     const pos = holding && !gesture.moved ? gesture.start : { x: pointer.x + cameraX, y: pointer.y };
-    const key = [pos.x, pos.y, m, holding, state.player.x, state.player.y].join("/");
+    const isTouch = !!(gesture && gesture.touch);
+    const snapOpts = getClientSnapOpts(isTouch, null, null);
+    const maxDy = Math.min(snapOpts.radius, isTouch ? 20 : 12);
+    const key = [pos.x, pos.y, m, holding, maxDy.toFixed(1), state.player.x, state.player.y].join("/");
     if (placementPreview && placementPreview.key === key) return placementPreview;
-    const aligned = WorldState.resolveFreePlacement(state, lv, pos.x, pos.y, 10, m);
+    const aligned = WorldState.resolveFreePlacement(state, lv, pos.x, pos.y, maxDy, m);
     const preview = { ...aligned, key, m, holding };
     if (holding && !state.player.walking) {
       const probe = { ...WorldState.makeSnapshot(state), history: [], feedback: {}, navGraph: state.navGraph };
@@ -1740,7 +2292,39 @@
   }
 
   function onPointerDown(e) {
-    if (menuOpen || coverOpen || gesture || !e.isPrimary || e.button !== 0 || state.won || state.player.falling) return;
+    if (menuOpen || coverOpen || bookOpen || guideOpen) return;
+    if (introAnim) {
+      skipIntroAnim();
+      return;
+    }
+    if (overviewExiting) return;
+    if (overviewMode) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      overviewAnim = null;
+      overviewPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+      try { canvas.setPointerCapture(e.pointerId); } catch (_err) {}
+      if (overviewPointers.size === 1) {
+        overviewGesture = {
+          mode: "pan",
+          id: e.pointerId,
+          sx: e.clientX,
+          sy: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          moved: false,
+          hadPinch: false
+        };
+      } else if (overviewPointers.size >= 2) {
+        const pts = Array.from(overviewPointers.values());
+        const dist = Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY);
+        const mx = (pts[0].clientX + pts[1].clientX) * 0.5;
+        const my = (pts[0].clientY + pts[1].clientY) * 0.5;
+        overviewGesture = { mode: "pinch", lastDist: dist, lastMx: mx, lastMy: my, moved: true, hadPinch: true };
+      }
+      canvas.classList.add("overview-dragging");
+      return;
+    }
+    if (gesture || !e.isPrimary || e.button !== 0 || state.won || state.player.falling) return;
     if (peekOtherRoom && !keyQHeld) {
       peekOtherRoom = false;
       syncUI();
@@ -1773,6 +2357,10 @@
       sy: e.clientY,
       lensX: state.lens.x,
       lensY: state.lens.y,
+      lastDragX: state.lens.x,
+      lastDragY: state.lens.y,
+      dirX: 0,
+      dirY: 0,
       socket: mount ? socket : null,
       grab: grabInfo.grab,
       onHandle: grabInfo.onHandle,
@@ -1788,7 +2376,23 @@
 
   function applyDragTarget(tx, ty, viewPt, starting) {
     const lv = currentLevel();
-    const res = WorldState.updateLensDrag(state, lv, tx, ty);
+    const g = gesture;
+    if (g) {
+      const stepDx = tx - g.lastDragX;
+      const stepDy = ty - g.lastDragY;
+      if (Math.hypot(stepDx, stepDy) > 0.35) {
+        g.dirX = g.dirX * 0.45 + stepDx * 0.55;
+        g.dirY = g.dirY * 0.45 + stepDy * 0.55;
+        g.lastDragX = tx;
+        g.lastDragY = ty;
+      }
+    }
+    const snapOpts = getClientSnapOpts(
+      !!(g && g.touch),
+      g ? { dx: g.dirX, dy: g.dirY } : null,
+      state.feedback.snapPreview
+    );
+    const res = WorldState.updateLensDrag(state, lv, tx, ty, snapOpts);
     const exactNow = (state.feedback.snapPreview?.stars || []).filter((s) => s.exact).length;
     const clearDoorsNow = countClearDoorways(state, lv);
     if (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount) {
@@ -1819,6 +2423,52 @@
   }
 
   function onPointerMove(e) {
+    if (overviewMode) {
+      if (overviewExiting || !overviewPointers.has(e.pointerId)) return;
+      overviewPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+      const lv = currentLevel();
+      const rect = canvas.getBoundingClientRect();
+      if (overviewPointers.size >= 2) {
+        const pts = Array.from(overviewPointers.values());
+        const dist = Math.hypot(pts[1].clientX - pts[0].clientX, pts[1].clientY - pts[0].clientY);
+        const mx = (pts[0].clientX + pts[1].clientX) * 0.5;
+        const my = (pts[0].clientY + pts[1].clientY) * 0.5;
+        if (overviewGesture && overviewGesture.mode === "pinch" && overviewGesture.lastDist > 4 && dist > 4) {
+          const prevVx = ((overviewGesture.lastMx - rect.left) / Math.max(1, rect.width)) * Optics.LOGIC_W;
+          const prevVy = ((overviewGesture.lastMy - rect.top) / Math.max(1, rect.height)) * Optics.LOGIC_H;
+          const curVx = ((mx - rect.left) / Math.max(1, rect.width)) * Optics.LOGIC_W;
+          const curVy = ((my - rect.top) / Math.max(1, rect.height)) * Optics.LOGIC_H;
+          const wx = overviewCam.x + prevVx / overviewCam.zoom;
+          const wy = overviewCam.y + prevVy / overviewCam.zoom;
+          const nz = Math.max(getOverviewMinZoom(lv), Math.min(1.35, overviewCam.zoom * (dist / overviewGesture.lastDist)));
+          overviewCam = clampOverviewCamera(wx - curVx / nz, wy - curVy / nz, nz, lv);
+        }
+        overviewGesture = { mode: "pinch", lastDist: dist, lastMx: mx, lastMy: my, moved: true, hadPinch: true };
+        paintTail = 12;
+        syncOverviewHud(lv);
+      } else if (overviewGesture && overviewGesture.mode === "pan" && overviewGesture.id === e.pointerId) {
+        const cdx = e.clientX - overviewGesture.lastX;
+        const cdy = e.clientY - overviewGesture.lastY;
+        if (!overviewGesture.moved && Math.hypot(e.clientX - overviewGesture.sx, e.clientY - overviewGesture.sy) >= 6) {
+          overviewGesture.moved = true;
+        }
+        overviewGesture.lastX = e.clientX;
+        overviewGesture.lastY = e.clientY;
+        if (overviewGesture.moved) {
+          const vdx = (cdx / Math.max(1, rect.width)) * Optics.LOGIC_W;
+          const vdy = (cdy / Math.max(1, rect.height)) * Optics.LOGIC_H;
+          overviewCam = clampOverviewCamera(
+            overviewCam.x - vdx / overviewCam.zoom,
+            overviewCam.y - vdy / overviewCam.zoom,
+            overviewCam.zoom,
+            lv
+          );
+          paintTail = 12;
+          syncOverviewHud(lv);
+        }
+      }
+      return;
+    }
     const g = gesture;
     if (g && g.id !== e.pointerId) return;
     const viewPt = toViewCoords(e);
@@ -1846,6 +2496,13 @@
         return;
       }
       g.dragging = true;
+      if (Coach && !root.OA_EDITOR_PREVIEW) {
+        Coach.markDone("drag");
+        if (state.lens && state.lens.m < 1) Coach.markDone("concave");
+        if (state.player && state.player.support && (state.player.support.terrain === "platform" || state.player.support.carriedByLive)) {
+          Coach.markDone("platform");
+        }
+      }
       updateCanvasCursor(viewPt);
       applyDragTarget(targetX, targetY, viewPt, true);
       return;
@@ -1868,7 +2525,12 @@
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
     flushPendingDrag();
     if (gesture && gesture.dragging && state.lens.dragging && !state.player.falling) {
-      WorldState.endLensDrag(state, currentLevel());
+      const snapOpts = getClientSnapOpts(
+        gesture.touch,
+        { dx: gesture.dirX, dy: gesture.dirY },
+        state.feedback.snapPreview
+      );
+      WorldState.endLensDrag(state, currentLevel(), snapOpts);
     }
     releasePointer();
     syncUI();
@@ -1876,6 +2538,15 @@
   }
 
   function cancelGesture(e) {
+    if (overviewMode && e && e.pointerId !== undefined && overviewPointers.has(e.pointerId)) {
+      overviewPointers.delete(e.pointerId);
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (overviewPointers.size === 0) {
+        overviewGesture = null;
+        canvas.classList.remove("overview-dragging");
+      }
+      return true;
+    }
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
     pendingDrag = null;
     if (gesture.dragging && state.lens.dragging) WorldState.cancelLensDrag(state, currentLevel());
@@ -1885,6 +2556,47 @@
   }
 
   function onPointerUp(e) {
+    if (overviewMode) {
+      if (!overviewPointers.has(e.pointerId)) return;
+      overviewPointers.delete(e.pointerId);
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      const lv = currentLevel();
+      if (overviewPointers.size === 0) {
+        canvas.classList.remove("overview-dragging");
+        const og = overviewGesture;
+        overviewGesture = null;
+        if (og && !og.moved && !og.hadPinch && !overviewExiting) {
+          const viewPt = toViewCoords(e);
+          const wx = overviewCam.x + viewPt.x / overviewCam.zoom;
+          const wy = overviewCam.y + viewPt.y / overviewCam.zoom;
+          const worldW = Optics.getWorldWidth(lv);
+          if (wx >= -40 && wx <= worldW + 40 && wy >= -40 && wy <= Optics.LOGIC_H + 40) {
+            const targetZoom = overviewCam.zoom < 0.92 ? 1.0 : Math.min(1.22, Math.max(1.0, overviewCam.zoom));
+            const targetCam = clampOverviewCamera(
+              wx - Optics.LOGIC_W / (2 * targetZoom),
+              wy - Optics.LOGIC_H / (2 * targetZoom),
+              targetZoom,
+              lv
+            );
+            startOverviewAnim(targetCam, 0.28, () => syncOverviewHud(lv));
+          }
+        }
+        syncOverviewHud(lv);
+      } else if (overviewPointers.size === 1) {
+        const [remId, remPt] = overviewPointers.entries().next().value;
+        overviewGesture = {
+          mode: "pan",
+          id: remId,
+          sx: remPt.clientX,
+          sy: remPt.clientY,
+          lastX: remPt.clientX,
+          lastY: remPt.clientY,
+          moved: true,
+          hadPinch: true
+        };
+      }
+      return;
+    }
     const g = gesture;
     if (!g || g.id !== e.pointerId) return;
     const endView = toViewCoords(e);
@@ -1902,7 +2614,8 @@
     }
     const lv = currentLevel();
     if (g.dragging) {
-      const endRes = WorldState.endLensDrag(state, lv);
+      const snapOpts = getClientSnapOpts(g.touch, { dx: g.dirX, dy: g.dirY }, state.feedback.snapPreview);
+      const endRes = WorldState.endLensDrag(state, lv, snapOpts);
       if (endRes.snapped) playSfx("snap");
       if (state.feedback.conflict && !endRes.snapped) {
         const rp = state.feedback.conflict.rimPoint || state.player;
@@ -1913,7 +2626,9 @@
       if (insideCanvas(endView)) {
         const { x, y } = g.moved ? { x: endView.x + g.camX, y: endView.y } : g.start;
         const targetM = g.armLensM ?? state.lens.m;
-        const aligned = WorldState.resolveFreePlacement(state, lv, x, y, 10, targetM);
+        const snapOpts = getClientSnapOpts(g.touch, null, null);
+        const maxDy = Math.min(snapOpts.radius, g.touch ? 20 : 12);
+        const aligned = WorldState.resolveFreePlacement(state, lv, x, y, maxDy, targetM);
         const res = WorldState.mountLens(state, lv, g.armMount, aligned.x, aligned.y, targetM);
         if (res.ok || res.autoRestored) {
           armedMountId = null;
@@ -1941,6 +2656,7 @@
         if (pCheck.status === "ready" || pCheck.status === "at_door_blocked") {
           const res = WorldState.usePassage(state, lv, door.id);
           if (res.ok) {
+            if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("room");
             peekOtherRoom = false;
             passagePeek = null;
             roomFlipFlash = 1;
@@ -1966,12 +2682,20 @@
         const goalHit = WorldState.findVisibleGoalHit(state, lv, x, y, e.pointerType === "touch" ? 6 : 2);
         if (goalHit) {
           const res = WorldState.clickSurface(state, lv, goalHit.x, goalHit.y);
+          if (res && res.reachable !== false) {
+            manualPanActive = false;
+            if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("walk");
+          }
           if (res && res.reachable === false) {
             playSfx("block");
             recordFailureSpot(lv, goalHit.x, goalHit.y, "goal_blocked");
           }
         } else if (isCurrentRoomSurfaceNear(x, y)) {
           const res = WorldState.clickSurface(state, lv, x, y);
+          if (res && res.reachable !== false) {
+            manualPanActive = false;
+            if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("walk");
+          }
           if (res && res.reachable === false) {
             playSfx("block");
             recordFailureSpot(lv, x, y, "walk_blocked");
@@ -1989,11 +2713,12 @@
   }
 
   function changeRoom() {
-    if (gesture || state.player.falling || state.won) return;
+    if (overviewMode || overviewExiting || introAnim || gesture || state.player.falling || state.won) return;
     const lv = currentLevel();
     const preCheck = WorldState.inspectPassage(state, lv);
     const res = WorldState.usePassage(state, lv);
     if (res && res.ok) {
+      if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("room");
       peekOtherRoom = false;
       passagePeek = null;
       roomFlipFlash = 1;
@@ -2008,6 +2733,8 @@
   }
 
   function undoOrCancel() {
+    if (overviewMode || overviewExiting || introAnim) return;
+    manualPanActive = false;
     armedMountId = null;
     armedLensM = null;
     if (!cancelGesture()) {
@@ -2037,6 +2764,9 @@
   }
 
   function reset() {
+    if (overviewMode || overviewExiting) exitOverview(true);
+    introAnim = null;
+    manualPanActive = false;
     cancelGesture();
     // Retain one in-memory rescue only. Restart still clears the on-disk bookmark.
     if (canBookmark() && !state.won && state.history.length) {
@@ -2056,6 +2786,7 @@
     keyQHeld = false;
     passagePeek = null;
     pendingDoorInspectId = null;
+    recentFailures = [];
     hintOpen = false;
     hintDepth = 1;
     lastHintStateKey = "";
@@ -2093,7 +2824,12 @@
       currentHintSpot = null;
       lastHintSpotKey = "";
     }
-    if (hintOpen) menuOpen = false;
+    if (hintOpen) {
+      menuOpen = false;
+      moreOpen = false;
+      if (moreMenu) moreMenu.hidden = true;
+      if (btnMore) btnMore.setAttribute("aria-expanded", "false");
+    }
     syncUI();
   }
 
@@ -2130,6 +2866,16 @@
     hintCardFoot = document.getElementById("hintCardFoot");
     btnHintMore = document.getElementById("btnHintMore");
     btnHintSpot = document.getElementById("btnHintSpot");
+    btnOverview = document.getElementById("btnOverview");
+    btnPanLeft = document.getElementById("btnPanLeft");
+    btnPanRight = document.getElementById("btnPanRight");
+    btnRecenter = document.getElementById("btnRecenter");
+    introSkipPill = document.getElementById("introSkipPill");
+    overviewBar = document.getElementById("overviewBar");
+    overviewBadge = document.getElementById("overviewBadge");
+    btnOverviewFit = document.getElementById("btnOverviewFit");
+    btnOverviewPeek = document.getElementById("btnOverviewPeek");
+    btnOverviewExit = document.getElementById("btnOverviewExit");
     levelMenu = document.getElementById("levelMenu");
     winBar = document.getElementById("winBar");
     winBarText = document.getElementById("winBarText");
@@ -2172,6 +2918,20 @@
     journalIndex = document.getElementById("journalIndex");
     btnJournalNext = document.getElementById("btnJournalNext");
     btnJournalGo = document.getElementById("btnJournalGo");
+    btnMore = document.getElementById("btnMore");
+    moreMenu = document.getElementById("moreMenu");
+    btnOpenGuide = document.getElementById("btnOpenGuide");
+    btnResetCoach = document.getElementById("btnResetCoach");
+    btnCoverGuide = document.getElementById("btnCoverGuide");
+    guideModal = document.getElementById("guideModal");
+    guideGrid = document.getElementById("guideGrid");
+    btnGuideClose = document.getElementById("btnGuideClose");
+    btnGuideResetCoach = document.getElementById("btnGuideResetCoach");
+    coachPill = document.getElementById("coachPill");
+    coachIcon = document.getElementById("coachIcon");
+    coachTitle = document.getElementById("coachTitle");
+    coachBody = document.getElementById("coachBody");
+    btnCoachSkip = document.getElementById("btnCoachSkip");
 
     if (AudioFx && !root.OA_EDITOR_PREVIEW) {
       const unlockAudio = () => AudioFx.unlock();
@@ -2246,6 +3006,29 @@
     });
     btnUndo.addEventListener("click", undoOrCancel);
     document.getElementById("btnReset").addEventListener("click", reset);
+    if (btnOverview) btnOverview.addEventListener("click", toggleOverview);
+    if (btnPanLeft) btnPanLeft.addEventListener("click", () => panCameraBy(-1));
+    if (btnPanRight) btnPanRight.addEventListener("click", () => panCameraBy(1));
+    if (btnRecenter) btnRecenter.addEventListener("click", recenterCameraToApprentice);
+    if (introSkipPill) introSkipPill.addEventListener("click", skipIntroAnim);
+    if (btnOverviewFit) {
+      btnOverviewFit.addEventListener("click", () => {
+        if (!overviewMode || overviewExiting) return;
+        const lv = currentLevel();
+        startOverviewAnim(fitOverviewCamera(lv), 0.28, () => syncOverviewHud(lv));
+        syncOverviewHud(lv);
+      });
+    }
+    if (btnOverviewPeek) {
+      btnOverviewPeek.addEventListener("click", () => {
+        const lv = currentLevel();
+        if (!lv || !lv.backRoom || !overviewMode || overviewExiting) return;
+        peekOtherRoom = !peekOtherRoom;
+        paintTail = 12;
+        syncUI();
+      });
+    }
+    if (btnOverviewExit) btnOverviewExit.addEventListener("click", () => exitOverview(false));
     if (btnMusic && AudioFx && typeof AudioFx.toggleMusic === "function") {
       btnMusic.addEventListener("click", () => {
         AudioFx.toggleMusic();
@@ -2262,6 +3045,50 @@
     btnDebug.addEventListener("click", () => {
       debugOn = !debugOn;
       syncUI();
+    });
+    if (btnMore) {
+      btnMore.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!moreOpen) {
+          hintOpen = false;
+          menuOpen = false;
+        }
+        setMoreMenuOpen(!moreOpen);
+      });
+    }
+    if (btnOpenGuide) btnOpenGuide.addEventListener("click", openGuideModal);
+    if (btnCoverGuide) btnCoverGuide.addEventListener("click", openGuideModal);
+    if (btnGuideClose) btnGuideClose.addEventListener("click", closeGuideModal);
+    if (guideModal) {
+      guideModal.addEventListener("click", (e) => {
+        if (e.target === guideModal) closeGuideModal();
+      });
+    }
+    const doResetCoach = () => {
+      if (!Coach) return;
+      Coach.resetAll();
+      lastCoachRendered = "";
+      moreOpen = false;
+      if (moreMenu) moreMenu.hidden = true;
+      if (btnMore) btnMore.setAttribute("aria-expanded", "false");
+      if (guideOpen) closeGuideModal();
+      else syncUI();
+    };
+    if (btnResetCoach) btnResetCoach.addEventListener("click", doResetCoach);
+    if (btnGuideResetCoach) btnGuideResetCoach.addEventListener("click", doResetCoach);
+    if (btnCoachSkip) {
+      btnCoachSkip.addEventListener("click", () => {
+        if (Coach && activeCoachStep) {
+          Coach.markDone(activeCoachStep);
+          lastCoachRendered = "";
+          syncUI();
+        }
+      });
+    }
+    document.addEventListener("click", (e) => {
+      if (moreOpen && moreMenu && btnMore && !moreMenu.contains(e.target) && !btnMore.contains(e.target)) {
+        setMoreMenuOpen(false);
+      }
     });
     if (btnHint) {
       btnHint.addEventListener("click", () => toggleHint());
@@ -2429,6 +3256,24 @@
       updateCanvasCursor(null);
     });
     canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!overviewMode || overviewExiting) return;
+        e.preventDefault();
+        overviewAnim = null;
+        const lv = currentLevel();
+        const viewPt = toViewCoords(e);
+        const wx = overviewCam.x + viewPt.x / overviewCam.zoom;
+        const wy = overviewCam.y + viewPt.y / overviewCam.zoom;
+        const factor = Math.exp(-e.deltaY * 0.0014);
+        const nz = Math.max(getOverviewMinZoom(lv), Math.min(1.35, overviewCam.zoom * factor));
+        overviewCam = clampOverviewCamera(wx - viewPt.x / nz, wy - viewPt.y / nz, nz, lv);
+        paintTail = 12;
+        syncOverviewHud(lv);
+      },
+      { passive: false }
+    );
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -2447,6 +3292,18 @@
 
     window.addEventListener("keydown", (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (guideOpen) {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          closeGuideModal();
+        }
+        return;
+      }
+      if (moreOpen && e.code === "Escape") {
+        e.preventDefault();
+        setMoreMenuOpen(false);
+        return;
+      }
       if (bookOpen) {
         if (e.code === "Escape") {
           e.preventDefault();
@@ -2474,7 +3331,33 @@
         }
         return;
       }
+      if (introAnim) {
+        e.preventDefault();
+        skipIntroAnim();
+        return;
+      }
+      if (e.code === "KeyM") {
+        const lv = currentLevel();
+        if (isWideLevel(lv)) {
+          e.preventDefault();
+          toggleOverview();
+        }
+        return;
+      }
+      if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+        const lv = currentLevel();
+        if (isWideLevel(lv)) {
+          e.preventDefault();
+          panCameraBy(e.code === "ArrowLeft" ? -1 : 1);
+        }
+        return;
+      }
       if (e.code === "Escape") {
+        if (overviewMode) {
+          e.preventDefault();
+          exitOverview(false);
+          return;
+        }
         if (journalOpen || (finaleCard && !finaleCard.hidden)) {
           journalOpen = false;
           finaleDismissed = true;
@@ -2569,6 +3452,40 @@
       acc += dt;
       while (acc >= STEP) {
         const curLv = currentLevel();
+        if (introAnim) {
+          introAnim.time += STEP;
+          if (introAnim.phase === "hold" && introAnim.time >= introAnim.holdDur) {
+            introAnim.phase = "pan";
+            introAnim.time = 0;
+          } else if (introAnim.phase === "pan" && introAnim.time >= introAnim.panDur) {
+            cameraX = introAnim.to.x;
+            cameraTargetX = introAnim.to.x;
+            cameraPan = null;
+            introAnim = null;
+            syncUI();
+          }
+          acc -= STEP;
+          continue;
+        }
+        if (overviewMode || overviewExiting) {
+          if (overviewAnim) {
+            overviewAnim.time += STEP;
+            const rawT = Math.min(1, overviewAnim.time / Math.max(0.001, overviewAnim.duration));
+            const ease = rawT * rawT * (3 - 2 * rawT);
+            overviewCam = {
+              x: overviewAnim.fromX + (overviewAnim.toX - overviewAnim.fromX) * ease,
+              y: overviewAnim.fromY + (overviewAnim.toY - overviewAnim.fromY) * ease,
+              zoom: overviewAnim.fromZoom + (overviewAnim.toZoom - overviewAnim.fromZoom) * ease
+            };
+            if (rawT >= 1) {
+              const done = overviewAnim.onDone;
+              overviewAnim = null;
+              if (typeof done === "function") done();
+            }
+          }
+          acc -= STEP;
+          continue;
+        }
         const wasWalking = state.player.walking;
         const wasFalling = state.player.falling;
         const wasWon = state.won;
@@ -2624,8 +3541,10 @@
       const armPreview = previewPlacement(curLv);
       // Keep simulation time and input live, but let still paper stay still.
       // The short tail finishes the apprentice's step and clears expired cues.
-      if (debugOn || state.player.walking || state.player.falling || state.lens.dragging ||
+      if (debugOn || activeCoachStep || overviewMode || overviewExiting || !!introAnim ||
+          state.player.walking || state.player.falling || state.lens.dragging ||
           state.player.landedTimer > 0 || state.feedback.clickRipple || state.feedback.dropCue ||
+          state.feedback.repeatCue ||
           roomFlipFlash > 0 || (passagePeek && passagePeek.timer > 0) ||
           cameraX !== cameraTargetX || armPreview !== lastPreview) paintTail = 12;
       lastPreview = armPreview;
@@ -2635,11 +3554,36 @@
       }
       paintTail--;
       const activeHintSpot = hintSpotOn && currentHintSpot ? currentHintSpot : null;
+      let renderCamX = cameraX;
+      let renderCamY = 0;
+      let renderZoom = 1;
+      if (introAnim) {
+        if (introAnim.phase === "hold") {
+          renderCamX = introAnim.from.x;
+          renderCamY = introAnim.from.y;
+          renderZoom = introAnim.from.zoom;
+        } else {
+          const rawT = Math.min(1, introAnim.time / Math.max(0.001, introAnim.panDur));
+          const ease = rawT * rawT * (3 - 2 * rawT);
+          renderCamX = introAnim.from.x + (introAnim.to.x - introAnim.from.x) * ease;
+          renderCamY = introAnim.from.y + (introAnim.to.y - introAnim.from.y) * ease;
+          renderZoom = introAnim.from.zoom + (introAnim.to.zoom - introAnim.from.zoom) * ease;
+        }
+      } else if (overviewMode || overviewExiting) {
+        renderCamX = overviewCam.x;
+        renderCamY = overviewCam.y;
+        renderZoom = overviewCam.zoom;
+      }
       Renderer.render(ctx, state, curLv, {
         debug: debugOn,
         pointer,
         blind: true,
-        cameraX,
+        cameraX: renderCamX,
+        cameraY: renderCamY,
+        cameraZoom: renderZoom,
+        overview: !!(overviewMode && !overviewExiting),
+        introOverview: !!introAnim,
+        overviewPulse: now * 0.001,
         cameraPanning: !!(cameraPan || Math.abs(cameraX - cameraTargetX) > 2),
         armed: !!(armedMountId && state.lens.inRack),
         armPreview,
@@ -2650,6 +3594,11 @@
         playtestStat: debugOn && !root.OA_EDITOR_PREVIEW ? getLevelStat(curLv) : null,
         editorPreview: !!root.OA_EDITOR_PREVIEW
       });
+      if (Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !reduceMotion?.matches && !root.OA_EDITOR_PREVIEW) {
+        Coach.drawWorldCue(ctx, activeCoachStep, state, curLv, cameraX, now * 0.001);
+      } else if (Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !root.OA_EDITOR_PREVIEW) {
+        Coach.drawWorldCue(ctx, activeCoachStep, state, curLv, cameraX, 0);
+      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

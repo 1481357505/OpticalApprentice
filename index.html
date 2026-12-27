@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>光学学徒手札 · 关卡试玩</title>
-  <link rel="stylesheet" href="css/style.css?v=20261226d" />
+  <link rel="stylesheet" href="css/style.css?v=20261227d" />
 </head>
 <body>
   <div class="app-shell">
@@ -22,11 +22,24 @@
         <button class="ctrl-btn" id="btnRack">回架收镜</button>
         <button class="ctrl-btn" id="btnUndo" aria-keyshortcuts="Z"><span>撤销</span><kbd>Z</kbd></button>
         <button class="ctrl-btn" id="btnReset" aria-keyshortcuts="R">重开<kbd>R</kbd></button>
-        <button class="ctrl-btn sound-btn" id="btnMusic" type="button" aria-pressed="false" title="切换背景音乐">音乐开</button>
-        <button class="ctrl-btn sound-btn" id="btnSound" type="button" aria-pressed="false" title="切换操作音效">音效开</button>
-        <button class="ctrl-btn" id="btnDebug" hidden>调试层: 关 (G)</button>
+        <button class="ctrl-btn overview-btn" id="btnOverview" type="button" aria-pressed="false" aria-keyshortcuts="M" hidden>查看全图<kbd>M</kbd></button>
         <button class="ctrl-btn hint-btn" id="btnHint" type="button" aria-expanded="false" aria-controls="hintCard" aria-keyshortcuts="?">提示<kbd>?</kbd></button>
+        <button class="ctrl-btn more-btn" id="btnMore" type="button" aria-expanded="false" aria-controls="moreMenu" aria-label="设置与操作指南" title="设置与操作指南">设置</button>
       </div>
+
+      <aside class="more-menu" id="moreMenu" role="menu" aria-label="设置与操作指南" hidden>
+        <button class="more-menu-item" id="btnOpenGuide" type="button" role="menuitem">
+          <span class="more-menu-label">操作指南</span>
+          <span class="more-menu-state">查看</span>
+        </button>
+        <button class="more-menu-item sound-btn" id="btnMusic" type="button" role="menuitemcheckbox" aria-pressed="false" title="切换背景音乐">音乐开</button>
+        <button class="more-menu-item sound-btn" id="btnSound" type="button" role="menuitemcheckbox" aria-pressed="false" title="切换操作音效">音效开</button>
+        <button class="more-menu-item" id="btnResetCoach" type="button" role="menuitem">
+          <span class="more-menu-label">重看新手引导</span>
+          <span class="more-menu-state">重置</span>
+        </button>
+        <button class="more-menu-item" id="btnDebug" type="button" role="menuitemcheckbox" hidden>调试层: 关 (G)</button>
+      </aside>
 
       <aside class="hint-card" id="hintCard" role="region" aria-label="下一步提示" hidden>
         <div class="hint-card-head">
@@ -44,11 +57,31 @@
     <main class="desk-area">
       <div class="stage-box">
         <canvas id="stageCanvas" width="1280" height="720" aria-label="透镜解谜画面"></canvas>
+        <button type="button" class="cam-pan-btn cam-pan-left" id="btnPanLeft" aria-label="向左查看建筑" title="向左看 (←)" hidden>‹</button>
+        <button type="button" class="cam-pan-btn cam-pan-right" id="btnPanRight" aria-label="向右查看建筑" title="向右看 (→)" hidden>›</button>
+        <button type="button" class="cam-recenter-btn" id="btnRecenter" hidden>回到学徒</button>
+        <button type="button" class="intro-skip-pill" id="introSkipPill" hidden>全图预览 · 点击跳过</button>
+        <aside class="overview-bar" id="overviewBar" role="region" aria-label="全图观察控制" hidden>
+          <span class="overview-badge" id="overviewBadge">观察模式 · 全图</span>
+          <div class="overview-bar-actions">
+            <button type="button" class="ctrl-btn overview-bar-btn" id="btnOverviewFit">全图</button>
+            <button type="button" class="ctrl-btn overview-bar-btn" id="btnOverviewPeek" aria-pressed="false" hidden>看后景</button>
+            <button type="button" class="ctrl-btn overview-bar-btn overview-exit-btn" id="btnOverviewExit">回到学徒</button>
+          </div>
+        </aside>
         <div class="page-turn-toast" id="pageTurnToast" aria-hidden="true" hidden>
           <span class="page-turn-chapter" id="pageTurnChapter"></span>
           <strong class="page-turn-title" id="pageTurnTitle"></strong>
         </div>
         <div class="status-pill" id="statusPill" role="status" hidden></div>
+        <aside class="coach-pill" id="coachPill" role="status" aria-live="polite" hidden>
+          <span class="coach-icon" id="coachIcon" aria-hidden="true"></span>
+          <div class="coach-text">
+            <strong id="coachTitle"></strong>
+            <span id="coachBody"></span>
+          </div>
+          <button type="button" class="coach-skip-btn" id="btnCoachSkip">知道了</button>
+        </aside>
         <aside class="finale-card" id="finaleCard" role="dialog" aria-label="通关结局" hidden>
           <div class="finale-badge" id="finaleProgressBadge">3-3 最后一页</div>
           <h2 class="finale-title" id="finaleTitle">光学学徒手札</h2>
@@ -167,6 +200,7 @@
           </svg>
           手札画页
         </button>
+        <button type="button" class="ctrl-btn" id="btnCoverGuide">操作指南</button>
         <button type="button" class="ctrl-btn" id="btnCoverFirst" hidden>翻到 1-1 初见</button>
       </div>
       <span class="cover-orientation">横屏游玩，视野更宽</span>
@@ -205,15 +239,30 @@
     </div>
   </section>
 
+  <section class="guide-modal" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+    <div class="guide-sheet">
+      <header class="guide-head">
+        <h2 id="guideTitle">操作指南</h2>
+        <button type="button" class="journal-close" id="btnGuideClose" aria-label="关闭操作指南">×</button>
+      </header>
+      <div class="guide-grid" id="guideGrid"></div>
+      <footer class="guide-foot">
+        <span class="guide-keys">快捷键：<code>Z</code> 撤销 · <code>R</code> 重开 · <code>M</code> 全图 · <code>←/→</code> 看视野 · <code>?</code> 提示 · <code>E</code> 过门 · <code>Q</code> 看后景</span>
+        <button type="button" class="ctrl-btn guide-reset-btn" id="btnGuideResetCoach">重看引导</button>
+      </footer>
+    </div>
+  </section>
+
   <!-- Offline builds inline the campaign. The development page fetches the drafts. -->
   <script src="js/core/optics.js"></script>
   <script src="js/core/nav-graph.js?v=20261227a"></script>
-  <script src="js/core/world-state.js?v=20261227a"></script>
-  <script src="js/client/renderer.js"></script>
+  <script src="js/core/world-state.js?v=20261227c"></script>
+  <script src="js/client/renderer.js?v=20261227d"></script>
   <script src="js/client/hints.js"></script>
   <script src="js/client/audio.js?v=20261226d"></script>
   <script src="js/client/bookmarks.js?v=20261226d"></script>
   <script src="js/client/journal.js?v=20261226d"></script>
-  <script src="js/client/main.js?v=20261227a"></script>
+  <script src="js/client/coach.js?v=20261227b"></script>
+  <script src="js/client/main.js?v=20261227d"></script>
 </body>
 </html>

@@ -919,8 +919,15 @@ button { touch-action: manipulation; }
   .book-layout .actions .ctrl-btn { padding: 3px; min-width: 0; font-size: 12px; min-height: 36px; }
   .book-layout .actions .ctrl-btn:not(:disabled):not(.active-on):not(.rack-holding):not(:hover) { background: var(--panel-bg); }
   .book-layout .actions #btnRack { grid-column: 1/-1; }
-  .book-layout .actions #btnHint { grid-column: 1/-1; }
   .book-layout .actions #btnDebug { grid-column: 1/-1; }
+  .book-layout .more-menu {
+    position: fixed;
+    right: calc(var(--tools) + var(--pad) * 2);
+    bottom: var(--pad);
+    top: auto;
+    width: min(214px, 48vw);
+    z-index: 45;
+  }
   .book-layout .side-rack {
     grid-area: rack; width: 100%; padding: 0; border: 0; border-radius: 0;
     gap: var(--pad); background: transparent; overflow: visible;
@@ -1658,4 +1665,480 @@ button { touch-action: manipulation; }
 }
 @media (prefers-reduced-motion: reduce) {
   .journal-stage.turning-next, .journal-stage.turning-prev { animation: none; }
+  .coach-anim-walk, .coach-anim-tap, .coach-anim-slide, .coach-anim-glide,
+  .coach-anim-shrink, .coach-anim-swap-a, .coach-anim-swap-b, .coach-anim-page {
+    animation: none !important;
+  }
+}
+
+/* ---------------- Settings Popover (#moreMenu) ---------------- */
+.more-btn[aria-expanded="true"],
+.more-btn[aria-expanded="true"]:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 42;
+  width: 204px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: #fffdf7;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  box-shadow: 4px 4px 0 rgba(27, 27, 27, 0.14);
+}
+.more-menu[hidden] { display: none; }
+.app-shell.chapter-blueprint .more-menu {
+  background: #f8fbff;
+  border-color: #16202a;
+}
+.more-menu-item {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.more-menu-item:hover {
+  background: var(--accent-bg);
+  border-color: var(--border);
+}
+.more-menu-item[hidden] { display: none; }
+.more-menu-item.muted {
+  color: var(--ink-muted);
+  border-style: dashed;
+  border-color: var(--border);
+}
+.more-menu-state {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.more-menu-item.active-on {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+/* ---------------- Progressive Onboarding Pill (#coachPill) ---------------- */
+.coach-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 20px);
+  padding: 7px 10px 7px 9px;
+  background: rgba(255, 253, 246, 0.94);
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  box-shadow: 3px 3px 0 rgba(27, 27, 27, 0.12);
+  color: var(--ink);
+  pointer-events: none;
+}
+.coach-pill[hidden] { display: none; }
+.app-shell.chapter-blueprint .coach-pill {
+  background: rgba(248, 251, 255, 0.95);
+  border-color: #16202a;
+}
+.coach-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+.coach-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  font-size: 12px;
+  gap: 1px;
+}
+.coach-text strong {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.coach-text span {
+  color: var(--ink-muted);
+}
+.coach-skip-btn {
+  pointer-events: auto;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.coach-skip-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+/* Highlight subtle border on side controls when coach points to UI */
+.coach-ui-highlight {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px rgba(166, 109, 38, 0.34);
+}
+.app-shell.chapter-blueprint .coach-ui-highlight {
+  border-color: #214e78 !important;
+  box-shadow: 0 0 0 2px rgba(33, 78, 120, 0.36);
+}
+
+/* Gentle SVG gesture animations (shared by coach pill & guide modal) */
+@keyframes coachWalk {
+  0%, 15% { transform: translateX(0); }
+  55%, 80% { transform: translateX(17px); }
+  100% { transform: translateX(0); }
+}
+@keyframes coachTap {
+  0%, 100% { opacity: 0.25; transform: scale(0.75); }
+  45% { opacity: 0.95; transform: scale(1.22); }
+}
+@keyframes coachSlide {
+  0%, 100% { transform: translateX(-3px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes coachGlide {
+  0%, 100% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes coachShrink {
+  0%, 100% { transform: scale(1.05); opacity: 0.8; }
+  55% { transform: scale(0.55); opacity: 1; }
+}
+@keyframes coachSwapA {
+  0%, 40% { opacity: 1; transform: scale(1.02); }
+  50%, 90% { opacity: 0.38; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.02); }
+}
+@keyframes coachSwapB {
+  0%, 40% { opacity: 0.38; transform: scale(0.92); }
+  50%, 90% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0.38; transform: scale(0.92); }
+}
+@keyframes coachPage {
+  0%, 100% { transform: translate(0, 0); opacity: 0.55; }
+  50% { transform: translate(3px, -2px); opacity: 1; }
+}
+.coach-anim-walk { animation: coachWalk 2.3s ease-in-out infinite; }
+.coach-anim-tap { transform-box: fill-box; transform-origin: center; animation: coachTap 1.6s ease-out infinite; }
+.coach-anim-slide { animation: coachSlide 1.9s ease-in-out infinite; }
+.coach-anim-glide { animation: coachGlide 2.2s ease-in-out infinite; }
+.coach-anim-shrink { transform-box: fill-box; transform-origin: center; animation: coachShrink 1.9s ease-in-out infinite; }
+.coach-anim-swap-a { transform-box: fill-box; transform-origin: center; animation: coachSwapA 2.4s ease-in-out infinite; }
+.coach-anim-swap-b { transform-box: fill-box; transform-origin: center; animation: coachSwapB 2.4s ease-in-out infinite; }
+.coach-anim-page { animation: coachPage 2s ease-in-out infinite; }
+
+/* ---------------- Controls Guide Modal (#guideModal) ---------------- */
+.guide-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 3vmin, 26px);
+  background: rgba(38, 35, 29, 0.48);
+  backdrop-filter: blur(2px);
+}
+.guide-modal[hidden] { display: none; }
+
+.guide-sheet {
+  width: min(640px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 14px 26px;
+  background: linear-gradient(90deg, #ede8da, #f7f4eb 12px, #dad4c6 13px, #f5f1e6 14px, transparent 26px), #fffdf6;
+  color: #23211d;
+  border: 1.5px solid #aba495;
+  border-radius: 4px 10px 10px 4px;
+  box-shadow: 0 3px #f7f4ea, 0 4px #b8b2a4, 0 18px 40px -12px rgba(28, 24, 18, 0.36);
+}
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px dashed #cfc9bb;
+  padding-bottom: 6px;
+}
+.guide-head h2 {
+  margin: 0;
+  font: 700 18px/1.25 "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  letter-spacing: 0.06em;
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.guide-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #d5cfc1;
+  border-radius: 7px;
+}
+.guide-card-icon {
+  flex-shrink: 0;
+  width: 48px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #faf7ee;
+  border: 1px solid #e2dccd;
+  border-radius: 5px;
+  color: #1f1e1a;
+}
+.guide-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.guide-card-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.guide-card-meta span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5e594f;
+}
+.guide-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px dashed #cfc9bb;
+  padding-top: 8px;
+  font-size: 12px;
+  color: #6a6459;
+}
+.guide-keys code {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-family: inherit;
+  border: 1px solid #cbc5b7;
+  border-radius: 3px;
+  background: #fff;
+  color: #2c2a26;
+}
+.guide-reset-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+@media (hover: none) {
+  .guide-keys { display: none; }
+}
+@media (max-width: 540px) {
+  .guide-sheet { padding: 14px 14px 12px 20px; }
+  .guide-grid { grid-template-columns: 1fr; gap: 8px; }
+}
+@media (max-height: 500px) {
+  .coach-pill { bottom: 6px; padding: 5px 8px; gap: 7px; }
+  .coach-text { font-size: 11px; }
+  .coach-text strong { font-size: 11.5px; }
+  .guide-sheet { gap: 8px; padding: 10px 14px 10px 20px; }
+  .guide-card { padding: 7px 9px; }
+}
+
+/* ---------------- Wide-Map Overview & Camera Pan Controls ---------------- */
+.app-shell .actions .ctrl-btn.overview-btn[aria-pressed="true"],
+.app-shell .actions .ctrl-btn.overview-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.app-shell.chapter-blueprint .actions .ctrl-btn.overview-btn[aria-pressed="true"],
+.app-shell.chapter-blueprint .actions .ctrl-btn.overview-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: #1d4e89;
+  border-color: #1d4e89;
+  color: #fff;
+}
+
+.cam-pan-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 18;
+  width: 34px;
+  height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 253, 247, 0.86);
+  border: 1.4px solid rgba(27, 27, 27, 0.52);
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(27, 27, 27, 0.12);
+  transition: background 0.14s, border-color 0.14s, opacity 0.14s;
+}
+.cam-pan-btn[hidden] { display: none; }
+.cam-pan-left {
+  left: 8px;
+  border-radius: 6px;
+}
+.cam-pan-right {
+  right: 8px;
+  border-radius: 6px;
+}
+.cam-pan-btn:hover {
+  background: #fffdf7;
+  border-color: var(--ink);
+}
+.app-shell.chapter-blueprint .cam-pan-btn {
+  background: rgba(246, 250, 255, 0.88);
+  border-color: rgba(22, 32, 42, 0.48);
+  color: #16202a;
+}
+
+.cam-recenter-btn,
+.intro-skip-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 21;
+  padding: 5px 13px;
+  background: rgba(255, 253, 247, 0.94);
+  border: 1.4px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.12);
+  white-space: nowrap;
+}
+.cam-recenter-btn[hidden],
+.intro-skip-pill[hidden] { display: none; }
+.cam-recenter-btn:hover,
+.intro-skip-pill:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+.app-shell.chapter-blueprint .cam-recenter-btn,
+.app-shell.chapter-blueprint .intro-skip-pill {
+  background: rgba(247, 251, 255, 0.95);
+  border-color: #16202a;
+  color: #16202a;
+}
+
+.overview-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px 6px 13px;
+  background: rgba(255, 253, 247, 0.96);
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  box-shadow: 3px 3px 0 rgba(27, 27, 27, 0.14);
+}
+.overview-bar[hidden] { display: none; }
+.app-shell.chapter-blueprint .overview-bar {
+  background: rgba(247, 251, 255, 0.96);
+  border-color: #16202a;
+  box-shadow: 3px 3px 0 rgba(22, 32, 42, 0.13);
+}
+.overview-badge {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.overview-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.overview-bar-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.overview-bar-btn[aria-pressed="true"] {
+  background: #1d4e89;
+  border-color: #1d4e89;
+  color: #fff;
+}
+.overview-exit-btn,
+.overview-exit-btn:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.app-shell.chapter-blueprint .overview-exit-btn,
+.app-shell.chapter-blueprint .overview-exit-btn:hover:not(:disabled) {
+  background: #1d4e89;
+  border-color: #1d4e89;
+}
+
+#stageCanvas.overview-active {
+  cursor: grab;
+  touch-action: none;
+}
+#stageCanvas.overview-dragging {
+  cursor: grabbing;
+}
+
+@media (max-height: 500px), (max-width: 640px) {
+  .cam-pan-btn {
+    width: 30px;
+    height: 44px;
+    font-size: 20px;
+  }
+  .overview-bar {
+    bottom: 6px;
+    padding: 5px 8px 5px 10px;
+    gap: 7px;
+  }
+  .overview-badge { font-size: 11.5px; }
+  .overview-bar-btn { min-height: 28px; padding: 3px 8px; font-size: 11.5px; }
+  .cam-recenter-btn, .intro-skip-pill { bottom: 6px; font-size: 11.5px; padding: 4px 10px; }
 }

@@ -85,7 +85,7 @@ let game = inlineAsset(
   style("css/style.css"),
   "css/style.css"
 );
-for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/main.js"]) {
+for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/coach.js", "js/client/main.js"]) {
   const setup = file === core[0]
     ? "<script>window.OA_INLINE_LEVELS = " + slot + ";" + audioSlot + "</script>\n"
     : "";
