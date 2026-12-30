@@ -10,13 +10,17 @@
   "use strict";
 
   const PLAYER_H = 44;
-  const CLEARANCE_H = 46;
+  const CLEARANCE_H = 44;
   const FOOT_W = 16;
-  const HALF_FOOT = 8;
-  const MIN_TREAD_W = 16;
-  const FLAT_TOL = 6;
-  const EPS = 1e-6; // Numerical roundoff only, never a gap allowance.
-  const STEP_MAX = 18;
+  const HALF_FOOT = FOOT_W / 2;
+  const DROP_HALF_FOOT = 4; // Forgiving core shaft width during vertical drops (prevents 1-4px corner grazes)
+  const MAX_RIM_STEP = 2 * FOOT_W; // Up to one extra shoe length at a circular cut only.
+  const MIN_TREAD_W = HALF_FOOT; // The sole may overhang, but its center must remain on the tread.
+  const FOCUS_MARGIN = FOOT_W + HALF_FOOT; // Keep nearby seams in the local drag graph.
+  const FLAT_TOL = 10; // Forgiving co-elevation tolerance (handles slight vertical hand wobble & 0.5x steps)
+  const SEAM_GAP_TOL = 7; // Forgiving hairline gap allowance between co-elevation surfaces (all designed gaps >= 29px)
+  const EPS = 1e-6; // Numerical roundoff only.
+  const STEP_MAX = 22;
 
   // ---------------- 1D Interval Set Utilities ----------------
   function intersect1D(a, b) {
@@ -331,7 +335,7 @@
   }
 
   /**
-   * Exact analytical check for open rectangle (px - 8, px + 8) x (py - 46, py).
+   * Exact analytical check for the open body rectangle above the feet.
    * Falls back to fine column sampling only when legacy stamp lens is active.
    */
   function bodyBoxClearAt(px, py, state, level) {
@@ -370,7 +374,7 @@
   }
 
   /**
-   * Merge co-elevation touching raw segments FIRST (per Spec: 先合并同高相接的可见踏面，再检查整只脚和身体),
+   * Merge touching treads before testing half-sole support and full body clearance,
    * then carve out blocked-clearance columns with sub-pixel binary refinement.
    */
   function buildNavGraph(state, level, focusX = null) {
@@ -391,25 +395,29 @@
         let startBoundX = tr.x1;
         let endBoundX = tr.x2;
         if (focusX !== null) {
-          const margin = 2 * MIN_TREAD_W;
-          startBoundX = Math.max(tr.x1, focusX - margin);
-          endBoundX = Math.min(tr.x2, focusX + margin);
+          startBoundX = Math.max(tr.x1, focusX - FOCUS_MARGIN);
+          endBoundX = Math.min(tr.x2, focusX + FOCUS_MARGIN);
           if (endBoundX - startBoundX < 1e-3) continue;
         }
-        const cuts = computeAnalyticalBlockedIntervals(tr.y, startBoundX, endBoundX, state, level);
-        let cursor = startBoundX;
-        for (let cIdx = 0; cIdx < cuts.length; cIdx++) {
-          const cut = cuts[cIdx];
-          if (cut[0] > cursor + 1e-5) {
-            emitNodeIfWideEnough(cursor, cut[0], tr, nodes, state, level);
+        // The head and shoulders can extend beyond an open edge. Include walls
+        // just outside the tread when clipping the legal foot-center interval.
+        const lo = Math.max(0, startBoundX - HALF_FOOT);
+        const hi = Math.min(Optics.getWorldWidth(level), endBoundX + HALF_FOOT);
+        const cuts = computeAnalyticalBlockedIntervals(tr.y, lo, hi, state, level);
+        let cursor = lo;
+        for (let i = 0; i <= cuts.length; i++) {
+          const cut = cuts[i];
+          const right = cut ? cut[0] : hi;
+          const sx1 = Math.max(startBoundX, cursor);
+          const sx2 = Math.min(endBoundX, right);
+          if (sx2 > sx1) {
+            emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level, cursor, right);
           }
-          if (cut[1] - cut[0] >= 1.5) {
-            blockedIntervals.push({ x1: cut[0], x2: cut[1], y: tr.y });
-          }
-          if (cut[1] > cursor) cursor = cut[1];
-        }
-        if (endBoundX > cursor + 1e-5) {
-          emitNodeIfWideEnough(cursor, endBoundX, tr, nodes, state, level);
+          if (!cut) break;
+          const x1 = Math.max(startBoundX, cut[0]);
+          const x2 = Math.min(endBoundX, cut[1]);
+          if (x2 - x1 >= 1.5) blockedIntervals.push({ x1, x2, y: tr.y });
+          cursor = cut[1];
         }
         continue;
       }
@@ -418,9 +426,8 @@
       let first = 0;
       let last = count;
       if (focusX !== null) {
-        const margin = 2 * MIN_TREAD_W;
-        first = Math.max(0, Math.floor(((focusX - margin - tr.x1) * count) / totalLen));
-        last = Math.min(count, Math.ceil(((focusX + margin - tr.x1) * count) / totalLen));
+        first = Math.max(0, Math.floor(((focusX - FOCUS_MARGIN - tr.x1) * count) / totalLen));
+        last = Math.min(count, Math.ceil(((focusX + FOCUS_MARGIN - tr.x1) * count) / totalLen));
         if (first >= last) continue;
       }
       const startBoundX = first === 0 ? tr.x1 : tr.x1 + (totalLen * first) / count;
@@ -475,7 +482,7 @@
       n.edges = [];
     });
 
-    // Connect adjacent nodes (Flat Seams <= 6px & physical risers up to 18px)
+    // Connect flat seams and physical risers within their respective tolerances.
     const activeSeams = [];
     const liveLens = Optics.isLiveActive(state.lens) ? state.lens : null;
     function isSameRimArcJoin(xLeft, yLeft, xRight, yRight) {
@@ -497,16 +504,18 @@
         if (dy > STEP_MAX + EPS) continue;
 
         const [leftNode, rightNode] = A.sx1 <= B.sx1 ? [A, B] : [B, A];
+        const gapX = rightNode.sx1 - leftNode.sx2;
         const onSameRimArc = dy <= FLAT_TOL && isSameRimArcJoin(leftNode.sx2, leftNode.y, rightNode.sx1, rightNode.y);
-        if (rightNode.sx1 - leftNode.sx2 > EPS && dy <= FLAT_TOL && !onSameRimArc) continue;
+        if (gapX > SEAM_GAP_TOL && dy <= FLAT_TOL && !onSameRimArc) continue;
+        if (gapX > EPS && dy > FLAT_TOL && !onSameRimArc) continue;
 
         let joinX = (leftNode.sx2 + rightNode.sx1) / 2;
         if (dy > FLAT_TOL) {
           const upper = A.y < B.y ? A : B;
           const lower = upper === A ? B : A;
           const edge = upper === leftNode ? upper.sx2 : upper.sx1;
-          if (Math.abs(leftNode.sx2 - rightNode.sx1) > 1.0 + EPS) continue;
-          const covers = (part) => part.x1 <= edge + EPS && part.x2 >= edge - EPS;
+          if (Math.abs(leftNode.sx2 - rightNode.sx1) > 3.0 + EPS) continue;
+          const covers = (part) => part.x1 <= edge + 2.0 && part.x2 >= edge - 2.0;
           const riser = upper.parts.some(
             (top) =>
               covers(top) &&
@@ -538,21 +547,19 @@
     return { nodes, raw, mergedTreads, blockedIntervals, activeSeams, rimConnections };
   }
 
-  function emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level) {
-    const exposedW = sx2 - sx1;
-    if (exposedW + 1e-4 < MIN_TREAD_W) return; // Enforces >= 16px minimum tread width (15px rejected)
+  function emitNodeIfWideEnough(sx1, sx2, tr, nodes, state, level, freeL = 0, freeR = Optics.getWorldWidth(level)) {
+    if (sx2 - sx1 + 1e-4 < MIN_TREAD_W) return;
+    let fx1 = Math.max(sx1, freeL + HALF_FOOT);
+    let fx2 = Math.min(sx2, freeR - HALF_FOOT);
+    if (fx1 > fx2 + EPS) return;
+    if (fx1 > fx2) fx1 = fx2 = (fx1 + fx2) / 2;
 
-    let fx1 = sx1 + HALF_FOOT;
-    let fx2 = sx2 - HALF_FOOT;
-    if (fx2 < fx1) {
-      const mid = (sx1 + sx2) * 0.5;
-      fx1 = mid;
-      fx2 = mid;
+    // The legacy stamp path supplies sampled tread edges instead of exact free intervals.
+    if (Optics.isStampActive(state.stamp)) {
+      while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 = Math.min(fx2, fx1 + 0.25);
+      while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 = Math.max(fx1, fx2 - 0.25);
+      if (!bodyBoxClearAt(fx1, tr.y, state, level)) return;
     }
-
-    while (fx1 < fx2 && !bodyBoxClearAt(fx1, tr.y, state, level)) fx1 += 0.25;
-    while (fx2 > fx1 && !bodyBoxClearAt(fx2, tr.y, state, level)) fx2 -= 0.25;
-    if (!bodyBoxClearAt(fx1, tr.y, state, level)) return;
 
     nodes.push({
       id: -1,
@@ -593,7 +600,7 @@
   }
 
   // ---------------- Foot Center Ownership & Standing Support ----------------
-  function findStandingNode(graph, px, py, yTol = 6.5) {
+  function findStandingNode(graph, px, py, yTol = 8.5) {
     if (!graph || !graph.nodes) return null;
     let best = null;
     let bestDy = Infinity;
@@ -608,19 +615,18 @@
     }
     if (best) return best;
 
-    // Also check flat-connected seam transitions (|y1 - y2| <= FLAT_TOL = 6px):
-    // when a lens sweeps nearly horizontally over flat ground (slight mouse Y offset <= 6px),
-    // [joinX - 8, joinX + 8] straddles the two touching treads smoothly without a false dead-zone!
+    // Also check flat-connected seam transitions (|y1 - y2| <= FLAT_TOL, small horizontal hair-gap <= SEAM_GAP_TOL):
+    // allows standing smoothly across tiny gaps without a dead-zone!
     for (const leftNode of graph.nodes) {
       for (const e of leftNode.edges) {
         if (e.kind !== "flat" || e.to <= leftNode.id) continue;
         const rightNode = graph.nodes[e.to];
         const [L, R] = leftNode.sx1 <= rightNode.sx1 ? [leftNode, rightNode] : [rightNode, leftNode];
         if (
-          px >= L.sx1 + HALF_FOOT - 1e-4 &&
-          px <= R.sx2 - HALF_FOOT + 1e-4 &&
-          px >= e.joinX - HALF_FOOT - 0.25 &&
-          px <= e.joinX + HALF_FOOT + 0.25
+          px >= L.sx1 + HALF_FOOT - 2.0 &&
+          px <= R.sx2 - HALF_FOOT + 2.0 &&
+          px >= e.joinX - HALF_FOOT - SEAM_GAP_TOL * 0.5 &&
+          px <= e.joinX + HALF_FOOT + SEAM_GAP_TOL * 0.5
         ) {
           const u = Math.max(0, Math.min(1, (px - (e.joinX - HALF_FOOT)) / FOOT_W));
           const standY = L.y + (R.y - L.y) * u;
@@ -691,14 +697,15 @@
   }
 
   /**
-   * Checks whether uncarved merged visible treads still support full foot [px - 8, px + 8] near py.
+   * Checks the same half-sole rule on the uncarved treads, before testing the body.
    * Used to distinguish overhead ceiling squeeze (floor still exists) from support loss (floor gone).
    */
   function hasRawFootTreadAt(graph, px, py, yTol = FLAT_TOL + 0.5) {
     const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
     for (let i = 0; i < treads.length; i++) {
       const tr = treads[i];
-      if (Math.abs(tr.y - py) <= yTol && px >= tr.x1 + HALF_FOOT - 1e-4 && px <= tr.x2 - HALF_FOOT + 1e-4) {
+      if (Math.abs(tr.y - py) <= yTol && tr.x2 - tr.x1 + 1e-4 >= MIN_TREAD_W &&
+          px >= tr.x1 - 1e-4 && px <= tr.x2 + 1e-4) {
         return tr;
       }
     }
@@ -707,16 +714,15 @@
 
   // ---------------- Vertical Fall Raycast (No Lateral Inertia) ----------------
   /**
-   * Traces vertical drop from (dropX, startY) straight downward.
-   * Rules (DESIGN_SPEC v3.0):
-   * - First surface encountered MUST support full 16px foot and 46px body clearance.
-   * - Any narrow ledge, sidewall, or low beam obstructing the 16px shaft blocks the fall
-   *   (never phases through to a lower platform).
-   * - Falling past canvas bottom (y > LOGIC_H) fails.
+   * Traces vertical drop from (dropX, startY) straight downward with relaxed landing tolerance:
+   * - Uses core stance width (±DROP_HALF_FOOT = ±4px) so tiny corner grazes never block a valid drop.
+   * - First walkable surface encountered accepts the landing as long as the foot visibly lands
+   *   within [sx1 + 1.5, sx2 - 1.5], gently settling onto [fx1, fx2].
+   * - Falling past canvas bottom (y > LOGIC_H) still fails safely.
    */
   function traceVerticalDrop(graph, state, level, dropX, startY) {
     const worldW = Optics.getWorldWidth(level);
-    if (dropX - HALF_FOOT < -1e-5 || dropX + HALF_FOOT > worldW + 1e-5) {
+    if (dropX - DROP_HALF_FOOT < -1e-5 || dropX + DROP_HALF_FOOT > worldW + 1e-5) {
       return {
         ok: false,
         kind: "out_of_bounds",
@@ -725,19 +731,22 @@
       };
     }
 
-    if (!bodyBoxClearAt(dropX, startY, state, level)) {
-      return {
-        ok: false,
-        kind: "start_blocked",
-        hazardPoint: { x: dropX, y: startY - 24 },
-        reason: "迈出或起始位置受实体阻挡"
-      };
+    // Core stance drop column check (ignores tiny 1-4px outer shoe corner grazes)
+    const xLo = dropX - DROP_HALF_FOOT + 1e-3;
+    const xHi = dropX + DROP_HALF_FOOT - 1e-3;
+    const N = 24;
+    if (!Optics.isStampActive(state.stamp)) {
+      const topCuts = computeAnalyticalBlockedIntervals(startY, xLo, xHi, state, level);
+      if (topCuts.some((c) => c[1] - c[0] > 1e-4)) {
+        return {
+          ok: false,
+          kind: "start_blocked",
+          hazardPoint: { x: dropX, y: startY - 24 },
+          reason: "迈出或起始位置受实体阻挡"
+        };
+      }
     }
 
-    // Find earliest solid contact across the open 16px foot span below startY
-    const xLo = dropX - HALF_FOOT + 1e-3;
-    const xHi = dropX + HALF_FOOT - 1e-3;
-    const N = 36;
     let firstHitY = Infinity;
     let firstHitX = dropX;
 
@@ -759,23 +768,42 @@
       };
     }
 
-    // First hit must be a valid full-foot walkable node at ~firstHitY with 46px body clearance
+    // Accept landing if foot center visibly reaches any walkable node at ~firstHitY
     let landNode = null;
-    let bestDy = Infinity;
+    let bestScore = Infinity;
     for (let i = 0; i < graph.nodes.length; i++) {
       const n = graph.nodes[i];
       if (n.y <= startY + 1e-3) continue;
       const dy = Math.abs(n.y - firstHitY);
-      if (dy <= 1.2 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4) {
-        if (dy < bestDy) {
-          bestDy = dy;
+      if (dy <= 3.0 && dropX >= n.sx1 + 1.5 && dropX <= n.sx2 - 1.5) {
+        const clampedX = Math.max(n.fx1, Math.min(n.fx2, dropX));
+        const score = dy + Math.abs(clampedX - dropX) * 0.25;
+        if (score < bestScore) {
+          bestScore = score;
           landNode = n;
         }
       }
     }
 
-    if (!landNode || !bodyBoxClearAt(dropX, landNode.y, state, level)) {
-      const rawAtHit = hasRawFootTreadAt(graph, dropX, firstHitY, 2.0);
+    // If a tiny ledge edge grazed firstHitY while slightly beside a clear walkable node, gently catch it
+    if (!landNode) {
+      for (let i = 0; i < graph.nodes.length; i++) {
+        const n = graph.nodes[i];
+        if (n.y <= startY + 1e-3) continue;
+        if (Math.abs(n.y - firstHitY) <= 5.0 && dropX >= n.sx1 - 5.0 && dropX <= n.sx2 + 5.0) {
+          const clampedX = Math.max(n.fx1, Math.min(n.fx2, dropX));
+          if (bodyBoxClearAt(clampedX, n.y, state, level)) {
+            landNode = n;
+            break;
+          }
+        }
+      }
+    }
+
+    const landX = landNode ? Math.max(landNode.fx1, Math.min(landNode.fx2, dropX)) : dropX;
+
+    if (!landNode || !bodyBoxClearAt(landX, landNode.y, state, level)) {
+      const rawAtHit = hasRawFootTreadAt(graph, dropX, firstHitY, 3.0);
       if (rawAtHit) {
         return {
           ok: false,
@@ -785,26 +813,23 @@
         };
       }
 
-      // Partial edge graze (< 16px foot width at firstHitY):
-      // Distinguish an intermediate baffle obstructing a valid lower platform ("obstructed_shaft")
-      // from overhanging a platform brink with only empty abyss beneath ("insufficient_edge" -> lack_support).
       const treads = graph.mergedTreads || mergeCoElevationTreads(graph.raw || []);
       const hasLowerFullTread =
         graph.nodes.some(
-          (n) => n.y > firstHitY + 1.5 && dropX >= n.fx1 - 1e-4 && dropX <= n.fx2 + 1e-4
+          (n) => n.y > firstHitY + 1.5 && dropX >= n.sx1 + 1.5 && dropX <= n.sx2 - 1.5
         ) ||
         treads.some(
           (tr) =>
             tr.y > firstHitY + 1.5 &&
-            dropX >= tr.x1 + HALF_FOOT - 1e-4 &&
-            dropX <= tr.x2 - HALF_FOOT + 1e-4
+            dropX >= tr.x1 + DROP_HALF_FOOT &&
+            dropX <= tr.x2 - DROP_HALF_FOOT
         );
 
       if (!hasLowerFullTread) {
         let brinkX = firstHitX;
         let bestBrinkDist = Infinity;
         for (const tr of treads) {
-          if (Math.abs(tr.y - firstHitY) <= 2.0) {
+          if (Math.abs(tr.y - firstHitY) <= 3.0) {
             for (const ex of [tr.x1, tr.x2]) {
               const d = Math.abs(ex - dropX);
               if (d < bestBrinkDist) {
@@ -818,7 +843,7 @@
           ok: false,
           kind: "insufficient_edge",
           hazardPoint: { x: brinkX, y: firstHitY },
-          reason: "下方平台边缘不足双脚宽度，外侧悬空"
+          reason: "下方平台边缘过窄，外侧悬空"
         };
       }
 
@@ -830,7 +855,7 @@
       };
     }
 
-    // Double-check no column hits anything strictly above landNode.y
+    // Double-check no solid blocks the core drop shaft strictly above landNode.y
     for (let i = 0; i <= N; i++) {
       const colX = xLo + ((xHi - xLo) * i) / N;
       if (Optics.isVerticalColumnBlocked(colX, startY - 1e-3, landNode.y - 1e-3, state, level)) {
@@ -847,6 +872,7 @@
       ok: true,
       landNode,
       dropX,
+      landX,
       landY: landNode.y
     };
   }
@@ -892,12 +918,123 @@
   function stepOutBoxClear(standEdgeX, dropX, y, state, level) {
     const lo = Math.min(standEdgeX, dropX);
     const hi = Math.max(standEdgeX, dropX);
+    if (lo < HALF_FOOT - EPS || hi > Optics.getWorldWidth(level) - HALF_FOOT + EPS) return false;
+    if (!Optics.isStampActive(state.stamp)) {
+      const cuts = computeAnalyticalBlockedIntervals(y, lo - HALF_FOOT + 1e-3, hi + HALF_FOOT - 1e-3, state, level);
+      return cuts.length === 0;
+    }
     const samples = 8;
     for (let i = 0; i <= samples; i++) {
       const sx = lo + ((hi - lo) * i) / samples;
       if (!bodyBoxClearAt(sx, y, state, level)) return false;
     }
     return true;
+  }
+
+  // A circular cut through a thick slab can leave the underside sticking out
+  // beyond the visible top. Only compensate for that same slab at the rim.
+  function rimExitOffset(tread, edgeX, dir, state, level) {
+    const lens = state.lens;
+    if (!Optics.isLiveActive(lens) || Optics.isStampActive(state.stamp)) return null;
+    const top = Optics.circleChordAtY(lens.x, lens.y, lens.r, tread.y);
+    if (!top) return null;
+    let overhang = -Infinity;
+    for (const part of tread.parts) {
+      const inside = part.layer === "live";
+      if (!inside && part.layer !== "base") continue;
+      const side = (dir > 0) === inside ? 1 : 0;
+      if (Math.abs(top[side] - edgeX) > 1e-4 ||
+          Math.abs((dir > 0 ? part.x2 : part.x1) - edgeX) > 1e-4) continue;
+      const slab = (state.activeSolids || level.solids).find(r => r.id === part.sourceId);
+      if (!slab) continue;
+      const bottom = tread.y + slab.h * Math.abs(part.effM);
+      // Inside, the widest chord governs. Outside, the narrowest one does.
+      const y = inside ? Math.max(tread.y, Math.min(lens.y, bottom)) : bottom;
+      const chord = Optics.circleChordAtY(lens.x, lens.y, lens.r, y);
+      const end = dir * part.effM > 0 ? slab.x + slab.w : slab.x;
+      const farX = inside ? lens.x + lens.m * (end - lens.x) : end;
+      const lip = chord ? Math.min((chord[side] - edgeX) * dir, (farX - edgeX) * dir) : (farX - edgeX) * dir;
+      overhang = Math.max(overhang, lip);
+    }
+    if (!Number.isFinite(overhang)) return null;
+    const offset = Math.max(0, overhang) + DROP_HALF_FOOT + 0.01;
+    return offset <= MAX_RIM_STEP ? offset : null;
+  }
+
+  // Use the same physical probes for a deliberate step and a retreating rim.
+  // On a support loss, the first attempt was already made at the player's X.
+  function probeEdgeDrop(graph, state, level, tread, side, originY, retreating = false) {
+    const { edgeX, dir, standEdgeX } = side;
+    const startY = retreating ? originY : tread.y;
+    const rimOffset = rimExitOffset(tread, edgeX, dir, state, level);
+    if (retreating && rimOffset === null) return {};
+    const offsets = [HALF_FOOT, 5, 12, FOOT_W];
+    if (rimOffset !== null) {
+      if (retreating) offsets.unshift(rimOffset);
+      else offsets.push(rimOffset);
+
+      // Allow an ordinary step measured from the outermost lip. In the
+      // opposite half of the circle the landing can itself recede along the rim.
+      const lens = state.lens;
+      for (const n of graph.nodes) {
+        if (n.y <= startY + FLAT_TOL) continue;
+        const near = dir > 0 ? n.sx1 : n.sx2;
+        const dist = (near - edgeX) * dir;
+        if (dist <= FOOT_W || dist >= MAX_RIM_STEP + DROP_HALF_FOOT) continue;
+        const chord = Optics.circleChordAtY(lens.x, lens.y, lens.r, n.y);
+        const clipped = chord && chord.some(x => Math.abs(x - near) < 1e-4);
+        if (clipped || dist <= rimOffset - DROP_HALF_FOOT + FOOT_W) {
+          offsets.push(Math.min(dist, MAX_RIM_STEP));
+        }
+      }
+    }
+    let firstFailRes = null;
+    let blockedClear = true;
+    for (const off of offsets) {
+      const candX = edgeX + dir * off;
+      // A longer rim step may clear the underside, never a second tread.
+      if (off > FOOT_W && graph.raw.some(p =>
+        Math.abs(p.y - startY) <= FLAT_TOL &&
+        p.x2 > Math.min(edgeX, candX) + EPS && p.x1 < Math.max(edgeX, candX) - EPS
+      )) continue;
+      if (!stepOutBoxClear(standEdgeX, candX, startY, state, level)) continue;
+      blockedClear = false;
+      const res = traceVerticalDrop(graph, state, level, candX, startY);
+      if (res.ok && res.landY > Math.max(startY, originY) + FLAT_TOL) return { dropRes: res };
+      if (!firstFailRes && !res.ok) firstFailRes = { res, candX };
+    }
+    return { blockedClear, firstFailRes };
+  }
+
+  // A horizontal drag toward a usable opening takes priority over a distant
+  // vertical snap. Probe only the approaching end of the player's own tread.
+  function canDropAtRim(graph, state, level, dir) {
+    const { x, y } = state.player;
+    const tread = findStandingNode(graph, x, y, FLAT_TOL);
+    if (!tread) return false;
+    const edgeX = dir > 0 ? tread.sx2 : tread.sx1;
+    if (Math.abs(edgeX - x) > MAX_RIM_STEP) return false;
+    const standEdgeX = dir > 0 ? tread.fx2 : tread.fx1;
+    const side = { edgeX, dir, standEdgeX };
+    return !!probeEdgeDrop(graph, state, level, tread, side, y, true).dropRes;
+  }
+
+  // A micro-step can retract the rim only a fraction of a pixel past the
+  // foot center. Clear the trailing shoe only at that same retreating edge.
+  function traceSupportLoss(graph, state, level, x, y) {
+    const direct = traceVerticalDrop(graph, state, level, x, y);
+    if (direct.ok || !Optics.isLiveActive(state.lens)) return direct;
+    for (const tread of graph.mergedTreads) {
+      if (Math.abs(tread.y - y) > 1) continue;
+      const dir = x > tread.x2 ? 1 : -1;
+      const edgeX = dir > 0 ? tread.x2 : tread.x1;
+      const gap = dir * (x - edgeX);
+      if (gap < 0 || gap > DROP_HALF_FOOT) continue;
+      const side = { edgeX, dir, standEdgeX: x };
+      const { dropRes } = probeEdgeDrop(graph, state, level, tread, side, y, true);
+      if (dropRes) return { ...dropRes, edgeX };
+    }
+    return direct;
   }
 
   /**
@@ -930,12 +1067,11 @@
 
     for (const uNode of walkNodes) {
       const sides = [
-        { dir: -1, edgeX: uNode.sx1, standEdgeX: uNode.fx1, expectedStandX: uNode.sx1 + HALF_FOOT },
-        { dir: 1, edgeX: uNode.sx2, standEdgeX: uNode.fx2, expectedStandX: uNode.sx2 - HALF_FOOT }
+        { dir: -1, edgeX: uNode.sx1, standEdgeX: uNode.fx1 },
+        { dir: 1, edgeX: uNode.sx2, standEdgeX: uNode.fx2 }
       ];
       for (const side of sides) {
-        const dropX = side.edgeX + side.dir * HALF_FOOT;
-        if (Math.abs(side.standEdgeX - side.expectedStandX) > 1.0) {
+        if (Math.abs(side.standEdgeX - side.edgeX) > HALF_FOOT + 4.5) {
           if (!firstFailure) {
             firstFailure = {
               x: side.edgeX,
@@ -946,10 +1082,11 @@
           }
           continue;
         }
-        if (!stepOutBoxClear(side.standEdgeX, dropX, uNode.y, state, level)) {
+        const { dropRes, blockedClear, firstFailRes } = probeEdgeDrop(graph, state, level, uNode, side, originY);
+        if (blockedClear) {
           if (!firstFailure) {
             firstFailure = {
-              x: dropX,
+              x: side.edgeX + side.dir * HALF_FOOT,
               y: uNode.y - 22,
               kind: "wall",
               reason: "迈出边缘时会撞到侧面或上方实体"
@@ -957,37 +1094,37 @@
           }
           continue;
         }
-
-        const dropRes = traceVerticalDrop(graph, state, level, dropX, uNode.y);
-        if (!dropRes.ok) {
-          failedEdges.push({
-            upperNodeId: uNode.id,
-            upperY: uNode.y,
-            edgeX: side.edgeX,
-            standEdgeX: side.standEdgeX,
-            dir: side.dir,
-            dropX,
-            kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
-            hazardPoint: dropRes.hazardPoint,
-            reason: dropRes.reason
-          });
-          if (!firstFailure) {
-            firstFailure = {
-              x: dropRes.hazardPoint.x,
-              y: dropRes.hazardPoint.y,
-              kind: dropRes.kind === "abyss" ? "gap" : "obstructed_drop",
-              reason: dropRes.reason
-            };
+        if (!dropRes) {
+          if (firstFailRes) {
+            const failR = firstFailRes.res;
+            failedEdges.push({
+              upperNodeId: uNode.id,
+              upperY: uNode.y,
+              edgeX: side.edgeX,
+              standEdgeX: side.standEdgeX,
+              dir: side.dir,
+              dropX: firstFailRes.candX,
+              kind: failR.kind === "abyss" ? "gap" : "obstructed_drop",
+              hazardPoint: failR.hazardPoint,
+              reason: failR.reason
+            });
+            if (!firstFailure) {
+              firstFailure = {
+                x: failR.hazardPoint.x,
+                y: failR.hazardPoint.y,
+                kind: failR.kind === "abyss" ? "gap" : "obstructed_drop",
+                reason: failR.reason
+              };
+            }
           }
           continue;
         }
-        // Cannot abuse short step-out to cross same-height gap, and target must lie strictly below start height
-        if (dropRes.landY <= uNode.y + FLAT_TOL || dropRes.landY <= originY + FLAT_TOL) continue;
 
-        const cacheKey = dropRes.landNode.id + "@" + dropX.toFixed(2);
+        const { dropX, landX } = dropRes;
+        const cacheKey = dropRes.landNode.id + "@" + landX.toFixed(2);
         let postWalk = postWalkCache.get(cacheKey);
         if (!postWalk) {
-          postWalk = computeDijkstra(graph, dropRes.landNode.id, dropX);
+          postWalk = computeDijkstra(graph, dropRes.landNode.id, landX);
           postWalkCache.set(cacheKey, postWalk);
         }
 
@@ -1002,7 +1139,7 @@
           }
         }
         if (addsLowerNode) {
-          links.push({ edgeX: side.edgeX, upperY: uNode.y, dropX, landY: dropRes.landY });
+          links.push({ edgeX: side.edgeX, upperY: uNode.y, dropX: landX, landY: dropRes.landY });
         }
 
         options.push({
@@ -1012,6 +1149,7 @@
           standEdgeX: side.standEdgeX,
           dir: side.dir,
           dropX,
+          landX,
           landNodeId: dropRes.landNode.id,
           landY: dropRes.landY,
           upperWalkCost: dist[uNode.id] + Math.abs(side.standEdgeX - enterX[uNode.id]),
@@ -1044,6 +1182,15 @@
       return { ok: false, waypoints: [], blockedReason: "当前脚下未处于稳固路面" };
     }
 
+    // A deliberate edge click may use half a foot. On a failed move, prefer
+    // a fully planted stop without backing away from an already safe stance.
+    function blockedStopX(n, x) {
+      const inset = Math.min(HALF_FOOT, (n.sx2 - n.sx1) / 2);
+      const planted = Math.max(n.sx1 + inset, Math.min(n.sx2 - inset, x));
+      const stop = Math.max(n.fx1, Math.min(n.fx2, planted));
+      return n === startNode && Math.abs(px - x) < Math.abs(stop - x) ? px : stop;
+    }
+
     // 1. Identify which visible node or surface in the CURRENT room was clicked
     let targetNode = null;
     let bestClickScore = Infinity;
@@ -1051,7 +1198,7 @@
       const clampedX = Math.max(n.fx1, Math.min(n.fx2, tx));
       const dx = Math.abs(tx - clampedX);
       const dy = Math.abs(ty - n.y);
-      if (tx >= n.sx1 - 20 && tx <= n.sx2 + 20 && ty >= n.y - 56 && ty <= n.y + 36) {
+      if (tx >= n.sx1 - 28 && tx <= n.sx2 + 28 && ty >= n.y - 62 && ty <= n.y + 44) {
         const score = dy + dx * 0.5;
         if (score < bestClickScore) {
           bestClickScore = score;
@@ -1062,7 +1209,7 @@
 
     const clickedRawSurface =
       targetNode !== null ||
-      graph.raw.some((s) => tx >= s.x1 - 16 && tx <= s.x2 + 16 && Math.abs(ty - s.y) <= 36);
+      graph.raw.some((s) => tx >= s.x1 - 24 && tx <= s.x2 + 24 && Math.abs(ty - s.y) <= 44);
 
     if (!clickedRawSurface) {
       return {
@@ -1135,11 +1282,12 @@
           return a.totalWalk - b.totalWalk;
         });
         const best = candidates[0];
+        const landX = best.landX !== undefined ? best.landX : best.dropX;
         const upperWps = reconstructWaypoints(graph, startNode.id, px, best.upperNodeId, best.standEdgeX, prev, true);
         const lowerWps = reconstructWaypoints(
           graph,
           best.landNodeId,
-          best.dropX,
+          landX,
           targetNode.id,
           destX,
           best.postWalk.prev,
@@ -1148,7 +1296,7 @@
         const waypoints = [
           ...upperWps,
           { x: best.dropX, y: best.upperY, kind: "stepOut", edgeX: best.edgeX },
-          { x: best.dropX, y: best.landY, kind: "fall" },
+          { x: landX, y: best.landY, kind: "fall" },
           ...lowerWps
         ];
         return {
@@ -1233,12 +1381,13 @@
               dropFailCue: null
             };
           }
+          const stopX = blockedStopX(graph.nodes[pick.upperNodeId], pick.edgeX);
           const upperWps = reconstructWaypoints(
             graph,
             startNode.id,
             px,
             pick.upperNodeId,
-            pick.standEdgeX,
+            stopX,
             prev,
             false
           );
@@ -1251,7 +1400,7 @@
             activeDrop: false,
             stayedInPlace: !moved,
             waypoints: moved ? upperWps : [],
-            destX: pick.standEdgeX,
+            destX: stopX,
             destY: pick.upperY,
             blockedMarker: {
               x: pick.dropX,
@@ -1292,7 +1441,7 @@
       }
     }
 
-    // Check if player clicked on a raw lower platform that was too narrow (<16px) or low-headroom to form a targetNode
+    // Check if player clicked on a raw lower platform that was too narrow or low-headroom to form a targetNode
     if (!targetNode) {
       const rawBelow = graph.raw.find(
         (s) => tx >= s.x1 - 12 && tx <= s.x2 + 12 && Math.abs(ty - s.y) <= 30 && s.y > maxReachableY + FLAT_TOL
@@ -1311,7 +1460,7 @@
             x: Math.max(rawBelow.x1, Math.min(rawBelow.x2, tx)),
             y: rawBelow.y,
             kind: narrow ? "narrow_ledge" : "low_ceiling",
-            reason: narrow ? "下层落台宽度不足 16px，无法站稳" : "下层落台净空不足 46px"
+            reason: narrow ? "下层落台托不住半只脚" : "下层落台上方空间不足"
           },
           dropCue: null
         };
@@ -1323,18 +1472,16 @@
     for (let i = 0; i < graph.nodes.length; i++) {
       if (dist[i] === Infinity) continue;
       const n = graph.nodes[i];
-      const candidates = [n.fx1, n.fx2, Math.max(n.fx1, Math.min(n.fx2, tx))];
-      for (const cx of candidates) {
-        const euclid = Math.hypot(cx - tx, n.y - ty);
-        const pathLen = dist[i] + Math.abs(cx - enterX[i]);
-        if (
-          !bestStop ||
-          euclid < bestStop.euclid - 0.5 ||
-          (Math.abs(euclid - bestStop.euclid) <= 0.5 &&
-            (pathLen < bestStop.pathLen - 0.5 || (Math.abs(pathLen - bestStop.pathLen) <= 0.5 && i < bestStop.nodeId)))
-        ) {
-          bestStop = { nodeId: i, x: cx, y: n.y, euclid, pathLen };
-        }
+      const cx = blockedStopX(n, tx);
+      const euclid = Math.hypot(cx - tx, n.y - ty);
+      const pathLen = dist[i] + Math.abs(cx - enterX[i]);
+      if (
+        !bestStop ||
+        euclid < bestStop.euclid - 0.5 ||
+        (Math.abs(euclid - bestStop.euclid) <= 0.5 &&
+          (pathLen < bestStop.pathLen - 0.5 || (Math.abs(pathLen - bestStop.pathLen) <= 0.5 && i < bestStop.nodeId)))
+      ) {
+        bestStop = { nodeId: i, x: cx, y: n.y, euclid, pathLen };
       }
     }
 
@@ -1429,8 +1576,10 @@
     CLEARANCE_H,
     FOOT_W,
     HALF_FOOT,
+    DROP_HALF_FOOT,
     MIN_TREAD_W,
     FLAT_TOL,
+    SEAM_GAP_TOL,
     STEP_MAX,
     extractRawSurfaces,
     mergeCoElevationTreads,
@@ -1441,6 +1590,8 @@
     resolveFootSupport,
     hasRawFootTreadAt,
     traceVerticalDrop,
+    traceSupportLoss,
+    canDropAtRim,
     computeDijkstra,
     computeSingleDropPreview,
     planWalkPath

@@ -29,7 +29,7 @@ function settle(state, level, maxFrames = 1200) {
   return trace;
 }
 
-function dragTo(state, level, x, y, subCalls = 1) {
+function dragTo(state, level, x, y, subCalls = 1, snapOpts) {
   const b = World.beginLensDrag(state, level);
   assert.ok(b.ok, `beginLensDrag failed: ${b.reason}`);
   const sx = state.lens.x;
@@ -40,7 +40,7 @@ function dragTo(state, level, x, y, subCalls = 1) {
     lastRes = World.updateLensDrag(state, level, sx + (x - sx) * r, sy + (y - sy) * r);
     if (lastRes.startedFall || lastRes.autoRestored) break;
   }
-  const endRes = World.endLensDrag(state, level);
+  const endRes = World.endLensDrag(state, level, snapOpts);
   return { drag: lastRes, end: endRes };
 }
 
@@ -321,7 +321,10 @@ for (const [label, steps, isAlt] of [
   // 3G. After step 16: drag only to (1590,340) (foot y=220), rackLens rejected, continuing to 360 works
   {
     const st = runPrefix(tower.solution, 16);
-    dragTo(st, tower, 1590, 340);
+    // Keep the raw 20px mismatch for this negative test. A normal release
+    // would snap the lens to y=360 and correctly allow stowing it.
+    dragTo(st, tower, 1590, 340, 1, { radius: 0 });
+    assert.ok(approx(st.lens.y, 340));
     assert.ok(approx(st.player.y, 220));
     const rej = World.rackLens(st, tower);
     assert.equal(rej.ok, false);
@@ -332,6 +335,16 @@ for (const [label, steps, isAlt] of [
     const okRack = World.rackLens(st, tower);
     assert.equal(okRack.ok, true);
     assert.equal(okRack.startedFall, false);
+    assert.equal(st.player.support?.sourceId, "roof");
+  }
+
+  // With release snapping enabled the same pointer target should line up.
+  {
+    const st = runPrefix(tower.solution, 16);
+    const result = dragTo(st, tower, 1590, 340);
+    assert.ok(result.end.snapped);
+    assert.ok(approx(st.lens.y, 360) && approx(st.player.y, 200));
+    assert.ok(World.rackLens(st, tower).ok);
     assert.equal(st.player.support?.sourceId, "roof");
   }
 
@@ -361,16 +374,18 @@ for (const [label, steps, isAlt] of [
 // 4. Boarding tolerance: distinguish raw geometry vs client ±10px alignment!
 // ============================================================================
 {
-  // Raw unaligned mount at (1590, 203) MUST still block around x≈1725.6 (collision NOT relaxed!)
-  {
-    const stRaw = runPrefix(tower.solution, 14);
-    const m = World.mountLens(stRaw, tower, "free", 1590, 203);
-    assert.equal(m.ok, true);
-    assert.equal(stRaw.lens.y, 203);
-    World.clickSurface(stRaw, tower, 1590, 360);
-    settle(stRaw, tower);
-    assert.ok(approx(stRaw.player.x, 1725.6, 1.0), `raw (1590,203) expected block near 1725.6, got ${stRaw.player.x}`);
-    assert.equal(stRaw.player.support?.sourceId, "east");
+  // Raw placement keeps its real elevation. Test both sides of the flat-seam
+  // tolerance before the client's placement magnet gets involved.
+  for (const dy of [-11, -10, -3, 3, 10, 11]) {
+    const st = runPrefix(tower.solution, 14);
+    assert.ok(World.mountLens(st, tower, "free", 1590, 200 + dy).ok);
+    assert.equal(st.lens.y, 200 + dy);
+    const result = World.clickSurface(st, tower, 1590, 360);
+    settle(st, tower);
+    const canBoard = Math.abs(dy) <= 10;
+    assert.equal(result.reachable, canBoard, "raw lift offset " + dy);
+    assert.equal(st.player.support?.sourceId, canBoard ? "blindLift" : "east");
+    assert.ok(approx(st.player.y, canBoard ? 360 - dy : 360));
   }
 
   // Client alignment via WorldState.resolveFreePlacement handles ±10px vertical offsets cleanly!
@@ -393,7 +408,7 @@ for (const [label, steps, isAlt] of [
     assert.equal(World.resolveFreePlacement(st, tower, 1590, 220, 10).aligned, false);
   }
 
-  console.log("[PASS] 4 · 登板容错区分：原始 (1590,203) 保持 x≈1725.6 碰撞止挡；客户端 ±10px 对齐全部顺利登板");
+  console.log("[PASS] 4 · 登板高差 ±10px 可通行、±11px 阻挡，客户端对齐通过");
 }
 
 // ============================================================================
@@ -429,72 +444,73 @@ for (const [label, steps, isAlt] of [
 }
 
 // ============================================================================
-// 6. Strict edge step-out (no extra 16px rim allowance) & persistent dropFailCue
+// 6. Rim step-out, first contact and persistent failure feedback
 // ============================================================================
 {
-  // 6A. Exact screenshot state L=(800,260), p=1015, click landing (750,520):
-  // Strict dropX = edgeX - 8 (~965.2) is blocked right at walk's inward curved lip (y=360.0) ->
-  // walks to opening edge (~981.2), does NOT extend step-out, shows persistent dropFailCue, undo restores 1015.
-  {
-    const st = World.createLevelState(tower);
-    st.lens.x = 800; st.lens.y = 260;
-    st.player.x = 1015; st.player.y = 360;
-    World.rebuildDerived(st, tower);
+  function atRim(level, cx, cy, px) {
+    const st = World.createLevelState(level);
+    st.lens.x = cx;
+    st.lens.y = cy;
+    st.player.x = px;
+    st.player.y = 360;
+    World.rebuildDerived(st, level);
     World.refreshSupportState(st);
-    const snapBefore = World.makeSnapshot(st);
-    const r = World.clickSurface(st, tower, 750, 520);
-    assert.equal(r.activeDrop, false);
-    assert.ok(r.dropFailCue && r.dropFailCue.kind === "obstructed_drop", `expected obstructed_drop dropFailCue, got ${JSON.stringify(r.dropFailCue)}`);
-    assert.ok(approx(r.dropFailCue.dropX, r.dropFailCue.edgeX - 8, 0.05), `dropX must stay strictly edgeX-8, got ${r.dropFailCue.dropX} vs ${r.dropFailCue.edgeX}`);
-    assert.ok(approx(r.dropFailCue.endY, 360, 0.5));
+    assert.equal(st.player.support?.sourceId, "walk");
+    return st;
+  }
+
+  // The original right-to-left example lands exactly on the x=945 edge.
+  // The other two positions isolate the curved lip in each direction.
+  for (const [cx, px] of [[800, 1015], [740, 1015], [800, 580]]) {
+    const st = atRim(tower, cx, 260, px);
+    const before = World.makeSnapshot(st);
+    const result = World.clickSurface(st, tower, 750, 520);
+    assert.ok(result.activeDrop && result.reachable);
+    const { edgeX, dropX, landY } = st.feedback.dropCue;
+    const step = (dropX - edgeX) * Math.sign(cx - px);
+    assert.ok(step > 16 && step <= 32);
+    assert.equal(landY, 520);
+    if (cx === 800 && px === 1015) assert.ok(approx(dropX, 945, 0.01));
+    assert.equal(st.feedback.dropFailCue, null);
     settle(st, tower);
-    assert.ok(approx(st.player.x, 981.2, 1.5) && approx(st.player.y, 360));
-    // Cue persists across idle frames until next click or lens drag
-    for (let f = 0; f < 120; f++) World.step(st, tower, 1 / 60);
-    assert.ok(st.feedback.dropFailCue, "dropFailCue must persist across idle frames");
+    assert.ok(approx(st.player.x, 750) && approx(st.player.y, 520));
+    assert.equal(st.player.support?.sourceId, "landing");
     World.undo(st, tower);
-    assert.deepEqual(World.makeSnapshot(st), snapBefore);
+    assert.deepEqual(World.makeSnapshot(st), before);
+  }
+
+  // Move the rim another 20px out. The real landing is now out of reach,
+  // so the failed attempt must stop with a persistent, geometrically exact cue.
+  {
+    const st = atRim(tower, 820, 260, 1015);
+    const before = World.makeSnapshot(st);
+    const result = World.clickSurface(st, tower, 750, 520);
+    assert.equal(result.activeDrop, false);
+    const cue = result.dropFailCue;
+    assert.equal(cue.kind, "obstructed_drop");
+    assert.ok(approx(cue.dropX, cue.edgeX - 8, 0.05));
+    const hitX = cue.dropX + NavGraph.DROP_HALF_FOOT;
+    assert.ok(approx(cue.endY, 260 + Math.sqrt(200 ** 2 - (hitX - 820) ** 2), 0.05));
+    settle(st, tower);
+    assert.ok(approx(st.player.x, cue.edgeX + 8) && approx(st.player.y, 360));
+    for (let f = 0; f < 120; f++) World.step(st, tower, 1 / 60);
+    assert.ok(st.feedback.dropFailCue);
+    World.undo(st, tower);
+    assert.deepEqual(World.makeSnapshot(st), before);
     assert.equal(st.feedback.dropFailCue, null);
   }
 
-  // 6B. L=(740,260), p=1015, click landing (750,520): strictly blocked by curved lip (NO extra step-out!)
-  {
-    const st = World.createLevelState(tower);
-    st.lens.x = 740; st.lens.y = 260;
-    st.player.x = 1015; st.player.y = 360;
-    World.rebuildDerived(st, tower);
-    const r = World.clickSurface(st, tower, 750, 520);
-    assert.equal(r.activeDrop, false, "strict step-out must NOT add extra 16px clearance over curved rim lip");
-    assert.ok(r.dropFailCue && approx(r.dropFailCue.dropX, r.dropFailCue.edgeX - 8, 0.05));
-    settle(st, tower);
-    assert.ok(approx(st.player.y, 360));
-  }
-
-  // 6C. Left side L=(800,260), p=580, click landing (750,520): strictly blocked by left curved lip
-  {
-    const st = World.createLevelState(tower);
-    st.lens.x = 800; st.lens.y = 260;
-    st.player.x = 580; st.player.y = 360;
-    World.rebuildDerived(st, tower);
-    const r = World.clickSurface(st, tower, 750, 520);
-    assert.equal(r.activeDrop, false, "left curved lip must strictly block without extra 16px step-out");
-    assert.ok(r.dropFailCue && approx(r.dropFailCue.dropX, r.dropFailCue.edgeX + 8, 0.05));
-    settle(st, tower);
-    assert.ok(approx(st.player.y, 360));
-  }
-
-  // 6D. Solid floor underneath: L.y < 360 (inward curved lip) stays blocked strictly;
-  //     L=(820,520) (lens center below floor, no inward lip) actively drops cleanly at exact edgeX + 8!
+  // A solid lower floor catches either inward lip. Ordinary drops retain
+  // their original 8px step when there is no protrusion.
   {
     const solidTower = clone(tower);
     solidTower.solids.push({ id: "fill", terrain: "fixed", x: 0, y: 520, w: 2560, h: 22 });
     for (const ly of [260, 290]) {
-      const st = World.createLevelState(solidTower);
-      st.lens.x = 800; st.lens.y = ly;
-      st.player.x = 1015; st.player.y = 360;
-      World.rebuildDerived(st, solidTower);
+      const st = atRim(solidTower, 800, ly, 1015);
       const r = World.clickSurface(st, solidTower, 750, 520);
-      assert.equal(r.activeDrop, false, `solid floor L=(800,${ly}) must stay blocked by inward lip`);
+      assert.equal(r.activeDrop, true);
+      settle(st, solidTower);
+      assert.ok(approx(st.player.x, 750) && approx(st.player.y, 520));
     }
     const stOk = World.createLevelState(tower);
     stOk.lens.x = 820; stOk.lens.y = 520;
@@ -507,12 +523,9 @@ for (const [label, steps, isAlt] of [
     assert.ok(approx(stOk.player.x, 1060) && approx(stOk.player.y, 520));
   }
 
-  // 6E. Dragging lens clears dropFailCue immediately
+  // Starting a fresh drag should also clear a stale blocked-drop cue.
   {
-    const st = World.createLevelState(tower);
-    st.lens.x = 800; st.lens.y = 260;
-    st.player.x = 1015; st.player.y = 360;
-    World.rebuildDerived(st, tower);
+    const st = atRim(tower, 820, 260, 1015);
     World.clickSurface(st, tower, 750, 520);
     settle(st, tower);
     assert.ok(st.feedback.dropFailCue);
@@ -521,7 +534,7 @@ for (const [label, steps, isAlt] of [
     World.endLensDrag(st, tower);
   }
 
-  console.log("[PASS] 6 · 严格边缘迈出（已移除额外 16px 让出）、走到开口边缘与持久虚线反馈全部通过");
+  console.log("[PASS] 6 · 双向镜缘下落、半脚着地、超出范围时的阻挡与虚线反馈通过");
 }
 
 console.log("\nALL 1-3《消失的楼层》VERIFICATION CHECKS PASSED.");

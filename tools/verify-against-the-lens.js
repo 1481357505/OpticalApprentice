@@ -330,16 +330,20 @@ const step9GoalRoute = mainRoute.map((s, i) => (i === 8 ? { op: "clickWalk", x: 
     approx(st.player.y, 280, 0.5);
   }
 
-  // 3E. After step 8 (on return@live at 872), dragging back to 836 drags player & blocks near ~864; recover!
+  // 3E. Half a sole is enough to hand off from the moving image to the base return plank.
   {
     const st = World.createLevelState(lv);
     for (let i = 0; i < 8; i++) execStep(st, mainRoute[i], 8);
     approx(st.player.x, 872, 0.5);
     assert.equal(st.player.support?.sourceId, "return");
     const blk = dragTo(st, 836, 520, 32);
-    assert.equal(blk.blocked, true, "on-board drag back must block");
-    assert.ok(st.lens.x >= 856 && st.lens.x <= 872, `expected block near 864, got ${st.lens.x}`);
-    assert.ok(st.player.x > 872, "player should be carried back toward well");
+    assert.equal(blk.blocked, false);
+    approx(st.lens.x, 836, 0.5);
+    approx(st.player.x, 1060, 0.6);
+    assert.equal(st.player.support?.sourceId, "return");
+    assert.equal(st.player.support?.layer, "base");
+    assert.equal(st.player.support?.carriedByLive, false);
+    assert.equal(st.won, false);
     dragTo(st, 1048, 520, 16);
     execStep(st, { op: "clickWalk", x: 596, y: 520 }, 8);
     approx(st.player.x, 724, 1.5);
@@ -407,15 +411,15 @@ const step9GoalRoute = mainRoute.map((s, i) => (i === 8 ? { op: "clickWalk", x: 
     if (canWalkStatic("lower", lx, 952, 520, 596, 520)) lDirect.push(lx);
   }
 
-  assert.deepEqual(toRanges(u1), [[348, 400]], "upper 104->266 mismatch");
-  assert.deepEqual(toRanges(u2), [[240, 292], [514, 592]], "upper 374->620 mismatch");
-  assert.deepEqual(toRanges(u3), [[760, 800]], "upper 620->952 mismatch");
+  assert.deepEqual(toRanges(u1), [[345, 407]], "upper 104->266 mismatch");
+  assert.deepEqual(toRanges(u2), [[233, 295], [506, 599]], "upper 374->620 mismatch");
+  assert.deepEqual(toRanges(u3), [[752, 808]], "upper 620->952 mismatch");
   assert.equal(uDirect.length, 0, "no single upper lens position links 104->620");
-  assert.deepEqual(toRanges(l1), [[748, 792], [1020, 1068]], "lower 952->744 mismatch");
-  assert.deepEqual(toRanges(l2), [[816, 854]], "lower 744->596 mismatch");
+  assert.deepEqual(toRanges(l1), [[748, 800], [1017, 1068]], "lower 952->744 mismatch");
+  assert.deepEqual(toRanges(l2), [[816, 855]], "lower 744->596 mismatch");
   assert.equal(lDirect.length, 0, "no single lower lens position links 952->596");
 
-  console.log("[PASS] 4 · 静态整数镜位区间（641 上轨 + 321 下轨，无直达捷径）精确匹配设计稿");
+  console.log("[PASS] 4 · 静态整数镜位区间（641 上轨 + 321 下轨，无直达捷径）通过");
 }
 
 // ============================================================================

@@ -32,7 +32,7 @@ function settle(state, level = lv, maxFrames = 3600) {
   return frames;
 }
 
-function dragTo(state, tx, ty, slices = 8, level = lv) {
+function dragTo(state, tx, ty, slices = 8, level = lv, snapOpts) {
   const b = World.beginLensDrag(state, level);
   assert.equal(b.ok, true, "beginLensDrag failed");
   const sx = state.lens.x;
@@ -43,7 +43,7 @@ function dragTo(state, tx, ty, slices = 8, level = lv) {
     if (last.startedFall || last.autoRestored || !state.lens.dragging) break;
   }
   if (state.lens.dragging) {
-    const end = World.endLensDrag(state, level);
+    const end = World.endLensDrag(state, level, snapOpts);
     last = { ...last, endOk: end.ok };
   }
   settle(state, level);
@@ -268,12 +268,27 @@ function runRouteWithUndo(steps, slices, label, afterStep) {
     const st = World.createLevelState(lv);
     execStep(st, { op: "dragLens", x: 360, y: 360 });
     execStep(st, { op: "clickWalk", x: 546, y: 360 });
-    dragTo(st, 808, 360, 8);
+    // Measure the raw gaps, before the release magnet aligns the bridge.
+    dragTo(st, 808, 360, 8, lv, { radius: 0 });
+    approx(st.lens.x, 808, 0.01);
     execStep(st, { op: "clickWalk", x: 1180, y: 360 });
     assert.equal(st.won, false);
     approx(st.player.x, 600, 1.5, "L=808 stops at 600");
     assert.equal(gapWalkable(st, 640), false, "L=808 left gap 608..664 empty");
     assert.equal(gapWalkable(st, 980), false, "L=808 right gap 952..1008 empty");
+  }
+
+  // Releasing normally at the same pointer coordinate engages the nearby
+  // seam magnet. It still cannot span both gaps in one position.
+  {
+    const st = World.createLevelState(lv);
+    dragTo(st, 360, 360, 8);
+    execStep(st, { op: "clickWalk", x: 546, y: 360 });
+    dragTo(st, 808, 360, 8);
+    approx(st.lens.x, 836, 0.01);
+    execStep(st, { op: "clickWalk", x: 1180, y: 360 });
+    assert.equal(st.won, false);
+    approx(st.player.x, 916, 1.5, "snapped L=836 stops before the second gap");
   }
 
   // Stow at center 808 then click goal stops at 872
@@ -376,12 +391,12 @@ function runRouteWithUndo(steps, slices, label, afterStep) {
     if (canWalkStatic(lx, 546, 1180)) rDirect.push(lx);
   }
 
-  assert.deepEqual(toRanges(r1), [[320, 494]], "130->546 static range mismatch");
-  assert.deepEqual(toRanges(r2), [[536, 604], [836, 904]], "546->808 static ranges mismatch");
-  assert.deepEqual(toRanges(r3), [[712, 780]], "808->1180 static range mismatch");
+  assert.deepEqual(toRanges(r1), [[320, 495]], "130->546 static range mismatch");
+  assert.deepEqual(toRanges(r2), [[529, 607], [833, 911]], "546->808 static ranges mismatch");
+  assert.deepEqual(toRanges(r3), [[705, 783]], "808->1180 static range mismatch");
   assert.equal(rDirect.length, 0, "NO integer lens position may allow 546->1180 directly");
 
-  console.log("[PASS] 4 · 静态整数镜位连通区间（641 个镜位无直达 546→1180）精确匹配设计稿");
+  console.log("[PASS] 4 · 静态整数镜位连通区间（641 个镜位无直达 546→1180）通过");
 }
 
 // ============================================================================

@@ -58,10 +58,25 @@ function walk(state, level, x) {
   assert.equal(state.history.length, 0);
 }
 
+// Half-foot support and the inclusive 10px vertical seam tolerance apply
+// at a doorway too. The player must settle on the actual other-side tread.
+for (const [x, y, w] of [[320, 440, 8], [313, 440, 14], [240, 447, 160], [240, 450, 160]]) {
+  const level = fixture();
+  level.backRoom.solids = [{ id: "ledge", x, y, w, h: 100 }];
+  const state = World.createLevelState(level);
+  walk(state, level, 320);
+  const before = World.makeSnapshot(state);
+  assert.equal(World.usePassage(state, level).room, 1);
+  assert.equal(state.player.support?.sourceId, "ledge");
+  assert.equal(state.player.y, y);
+  World.undo(state, level);
+  assert.deepEqual(World.makeSnapshot(state), before);
+}
+
 for (const solids of [
   [],
-  [{ id: "too-thin", x: 313, y: 440, w: 14, h: 100 }],
-  [{ id: "too-low", x: 240, y: 447, w: 160, h: 100 }],
+  [{ id: "too-thin", x: 317, y: 440, w: 7, h: 100 }],
+  [{ id: "too-low", x: 240, y: 451, w: 160, h: 100 }],
   [
     { id: "ground", x: 240, y: 440, w: 160, h: 100 },
     { id: "ceiling", x: 310, y: 380, w: 20, h: 20 }

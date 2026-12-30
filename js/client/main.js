@@ -18,6 +18,7 @@
   const AudioFx = root.OA.Audio || null;
   const Journal = root.OA.Journal || null;
   const Coach = root.OA.Coach || null;
+  let folio = null;
 
   let levelsData = null;
   let activeLevelIdx = 0;
@@ -34,13 +35,11 @@
   let finaleDismissed = false;
   let journalOpen = false;
   let selectedFinaleVariant = null;
-  let sketchAnimId = 0;
-  let lastSketchKey = "";
-  let pendingSketchAnimate = false;
+  let finalePlateRequest = 0;
+  let lastFinalePlateKey = "";
   let bookOpen = false;
   let bookPageIdx = 0;
   let bookLastVariant = null;
-  let bookAnimId = 0;
   let bookSwipe = null;
   let moreOpen = false;
   let guideOpen = false;
@@ -91,6 +90,24 @@
   let placementPreview = null;
   let beforeRestart = null;
   let paintTail = 0;
+  const Plates = root.OA.Plates;
+  let penOnly = false, revealedAt = 0, finaleWaiting = false, lastArtTick = 0;
+  // Hold the step at the star, then let the wash finish before the final card.
+  const PRINT_HOLD_MS = 260;
+  const PRINT_REST_MS = 980;
+  try { penOnly = localStorage.getItem("oa_simple_stage") === "1"; } catch {}
+  root.addEventListener("oaplate", () => { paintTail = 12; });
+  function preparePlate(lv) {
+    appShell?.classList.toggle("art-edition", !penOnly && !!Plates?.available(lv));
+    const control = document.getElementById("btnArt");
+    if (control) {
+      control.hidden = !Plates?.available(lv);
+      control.setAttribute("aria-checked", String(!penOnly));
+      control.querySelector(".more-menu-state").textContent = penOnly ? "关" : "开";
+    }
+    if (!penOnly) Plates?.prepare(lv);
+    paintTail = 12;
+  }
   let cameraX = 0;
   let cameraTargetX = 0;
   let cameraPan = null;
@@ -116,7 +133,7 @@
   let finaleCard, finaleProgressBadge, finaleTitle, finaleQuote, finaleSketchCanvas, finaleSketchBar, finaleVariantTabs, finaleVariantCount;
   let btnFinaleInspect, btnFinaleBook, btnFinaleChapters, btnFinaleFirst, btnWinJournal;
   let journalModal, journalBook, journalChapter, journalFolio, btnJournalClose, journalPageTitle, journalVariantTag;
-  let journalStage, journalCanvas, btnJournalCorner, journalCaption, btnJournalPrev, journalIndex, btnJournalNext, btnJournalGo;
+  let journalStage, btnJournalCorner, journalCaption, btnJournalPrev, journalIndex, btnJournalNext, btnJournalGo;
   let btnMore, moreMenu, btnOpenGuide, btnResetCoach, btnCoverGuide;
   let guideModal, guideGrid, btnGuideClose, btnGuideResetCoach;
   let coachPill, coachIcon, coachTitle, coachBody, btnCoachSkip;
@@ -153,6 +170,7 @@
       pageTurnTitle.textContent = lv.title || lv.id;
     }
     pageTurnToast.hidden = false;
+    if (folio) syncCoachUI(lv);
     // Force reflow so transition runs cleanly
     void pageTurnToast.offsetWidth;
     pageTurnToast.classList.add("visible");
@@ -160,6 +178,7 @@
       pageTurnToast.classList.remove("visible");
       pageToastTimer = setTimeout(() => {
         pageTurnToast.hidden = true;
+        if (folio && lv === currentLevel()) syncCoachUI(lv);
       }, 250);
     }, 1050);
   }
@@ -212,6 +231,7 @@
   function syncCoverUI() {
     if (!notebookCover || !levelsData) return;
     notebookCover.hidden = !coverOpen;
+    folio?.cover(levelsData.levels, lv => clearedIds.has(levelProgressKey(lv)), coverOpen);
     notebookCover.inert = bookOpen || guideOpen;
     appShell.inert = coverOpen || bookOpen || guideOpen;
     if (!coverOpen) return;
@@ -236,6 +256,10 @@
     btnCoverStart.textContent = paused ? "继续 " + lv.title
       : cleared === total ? "从头再玩" : idx || cleared ? "进入 " + lv.title : "翻开手札";
     btnCoverFirst.hidden = idx === 0;
+    if (folio) {
+      notebookCover.classList.toggle("resuming", !coverProgress.hidden);
+      btnCoverStart.setAttribute("aria-label",btnCoverStart.textContent);
+    }
     btnCoverChapters.setAttribute("aria-controls", "levelMenu");
     document.title = "光学学徒手札";
     if (document.activeElement !== document.body) btnCoverStart.focus({ preventScroll: true });
@@ -250,7 +274,7 @@
       if (moreMenu) moreMenu.hidden = true;
       if (btnMore) btnMore.setAttribute("aria-expanded", "false");
       journalOpen = false;
-      stopSketchAnim();
+      finalePlateRequest++;
     }
     syncCoverUI();
     syncUI();
@@ -323,14 +347,21 @@
     return playtestStats.levels[k];
   }
 
-  function getClientSnapOpts(isTouch, dragDir, prevSnap) {
+  function getClientSnapOpts(isTouch, dragDir, prevSnap, lensMOverride) {
     const rect = canvas ? canvas.getBoundingClientRect() : null;
+    const m = lensMOverride !== undefined ? lensMOverride : (state && state.lens ? state.lens.m : 2);
     const radius =
       WorldState && typeof WorldState.computeSnapRadius === "function"
-        ? WorldState.computeSnapRadius(!!isTouch, rect ? rect.width : 0)
-        : 12;
+        ? WorldState.computeSnapRadius(!!isTouch, rect ? rect.width : 0, m)
+        : 26;
+    const magnet =
+      WorldState && typeof WorldState.computeLiveMagnetRadius === "function"
+        ? WorldState.computeLiveMagnetRadius(!!isTouch, rect ? rect.width : 0, m)
+        : { capture: 15, breakaway: 26 };
     return {
       radius,
+      magnetCapture: magnet.capture,
+      magnetBreakaway: magnet.breakaway,
       dragDir: dragDir || null,
       prevSnap: prevSnap || null
     };
@@ -630,10 +661,12 @@
       sec.append(t, grid);
       levelMenu.appendChild(sec);
     }
+    folio?.decorateMenu(levelMenu,groups);
   }
 
   function buildLevelTabs() {
     const tabs = document.getElementById("levelTabs");
+    const notebook = folio && document.getElementById("openNotebook");
     tabs.replaceChildren();
     btnLevelPicker = null;
     btnPrevLevel = null;
@@ -670,6 +703,7 @@
       btnNextLevel.addEventListener("click", () => selectLevel(activeLevelIdx + 1));
 
       group.append(btnPrevLevel, btnLevelPicker, btnNextLevel);
+      if (notebook) group.append(notebook);
       tabs.appendChild(group);
       buildLevelMenu();
       return;
@@ -960,6 +994,25 @@
     syncUI();
   }
 
+  // Touch controls sit on the paper. Keep the edges usable as landing targets
+  // even on short landscape screens where a button spans 90 world units.
+  function placePanButton(button, right) {
+    if (button.hidden) return;
+    if (overviewMode || !state.navGraph) {
+      button.style.top = "";
+      return;
+    }
+    const x = cameraTargetX + (right ? Optics.LOGIC_W - 54 : 54);
+    const roads = state.navGraph.raw.filter(s => s.x1 - 76 <= x && s.x2 + 76 >= x);
+    const lens = state.lens;
+    const knob = (lens.r + 36) * Math.SQRT1_2;
+    const avoidGrip = !lens.inRack && Math.abs(x - lens.x - knob) < 96;
+    const y = [360, 504, 216, 612, 108].find(y =>
+      !roads.some(s => Math.abs(s.y - y) < 94) &&
+      !(avoidGrip && Math.abs(lens.y + knob - y) < 99));
+    button.style.top = ((y ?? 360) * 100 / Optics.LOGIC_H) + "%";
+  }
+
   function syncOverviewHud(lv) {
     const wide = isWideLevel(lv);
     const blockedByModal =
@@ -973,10 +1026,13 @@
     if (btnOverview) {
       const ovOn = !!(overviewMode && !overviewExiting);
       btnOverview.hidden = !wide;
-      btnOverview.disabled = !!state.player.falling;
+      btnOverview.disabled = !!state.player.falling || state.won;
       btnOverview.setAttribute("aria-pressed", String(ovOn));
       btnOverview.classList.toggle("active-on", ovOn);
-      btnOverview.innerHTML = ovOn ? "退出全图<kbd>M</kbd>" : "查看全图<kbd>M</kbd>";
+      btnOverview.innerHTML = folio
+        ? (ovOn ? "退出" : "全图") + "<kbd>M</kbd>"
+        : ovOn ? "退出全图<kbd>M</kbd>" : "查看全图<kbd>M</kbd>";
+      btnOverview.setAttribute("aria-label", ovOn ? "退出全图" : "查看全图");
     }
 
     if (introSkipPill) {
@@ -1037,6 +1093,10 @@
       } else {
         btnPanLeft.hidden = true;
         btnPanRight.hidden = true;
+      }
+      if (!folio) {
+        placePanButton(btnPanLeft, false);
+        placePanButton(btnPanRight, true);
       }
     }
 
@@ -1162,6 +1222,9 @@
       btn.innerHTML =
         `<span class="lens-opt-glyph">${lensOptionSvg(m)}</span>` +
         `<span class="lens-opt-meta"><span class="lens-opt-label">${formatLensLabel(m)}</span><span class="lens-opt-state"></span></span>`;
+      if (folio) {
+        btn.querySelector(".lens-opt-label").textContent = (m < 1 ? "凹镜 " : "凸镜 ") + formatLensLabel(m);
+      }
       const target = lv.mounts.find((mnt) => mnt.kind === "free") || lv.mounts[0];
       btn.addEventListener("click", () => operateLens(target, m));
       lensOptionsEl.appendChild(btn);
@@ -1195,56 +1258,51 @@
     paintTail = 12;
   }
 
-  function stopSketchAnim() {
-    if (sketchAnimId) {
-      cancelAnimationFrame(sketchAnimId);
-      sketchAnimId = 0;
-    }
-  }
-
-  function renderFinaleSketch(summary, animate = false) {
-    if (!finaleSketchCanvas || !Journal) return;
-    stopSketchAnim();
-    const cssW = 420;
-    const cssH = 188;
-    const dpr = Math.min(2, root.devicePixelRatio || 1);
-    if (finaleSketchCanvas.width !== Math.round(cssW * dpr) || finaleSketchCanvas.height !== Math.round(cssH * dpr)) {
-      finaleSketchCanvas.width = Math.round(cssW * dpr);
-      finaleSketchCanvas.height = Math.round(cssH * dpr);
-    }
-    const sctx = finaleSketchCanvas.getContext("2d");
-    if (!sctx) return;
-
-    const paintFrame = (prog) => {
-      sctx.save();
-      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      Journal.drawLastPageSketch(sctx, summary, cssW, cssH, prog);
-      sctx.restore();
-    };
-
-    if (!animate || reduceMotion?.matches) {
-      paintFrame(1);
+  function renderFinalePlate(lv) {
+    if (!finaleSketchCanvas) return;
+    const serial = ++finalePlateRequest;
+    const target =
+      (levelsData && levelsData.levels.find((item) => item.key === "last-page")) ||
+      (Journal && Journal.isLastPageLevel(lv) ? lv : null);
+    if (!target || !Plates?.available(target)) {
+      finaleSketchCanvas.hidden = true;
       return;
     }
-    const duration = 1280;
-    const t0 = performance.now();
-    const stepAnim = (now) => {
-      const raw = Math.min(1, Math.max(0, (now - t0) / duration));
-      const eased = 1 - Math.pow(1 - raw, 2.2);
-      paintFrame(eased);
-      if (raw < 1) {
-        sketchAnimId = requestAnimationFrame(stepAnim);
-      } else {
-        sketchAnimId = 0;
+    finaleSketchCanvas.hidden = false;
+    const density = window.innerWidth <= 920 || navigator.deviceMemory < 4 ? 1 : 1.5;
+    const art = document.createElement("canvas");
+    art.width = Math.round(Optics.getWorldWidth(target) * density);
+    art.height = Math.round(Optics.LOGIC_H * density);
+    Plates.printTo(art, target, 0, 1).then((ok) => {
+      if (serial !== finalePlateRequest || !finaleCard || finaleCard.hidden) return;
+      if (!ok) {
+        finaleSketchCanvas.hidden = true;
+        return;
       }
-    };
-    sketchAnimId = requestAnimationFrame(stepAnim);
+      const pad = Math.max(4, Math.round(6 * density));
+      finaleSketchCanvas.width = art.width + pad * 2;
+      finaleSketchCanvas.height = art.height + pad * 2;
+      const sctx = finaleSketchCanvas.getContext("2d");
+      if (sctx) {
+        sctx.fillStyle = "#fff9ed";
+        sctx.fillRect(0, 0, finaleSketchCanvas.width, finaleSketchCanvas.height);
+        sctx.drawImage(art, pad, pad);
+        sctx.strokeStyle = "#887855";
+        sctx.lineWidth = Math.max(1, Math.round(density));
+        sctx.strokeRect(pad - 0.5, pad - 0.5, art.width + 1, art.height + 1);
+        sctx.strokeStyle = "rgba(194, 173, 132, 0.55)";
+        sctx.strokeRect(0.5, 0.5, finaleSketchCanvas.width - 1, finaleSketchCanvas.height - 1);
+      }
+      art.width = art.height = 1;
+    }).catch(() => {
+      if (serial === finalePlateRequest) finaleSketchCanvas.hidden = true;
+    });
   }
 
-  function openLastPageJournal(animate = true) {
+  function openLastPageJournal() {
     if (!Journal || root.OA_EDITOR_PREVIEW) return;
     if (useCompactPicker()) {
-      openJournalBook(Journal.PAGES.length - 1, animate);
+      openJournalBook(Journal.PAGES.length - 1);
       return;
     }
     const rec = Journal.getLastPageRecord();
@@ -1253,16 +1311,8 @@
     }
     journalOpen = true;
     finaleDismissed = false;
-    pendingSketchAnimate = !!animate;
-    lastSketchKey = "";
+    lastFinalePlateKey = "";
     syncUI();
-  }
-
-  function stopBookAnim() {
-    if (bookAnimId) {
-      cancelAnimationFrame(bookAnimId);
-      bookAnimId = 0;
-    }
   }
 
   function defaultBookPageIndex() {
@@ -1287,9 +1337,58 @@
     return latestIdx >= 0 ? latestIdx : 0;
   }
 
+  let printMode = "light", printRequest = 0;
+  function displayPlate(page) {
+    const target = levelsData.levels.find(lv => lv.key === page.key);
+    const choices = document.getElementById("plateViews");
+    const zoom = document.getElementById("plateZoom");
+    const serial = ++printRequest;
+    const enabled = page.cleared && Plates?.available(target);
+    choices.hidden = !enabled;
+    if (!target?.backRoom && printMode.startsWith("back")) printMode = printMode === "back" ? "light" : "ink";
+    const back = printMode.startsWith("back");
+    const plateKind = back ? (printMode === "back" ? "light" : "ink") : (printMode === "ink" ? "ink" : "light");
+    journalBook.classList.toggle("show-plate", !!enabled);
+    journalBook.classList.toggle("panorama", target?.worldWidth >= 2400 && !!enabled);
+    zoom.hidden = !enabled;
+    const inspect = document.getElementById("inspectPrint");
+    inspect.hidden = !folio || !enabled;
+    inspect.disabled = true;
+    if (!enabled) return false;
+    for (const btn of choices.children) {
+      const {side,print} = btn.dataset;
+      if (side != null) {
+        btn.hidden = !folio || !target.backRoom;
+        btn.setAttribute("aria-pressed",String((side === "1") === back));
+      } else if (print) {
+        btn.hidden = print.startsWith("back") && (!!folio || !target.backRoom);
+        btn.setAttribute("aria-pressed",String(print === (folio ? plateKind : printMode)));
+      }
+    }
+    if (!folio && btnJournalCorner) btnJournalCorner.hidden = true;
+    const art = document.createElement("canvas");
+    const density = window.innerWidth <= 920 || navigator.deviceMemory < 4 ? 1.5 : 2;
+    art.width = Optics.getWorldWidth(target)*density;
+    art.height = Optics.LOGIC_H*density;
+    zoom.disabled = true;
+    const view = document.getElementById("journalPlate");
+    view.width = art.width; view.height = art.height;
+    view.dataset.title = page.title + "-" + (back ? "后景" : "") + (plateKind === "ink" ? "版画" : "彩画");
+    Plates.printTo(art,target,back?1:0,plateKind==="ink"?0:1).then(ok => {
+      if(serial!==printRequest || !bookOpen)return;
+      if(!ok)throw Error("Unavailable");
+      view.getContext("2d").drawImage(art,0,0);
+      zoom.disabled = inspect.disabled = false;
+      art.width = art.height = 1;
+    }).catch(()=>{
+      if(serial!==printRequest || !bookOpen)return;
+      zoom.disabled = inspect.disabled = true;
+    });
+    return true;
+  }
+
   function renderBookPage(animate = false, turnDir = 0) {
-    if (!journalModal || !journalCanvas || !Journal) return;
-    stopBookAnim();
+    if (!journalModal || !Journal) return;
     const pages = Journal.getBookSnapshot(clearedIds);
     const total = pages.length;
     bookPageIdx = Math.max(0, Math.min(total - 1, bookPageIdx));
@@ -1357,6 +1456,7 @@
         dot.type = "button";
         dot.className = "journal-dot" + (p.cleared ? " cleared" : "") + (idx === bookPageIdx ? " active" : "");
         dot.setAttribute("role", "tab");
+        if (folio) dot.textContent = String(idx + 1).padStart(2,"0");
         dot.setAttribute("aria-selected", String(idx === bookPageIdx));
         dot.setAttribute("aria-label", `${p.title}${p.cleared ? "（已记录）" : "（空白页）"}`);
         dot.title = p.title;
@@ -1372,7 +1472,7 @@
       const showGo = useCompactPicker() && targetLvIdx >= 0;
       btnJournalGo.hidden = !showGo;
       btnJournalGo.dataset.levelIndex = String(targetLvIdx);
-      btnJournalGo.textContent = page.cleared ? "重玩这一关" : "前往这一关";
+      btnJournalGo.textContent = page.cleared ? (folio ? "重玩本关" : "重玩这一关") : "前往这一关";
     }
 
     if (journalStage && turnDir !== 0 && !reduceMotion?.matches) {
@@ -1381,61 +1481,24 @@
       journalStage.classList.add(turnDir > 0 ? "turning-next" : "turning-prev");
     }
 
-    const cssW = 520;
-    const cssH = 250;
-    const dpr = Math.min(2, root.devicePixelRatio || 1);
-    if (journalCanvas.width !== Math.round(cssW * dpr) || journalCanvas.height !== Math.round(cssH * dpr)) {
-      journalCanvas.width = Math.round(cssW * dpr);
-      journalCanvas.height = Math.round(cssH * dpr);
-    }
-    const jctx = journalCanvas.getContext("2d");
-    if (!jctx) return;
-
-    const paintFrame = (prog) => {
-      jctx.save();
-      jctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      Journal.drawPageSketch(jctx, page.key, {
-        cleared: page.cleared,
-        summary,
-        width: cssW,
-        height: cssH,
-        progress: prog
-      });
-      jctx.restore();
-    };
-
-    if (!animate || !page.cleared || reduceMotion?.matches) {
-      paintFrame(1);
-      return;
-    }
-    const duration = isLast ? 1180 : 760;
-    const t0 = performance.now();
-    const stepAnim = (now) => {
-      const raw = Math.min(1, Math.max(0, (now - t0) / duration));
-      const eased = 1 - Math.pow(1 - raw, 2.2);
-      paintFrame(eased);
-      if (raw < 1) {
-        bookAnimId = requestAnimationFrame(stepAnim);
-      } else {
-        bookAnimId = 0;
-      }
-    };
-    bookAnimId = requestAnimationFrame(stepAnim);
+    folio?.journal(page, variantKey);
+    displayPlate(page);
   }
 
-  function openJournalBook(pageIdx, animate = true) {
+  function openJournalBook(pageIdx) {
     if (!journalModal || !Journal || root.OA_EDITOR_PREVIEW) return;
     menuOpen = false;
     journalOpen = false;
-    stopSketchAnim();
+    finalePlateRequest++;
     bookPageIdx = typeof pageIdx === "number" ? pageIdx : defaultBookPageIndex();
     bookLastVariant = null;
+    printMode = "light";
     bookOpen = true;
     journalModal.hidden = false;
     if (notebookCover) notebookCover.inert = true;
     if (appShell) appShell.inert = true;
     playSfx("flip");
-    renderBookPage(animate, 0);
+    renderBookPage(false, 0);
     if (btnJournalClose) btnJournalClose.focus({ preventScroll: true });
     syncUI();
   }
@@ -1450,12 +1513,22 @@
       { id: "switchLens", title: "凹凸镜与换镜", desc: "凸镜放大（×2），凹镜缩小（×½）；一次只能放一面。" },
       { id: "room", title: "前后景切换", desc: "走到层门前点门翻页；点「看后景」可随时对照。" }
     ];
-    guideGrid.replaceChildren(...cards.map((c) => {
+    guideGrid.replaceChildren(...cards.map((c, index) => {
       const el = document.createElement("div");
       el.className = "guide-card";
       el.innerHTML =
         `<span class="guide-card-icon">${Coach.getGestureSvg(c.id)}</span>` +
         `<div class="guide-card-meta"><strong>${c.title}</strong><span>${c.desc}</span></div>`;
+      if (folio) {
+        el.querySelector(".guide-card-icon").replaceChildren();
+        el.dataset.diagram = index;
+        el.querySelector("strong").textContent = ["点地面走动","拖动透镜","认准载人板","收镜与放镜","切换透镜","看后景与过门"][index];
+        el.querySelector(".guide-card-meta span").textContent = [
+          "点路面走过去，点下层台阶落下。", "拖镜框、镜内或小人都能移镜。",
+          "刻痕板能载人，斜纹地面固定。", "点镜柄圆环收镜，选镜后点画面放下。",
+          "凸镜放到两倍大，凹镜缩到一半。", "看后景可对照，到层门前点门通过。"
+        ][index];
+      }
       return el;
     }));
   }
@@ -1499,6 +1572,8 @@
       return;
     }
     const hideCoach =
+      (folio && pageTurnToast && !pageTurnToast.hidden) ||
+      state.lens.dragging ||
       coverOpen ||
       bookOpen ||
       guideOpen ||
@@ -1530,12 +1605,26 @@
     }
     if (step !== lastCoachRendered) {
       lastCoachRendered = step;
-      if (coachIcon) coachIcon.innerHTML = Coach.getGestureSvg(step);
+      if (coachIcon) {
+        if (folio) coachIcon.dataset.diagram = ["walk","drag","platform","stow","switchLens","room"].indexOf(step === "concave" ? "switchLens" : step);
+        else coachIcon.innerHTML = Coach.getGestureSvg(step);
+      }
       if (coachTitle) coachTitle.textContent = meta.title;
-      if (coachBody) coachBody.textContent = meta.body;
+      if (coachBody) {
+        const tips = { stow:"轻点镜柄圆环，或按「收镜」放回镜架。", drag:"拖镜框、镜内或小人，都能移镜。" };
+        coachBody.textContent = (folio && tips[step]) || meta.body;
+      }
       if (btnCoachSkip) btnCoachSkip.textContent = meta.skipLabel || "知道了";
     }
     coachPill.hidden = false;
+    // Leave the grab knob touchable. In short landscape viewports the old
+    // bottom-centred skip button could intercept the very first vertical drag.
+    const handleY = state.lens.y + (state.lens.r + 36) * Math.SQRT1_2;
+    const handleX = state.lens.x - cameraX + (state.lens.r + 36) * Math.SQRT1_2;
+    const lowGrip = !state.lens.inRack && handleY > 490 && handleY < 754 &&
+                    handleX > -30 && handleX < 925;
+    const lowLens = !state.lens.inRack && state.lens.y > 465 && state.lens.x - cameraX < 920;
+    coachPill.classList.toggle("coach-at-top", lowGrip || lowLens || state.player.y > 520);
     const uiTarget = Coach.getUiTarget(step);
     if (uiTarget === "rack" && btnRack && !btnRack.disabled) {
       btnRack.classList.add("coach-ui-highlight");
@@ -1550,8 +1639,12 @@
   function closeJournalBook() {
     if (!bookOpen) return;
     bookOpen = false;
-    stopBookAnim();
+    printRequest++;
     if (journalModal) journalModal.hidden = true;
+    if (folio) {
+      const plate = document.getElementById("journalPlate");
+      plate.width = plate.height = 1;
+    }
     if (notebookCover) notebookCover.inert = false;
     if (appShell) appShell.inert = coverOpen;
     syncCoverUI();
@@ -1572,11 +1665,18 @@
     goJournalPage(bookPageIdx + delta);
   }
 
+  function hasPendingFinale(lv) {
+    if (!state.won || root.OA_EDITOR_PREVIEW || finaleDismissed || !finaleCard) return false;
+    // The contents let readers reach the last page before filling all nine pages.
+    if (Journal?.isLastPageLevel(lv) && (folio || levelsData.levels.length === 1)) return true;
+    return canBookmark() && levelsData.levels.length === 9 && countClearedInPack() === 9;
+  }
+
   function syncFinaleCardContent(lv, visible) {
     if (!finaleCard) return;
     if (!visible) {
-      stopSketchAnim();
-      lastSketchKey = "";
+      finalePlateRequest++;
+      lastFinalePlateKey = "";
       return;
     }
     const rec = Journal ? Journal.getLastPageRecord() : { latest: null, variants: {}, order: [] };
@@ -1595,7 +1695,14 @@
           : `已完成 ${countClearedInPack()} / ${total} 关`;
     }
     if (finaleTitle) finaleTitle.textContent = meta.title;
-    if (finaleQuote) finaleQuote.textContent = meta.quote;
+    if (finaleQuote && finaleQuote.textContent !== meta.quote) {
+      const pause = meta.quote.indexOf("，") + 1;
+      if (folio && pause) {
+        const opening = document.createElement("span");
+        opening.textContent = meta.quote.slice(0, pause);
+        finaleQuote.replaceChildren(opening, meta.quote.slice(pause));
+      } else finaleQuote.textContent = meta.quote;
+    }
 
     if (finaleSketchBar && finaleVariantTabs && finaleVariantCount) {
       finaleVariantTabs.replaceChildren();
@@ -1608,8 +1715,6 @@
           b.textContent = Journal.getVariantMeta(vKey).short;
           b.addEventListener("click", () => {
             selectedFinaleVariant = vKey;
-            pendingSketchAnimate = false;
-            lastSketchKey = "";
             syncFinaleCardContent(lv, true);
           });
           finaleVariantTabs.appendChild(b);
@@ -1627,15 +1732,15 @@
     if (btnFinaleBook) btnFinaleBook.hidden = !useCompactPicker();
     if (btnFinaleChapters) btnFinaleChapters.hidden = !useCompactPicker();
     if (btnFinaleFirst) {
-      btnFinaleFirst.textContent = levelsData.levels.length <= 1 ? "重玩本关" : "回到 1-1 初见";
+      if (levelsData.levels.length <= 1) btnFinaleFirst.textContent = "重玩本关";
+      else if (folio) btnFinaleFirst.textContent = nextUnread(activeLevelIdx) < 0 ? "从头再玩" : "继续解谜";
+      else btnFinaleFirst.textContent = "回到 1-1 初见";
     }
 
-    const sketchKey = `${variantKey}|${summary ? summary.at : "legacy"}`;
-    if (sketchKey !== lastSketchKey) {
-      lastSketchKey = sketchKey;
-      const shouldAnim = pendingSketchAnimate;
-      pendingSketchAnimate = false;
-      renderFinaleSketch(summary, shouldAnim);
+    const plateKey = (lv && lv.key) || "last-page";
+    if (plateKey !== lastFinalePlateKey) {
+      lastFinalePlateKey = plateKey;
+      renderFinalePlate(lv);
     }
   }
 
@@ -1647,7 +1752,7 @@
     armedMountId = null;
     armedLensM = null;
     journalOpen = false;
-    stopSketchAnim();
+    finalePlateRequest++;
     peekOtherRoom = false;
     keyQHeld = false;
     passagePeek = null;
@@ -1660,9 +1765,7 @@
     lastHintSpotKey = "";
     menuOpen = false;
     finaleDismissed = false;
-    journalOpen = false;
-    stopSketchAnim();
-    lastSketchKey = "";
+    lastFinalePlateKey = "";
     roomFlipFlash = 0;
     peekOtherRoom = false;
     keyQHeld = false;
@@ -1673,6 +1776,9 @@
     const prevChapter = state && levelsData.levels[activeLevelIdx] ? levelsData.levels[activeLevelIdx].chapter : "";
     activeLevelIdx = Math.max(0, Math.min(levelsData.levels.length - 1, idx));
     const lv = currentLevel();
+    preparePlate(lv);
+    revealedAt = 0;
+    finaleWaiting = false;
     const restored = canBookmark() ? bookmarks.restore(lv) : null;
     state = restored ? restored.state : WorldState.createLevelState(lv);
     if (restored && restored.pending) {
@@ -1752,13 +1858,14 @@
     if (state.won && !root.OA_EDITOR_PREVIEW) {
       if (!winReported) {
         winReported = true;
+        revealedAt = performance.now();
+        finaleWaiting = !penOnly && !reduceMotion?.matches && !!Plates?.available(lv);
         const firstClear = markLevelCleared(lv);
         if (Journal) {
           const recorded = Journal.recordClear(state, lv);
           if (recorded && Journal.isLastPageLevel(lv)) {
             selectedFinaleVariant = recorded.variant;
-            pendingSketchAnimate = true;
-            lastSketchKey = "";
+            lastFinalePlateKey = "";
           }
         }
         finaleDismissed = !firstClear && lv.key !== "last-page";
@@ -1777,21 +1884,15 @@
     }
     if (!state.won) {
       winReported = false;
+      revealedAt = 0;
+      finaleWaiting = false;
       lastClearDoorCount = countClearDoorways(state, lv);
       finaleDismissed = false;
     }
 
+    const autoFinale = hasPendingFinale(lv);
     if (finaleCard) {
-      const complete = countClearedInPack() === levelsData.levels.length;
-      const isLastPage = !!(Journal && Journal.isLastPageLevel(lv));
-      const autoFinale = !!(
-        state.won &&
-        !root.OA_EDITOR_PREVIEW &&
-        !finaleDismissed &&
-        ((canBookmark() && levelsData.levels.length === 9 && complete) ||
-          (levelsData.levels.length === 1 && isLastPage))
-      );
-      const showFinale = !!(journalOpen || autoFinale);
+      const showFinale = journalOpen || (autoFinale && !finaleWaiting);
       finaleCard.hidden = !showFinale;
       syncFinaleCardContent(lv, showFinale);
     }
@@ -1804,7 +1905,10 @@
       const countSpan = document.createElement("span");
       countSpan.className = "level-picker-count";
       countSpan.textContent = `${activeLevelIdx + 1}/${levelsData.levels.length} ▾`;
-      btnLevelPicker.append(titleSpan, countSpan);
+      if (folio) {
+        btnLevelPicker.textContent = "目录";
+        btnLevelPicker.setAttribute("aria-label","章节目录，当前 " + titleSpan.textContent);
+      } else btnLevelPicker.append(titleSpan, countSpan);
       btnLevelPicker.setAttribute("aria-expanded", String(menuOpen));
       btnPrevLevel.disabled = activeLevelIdx <= 0;
       btnNextLevel.disabled = activeLevelIdx >= levelsData.levels.length - 1;
@@ -1821,12 +1925,19 @@
       const showWinBar = state.won && !root.OA_EDITOR_PREVIEW && (!finaleCard || finaleCard.hidden);
       winBar.hidden = !showWinBar;
       if (btnWinJournal) {
-        const showJournalBtn = !!(showWinBar && Journal && Journal.isLastPageLevel(lv));
+        const showJournalBtn = !!(showWinBar && Journal && (Journal.isLastPageLevel(lv) || Plates?.available(lv)));
         btnWinJournal.hidden = !showJournalBtn;
+        btnWinJournal.textContent = Plates?.available(lv) ? "查看画作" : "查看手札";
       }
       if (showWinBar) {
-        if (levelsData.levels.length <= 1) {
-          winBarText.textContent = `已过关 · ${lv.title || lv.id}`;
+        const label = !penOnly && Plates?.available(lv) ? "已收入手札" : `已过关 · ${lv.title || lv.id}`;
+        if (folio && autoFinale && finaleWaiting) {
+          // Never send the reader back to page one while the last wash is developing.
+          winBarText.textContent = label;
+          btnWinNext.hidden = false;
+          btnWinNext.textContent = "查看结局";
+        } else if (levelsData.levels.length <= 1) {
+          winBarText.textContent = label;
           btnWinNext.hidden = true;
         } else {
           btnWinNext.hidden = false;
@@ -1838,7 +1949,7 @@
             btnWinNext.textContent = (unread < 0 ? "回到 " : "继续 ") + next.title;
           } else {
             const nextLv = levelsData.levels[activeLevelIdx + 1];
-            winBarText.textContent = `已过关 · ${lv.title || lv.id}`;
+            winBarText.textContent = label;
             btnWinNext.textContent = `下一关：${nextLv.title || nextLv.id} →`;
           }
         }
@@ -1848,10 +1959,10 @@
     roomPanel.hidden = !lv.backRoom;
     if (lv.backRoom) {
       const coarse = !!root.matchMedia?.("(pointer: coarse)").matches;
-      const key = coarse ? "" : " (E)";
-      const peekKey = coarse ? "" : " (Q)";
+      const key = coarse || folio ? "" : " (E)";
+      const peekKey = coarse || folio ? "" : " (Q)";
       const pCheck = WorldState.inspectPassage(state, lv);
-      roomName.textContent = state.room ? "当前 · 后景" : "当前 · 前景";
+      roomName.textContent = (folio ? "" : "当前 · ") + (state.room ? "后景" : "前景");
       if (btnPeekRoom) {
         const otherLabel = state.room ? "前景" : "后景";
         btnPeekRoom.textContent = (peekOtherRoom ? "返回" + (state.room ? "后景" : "前景") : "看" + otherLabel) + peekKey;
@@ -1900,6 +2011,15 @@
     btnRack.classList.toggle("rack-holding", state.lens.inRack);
 
     const hasFreeMount = lv.mounts.some((m) => m.kind === "free");
+    if (folio && singleRail) {
+      const power = document.createElement("span");
+      power.className = "rack-power";
+      power.textContent = formatLensLabel(state.lens.m);
+      const action = (state.lens.inRack ? "装回" : "收起") + (state.lens.m < 1 ? "凹镜" : "凸镜");
+      btnRack.replaceChildren(action, power);
+    } else if (folio) {
+      btnRack.textContent = armedMountId ? "取消" : state.lens.inRack ? "已收镜" : "收镜";
+    }
     rackSlot.hidden = hasDualLens;
     rackSlot.tabIndex = hasFreeMount && !locked && !state.won ? 0 : -1;
     rackSlot.setAttribute("aria-disabled", String(rackSlot.tabIndex < 0));
@@ -1942,10 +2062,10 @@
               : "观察中"
             : isMounted
             ? hasFreeMount
-              ? "使用中 · 换位"
+              ? (folio ? "换位" : "使用中 · 换位")
               : "使用中"
             : isArmed
-            ? "待放 · 可微调"
+            ? (folio ? "待放" : "待放 · 可微调")
             : state.lens.inRack
             ? "选取"
             : "换镜";
@@ -1973,6 +2093,19 @@
         : m.kind === "free" && state.lens.inRack
         ? (state.lens.m < 1 ? "选取凹镜 ×½" : "选取凸镜 ×2")
         : `○ 装入：${m.label || m.id}`;
+      if (folio) {
+        if (m.kind === "rail") {
+          btn.textContent = isHere ? m.label + " " + formatLensLabel(state.lens.m) : "装入" + m.label;
+        } else {
+          const lens = document.createElement("span");
+          lens.textContent = (state.lens.m < 1 ? "凹镜 " : "凸镜 ") + formatLensLabel(state.lens.m);
+          const action = document.createElement("span");
+          action.className = "free-action";
+          action.textContent = isArming ? "点画面放置" : isHere ? "换位" : "选取";
+          btn.replaceChildren(lens, action);
+        }
+        btn.setAttribute("aria-pressed",String(isHere || isArming));
+      }
       btn.disabled = locked || (isHere && m.kind !== "free") || state.won;
     });
 
@@ -1982,14 +2115,14 @@
     btnUndo.firstElementChild.textContent = beforeRestart ? "撤回重开" : armedMountId && state.history.length === 0 ? "取消" : "撤销";
     if (btnMusic && AudioFx && typeof AudioFx.isMusicMuted === "function") {
       const mMuted = AudioFx.isMusicMuted();
-      btnMusic.setAttribute("aria-pressed", String(mMuted));
+      btnMusic.setAttribute("aria-checked", String(!mMuted));
       btnMusic.classList.toggle("muted", mMuted);
       btnMusic.innerHTML = `<span class="more-menu-label">背景音乐</span><span class="more-menu-state">${mMuted ? "关" : "开"}</span>`;
       btnMusic.title = mMuted ? "开启背景音乐" : "关闭背景音乐";
     }
     if (btnSound && AudioFx) {
       const sMuted = typeof AudioFx.isSfxMuted === "function" ? AudioFx.isSfxMuted() : AudioFx.isMuted();
-      btnSound.setAttribute("aria-pressed", String(sMuted));
+      btnSound.setAttribute("aria-checked", String(!sMuted));
       btnSound.classList.toggle("muted", sMuted);
       btnSound.innerHTML = `<span class="more-menu-label">操作音效</span><span class="more-menu-state">${sMuted ? "关" : "开"}</span>`;
       btnSound.title = sMuted ? "开启操作音效" : "关闭操作音效";
@@ -2005,6 +2138,7 @@
       })();
     btnDebug.hidden = !allowDebugUi;
     btnDebug.disabled = false;
+    btnDebug.setAttribute("aria-checked", String(debugOn));
     btnDebug.textContent = debugOn ? "调试层: 开 (G)" : "调试层: 关 (G)";
     btnDebug.classList.toggle("active-on", debugOn);
     function updateAudioDebugPill() {
@@ -2105,6 +2239,14 @@
 
     syncCoachUI(lv);
     syncOverviewHud(lv);
+    if (folio) {
+      folio.hud(lv,state,{
+        peek: peekOtherRoom,
+        camera: cameraTargetX,
+        // Let the moving ink dry before the full-page print covers the canvas.
+        print: state.won && !finaleWaiting && !penOnly && !!Plates?.available(lv)
+      });
+    }
 
     // Keep gameplay completely free of hint/failure popup text; rely on visual feedback on canvas.
     if (allowDebugUi && debugOn) {
@@ -2129,49 +2271,38 @@
     return { x: sc.x + camX, y: sc.y };
   }
 
+  // A tap is resolved only on release. The apprentice is also a grip for
+  // the live lens, including where the head, scarf or feet cross its rim.
   function getLensGrabInfo(px, py, isTouch = false) {
-    if (!Optics.isLiveActive(state.lens)) return { grab: false, onHandle: false, onRoadInside: false };
     const L = state.lens;
-    const dist = Math.hypot(px - L.x, py - L.y);
-    const ang = Math.PI * 0.25;
-    const kx = L.x + Math.cos(ang) * (L.r + 36);
-    const ky = L.y + Math.sin(ang) * (L.r + 36);
-    if (Math.hypot(px - kx, py - ky) <= (isTouch ? 34 : 22)) {
-      return { grab: true, onHandle: true, onRoadInside: false };
-    }
-
-    if (Math.abs(dist - L.r) <= (isTouch ? 22 : 18)) {
-      return { grab: true, onHandle: false, onRoadInside: false };
-    }
-
+    if (!Optics.isLiveActive(L)) return { grab: false };
     const lv = currentLevel();
     const mnt = WorldState.getMountById(lv, L.mountId);
-    if (mnt && (mnt.kind === "rail" || mnt.kind === "free") && dist <= L.r) {
-      const onPlayer =
-        Math.abs(px - state.player.x) <= 22 && py >= state.player.y - 52 && py <= state.player.y + 12;
-      const onDoor =
-        lv.backRoom &&
-        lv.passages?.some((d) => Math.abs(px - d.x) <= 23 && py >= d.y - 62 && py < d.y - 8);
-      const onGoal = !!WorldState.findVisibleGoalHit(state, lv, px, py, isTouch ? 6 : 2);
-      const g = state.navGraph;
-      const clickedRoad = g.nodes.some(
-        (n) => px >= n.sx1 - 10 && px <= n.sx2 + 10 && py >= n.y - 44 && py <= n.y + 22
-      );
-      return {
-        grab: true,
-        onHandle: false,
-        onRoadInside: !!(onPlayer || onDoor || onGoal || clickedRoad)
-      };
-    }
-    return { grab: false, onHandle: false, onRoadInside: false };
+    const canMove = mnt && (mnt.kind === "rail" || mnt.kind === "free");
+    const units = isTouch ? Optics.LOGIC_W / Math.max(240, canvas.getBoundingClientRect().width) : 1;
+    const half = Math.max(22, Math.min(40, units * 13));
+    const onPlayer = canMove && Math.abs(px - state.player.x) <= half &&
+      Math.abs(py - state.player.y + 22) <= Math.max(33, half);
+    const dist = Math.hypot(px - L.x, py - L.y);
+    const grip = (L.r + 36) * Math.SQRT1_2;
+    const onHandle = Math.hypot(px - L.x - grip, py - L.y - grip) <= (isTouch ? 40 : 26);
+    const onRim = Math.abs(dist - L.r) <= (isTouch ? 26 : 20);
+    const inside = canMove && dist <= L.r;
+    if (!onHandle && !onRim && !onPlayer && !inside) return { grab: false };
+    const onRoadInside = inside && !onPlayer && !onHandle && !onRim && (
+      lv.passages?.some(d => Math.abs(px - d.x) <= (isTouch ? 34 : 28) && py >= d.y - 68 && py <= d.y + 6) ||
+      WorldState.findVisibleGoalHit(state, lv, px, py, isTouch ? 12 : 6) ||
+      state.navGraph.nodes.some(n => px >= n.sx1 - 14 && px <= n.sx2 + 14 && py >= n.y - 48 && py <= n.y + 26)
+    );
+    return { grab: true, onHandle, onPlayer, onRoadInside };
   }
 
   function isCurrentRoomSurfaceNear(px, py) {
     const g = state && state.navGraph;
     if (!g) return false;
     return (
-      g.nodes.some((n) => px >= n.sx1 - 20 && px <= n.sx2 + 20 && py >= n.y - 56 && py <= n.y + 36) ||
-      g.raw.some((s) => px >= s.x1 - 16 && px <= s.x2 + 16 && Math.abs(py - s.y) <= 36)
+      g.nodes.some((n) => px >= n.sx1 - 28 && px <= n.sx2 + 28 && py >= n.y - 62 && py <= n.y + 44) ||
+      g.raw.some((s) => px >= s.x1 - 24 && px <= s.x2 + 24 && Math.abs(py - s.y) <= 44)
     );
   }
 
@@ -2230,14 +2361,18 @@
       return;
     }
     const grabInfo = getLensGrabInfo(px, py, false);
+    if (grabInfo.onPlayer && !grabInfo.onHandle) {
+      canvas.style.cursor = "grab";
+      return;
+    }
     if (grabInfo.onHandle) {
       canvas.style.cursor = "pointer";
       return;
     }
     const onDoor =
       lv.backRoom &&
-      lv.passages?.some((d) => Math.abs(px - d.x) <= 23 && py >= d.y - 62 && py < d.y - 8);
-    const onGoal = !!WorldState.findVisibleGoalHit(state, lv, px, py, 2);
+      lv.passages?.some((d) => Math.abs(px - d.x) <= 28 && py >= d.y - 68 && py <= d.y + 6);
+    const onGoal = !!WorldState.findVisibleGoalHit(state, lv, px, py, 6);
     if (onDoor || onGoal || isCurrentRoomSurfaceNear(px, py)) {
       canvas.style.cursor = "pointer";
       return;
@@ -2275,11 +2410,15 @@
     const m = armedLensM ?? state.lens.m;
     const pos = holding && !gesture.moved ? gesture.start : { x: pointer.x + cameraX, y: pointer.y };
     const isTouch = !!(gesture && gesture.touch);
-    const snapOpts = getClientSnapOpts(isTouch, null, null);
-    const maxDy = Math.min(snapOpts.radius, isTouch ? 20 : 12);
-    const key = [pos.x, pos.y, m, holding, maxDy.toFixed(1), state.player.x, state.player.y].join("/");
+    const snapOpts = getClientSnapOpts(isTouch, null, null, m);
+    const maxDy = Math.min(snapOpts.radius, isTouch ? 48 : 38);
+    const maxDx = Math.min(snapOpts.radius * 0.85, isTouch ? 40 : 30);
+    const key = [pos.x, pos.y, m, holding, maxDy.toFixed(1), maxDx.toFixed(1), state.player.x, state.player.y].join("/");
     if (placementPreview && placementPreview.key === key) return placementPreview;
-    const aligned = WorldState.resolveFreePlacement(state, lv, pos.x, pos.y, maxDy, m);
+    const aligned = WorldState.resolveFreePlacement(state, lv, pos.x, pos.y, maxDy, m, {
+      maxDx,
+      allowSafeNudge: true
+    });
     const preview = { ...aligned, key, m, holding };
     if (holding && !state.player.walking) {
       const probe = { ...WorldState.makeSnapshot(state), history: [], feedback: {}, navGraph: state.navGraph };
@@ -2339,16 +2478,12 @@
     Object.assign(pointer, viewPt, { down: true, active: !isTouch });
     const socket = findSocketAtPointer(pt.x, pt.y, isTouch);
     const mount = socket && (state.lens.inRack || state.lens.mountId !== socket.id);
-    const grabInfo = !mount && !armedMountId
-      ? getLensGrabInfo(pt.x, pt.y, isTouch)
-      : { grab: false, onHandle: false, onRoadInside: false };
-    const dragThreshold = grabInfo.onRoadInside
-      ? isTouch
-        ? 16
-        : 12
-      : isTouch
-      ? 6
-      : 3;
+    // A socket can overlap the image. Keep its tap action but allow a
+    // deliberate drag through it, without changing the active mounting.
+    const grabInfo = armedMountId ? { grab: false } : getLensGrabInfo(pt.x, pt.y, isTouch);
+    // CSS pixels, independent of zoom and canvas resolution. Allow a little
+    // more finger jitter on the paths, where most taps are intended to walk.
+    const dragThreshold = grabInfo.onRoadInside ? (isTouch ? 7 : 4) : (isTouch ? 5 : 3);
     gesture = {
       id: e.pointerId,
       camX,
@@ -2361,9 +2496,11 @@
       lastDragY: state.lens.y,
       dirX: 0,
       dirY: 0,
+      magnetLock: null,
+      magnetCooldown: null,
       socket: mount ? socket : null,
       grab: grabInfo.grab,
-      onHandle: grabInfo.onHandle,
+      onHandle: !mount && grabInfo.onHandle,
       touch: isTouch,
       armMount: armedMountId,
       armLensM: armedLensM,
@@ -2371,16 +2508,18 @@
       moved: false,
       dragging: false
     };
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (_err) { /* window also tracks this pointer */ }
   }
 
   function applyDragTarget(tx, ty, viewPt, starting) {
     const lv = currentLevel();
     const g = gesture;
+    let moveSpeed = 0;
     if (g) {
       const stepDx = tx - g.lastDragX;
       const stepDy = ty - g.lastDragY;
-      if (Math.hypot(stepDx, stepDy) > 0.35) {
+      moveSpeed = Math.hypot(stepDx, stepDy);
+      if (moveSpeed > 0.35) {
         g.dirX = g.dirX * 0.45 + stepDx * 0.55;
         g.dirY = g.dirY * 0.45 + stepDy * 0.55;
         g.lastDragX = tx;
@@ -2392,10 +2531,84 @@
       g ? { dx: g.dirX, dy: g.dirY } : null,
       state.feedback.snapPreview
     );
-    const res = WorldState.updateLensDrag(state, lv, tx, ty, snapOpts);
+
+    // Real-time magnetic detent while dragging: smoothly catches nearby alignments when slowing down,
+    // holds rock-steady inside breakaway radius, and releases cleanly with cooldown when pulled past.
+    let effX = tx;
+    let effY = ty;
+    let heldByMagnet = false;
+    if (g && g.magnetLock) {
+      const distLock = Math.hypot(tx - g.magnetLock.x, ty - g.magnetLock.y);
+      if (distLock <= snapOpts.magnetBreakaway) {
+        effX = g.magnetLock.x;
+        effY = g.magnetLock.y;
+        heldByMagnet = true;
+      } else {
+        g.magnetCooldown = {
+          x: g.magnetLock.x,
+          y: g.magnetLock.y,
+          clearDist: snapOpts.magnetBreakaway + 14
+        };
+        g.magnetLock = null;
+      }
+    }
+    if (g && g.magnetCooldown && Math.hypot(tx - g.magnetCooldown.x, ty - g.magnetCooldown.y) > g.magnetCooldown.clearDist) {
+      g.magnetCooldown = null;
+    }
+
+    let res = { ok: true, blocked: false };
+    if (!heldByMagnet || Math.hypot(state.lens.x - effX, state.lens.y - effY) > 0.05) {
+      res = WorldState.updateLensDrag(state, lv, effX, effY, snapOpts);
+    }
+
+    // Engage real-time magnetic lock when player slows down close to a valid alignment candidate
+    if (g && !heldByMagnet && state.lens.dragging && res.ok && !res.startedFall && !res.autoRestored && moveSpeed < 34) {
+      const cand = state.feedback.snapPreview;
+      if (cand && cand.dist > 0.4 && cand.dist <= snapOpts.magnetCapture) {
+        const cooled =
+          g.magnetCooldown && Math.hypot(cand.x - g.magnetCooldown.x, cand.y - g.magnetCooldown.y) <= 10;
+        if (!cooled) {
+          const prevX = state.lens.x;
+          const prevY = state.lens.y;
+          const lockRes = WorldState.updateLensDrag(state, lv, cand.x, cand.y, snapOpts);
+          if (lockRes.ok && Math.hypot(state.lens.x - cand.x, state.lens.y - cand.y) < 0.6) {
+            g.magnetLock = { x: state.lens.x, y: state.lens.y, kind: cand.kind };
+            heldByMagnet = true;
+            res = lockRes;
+            state.feedback.snapPulse = {
+              x: state.lens.x,
+              y: state.lens.y,
+              fromX: prevX,
+              fromY: prevY,
+              r: state.lens.r,
+              age: 0,
+              duration: 0.24,
+              stars: cand.stars || [],
+              goalLandings: cand.goalLandings || [],
+              clearPassages: cand.clearPassages || []
+            };
+            playSfx("snap");
+          }
+        }
+      }
+    }
+
+    // Consume overshoot at a rail end, obstruction or map boundary (skipped while gently held in magnetic detent).
+    if (g && state.lens.dragging && res.ok && !heldByMagnet) {
+      const L = state.lens;
+      const rail = WorldState.getMountById(lv, L.mountId)?.kind === "rail";
+      if (res.blocked || (rail ? L.t <= 0 || L.t >= 1 :
+          tx < 20 || tx > Optics.getWorldWidth(lv) - 20 || ty < 20 || ty > Optics.LOGIC_H - 20)) {
+        g.lensX += L.x - tx;
+        g.lensY += L.y - ty;
+        g.lastDragX = L.x;
+        g.lastDragY = L.y;
+        g.dirX = g.dirY = 0;
+      }
+    }
     const exactNow = (state.feedback.snapPreview?.stars || []).filter((s) => s.exact).length;
     const clearDoorsNow = countClearDoorways(state, lv);
-    if (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount) {
+    if (!heldByMagnet && (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount)) {
       playSfx("snap");
     }
     if (clearDoorsNow > lastClearDoorCount) {
@@ -2626,10 +2839,29 @@
       if (insideCanvas(endView)) {
         const { x, y } = g.moved ? { x: endView.x + g.camX, y: endView.y } : g.start;
         const targetM = g.armLensM ?? state.lens.m;
-        const snapOpts = getClientSnapOpts(g.touch, null, null);
-        const maxDy = Math.min(snapOpts.radius, g.touch ? 20 : 12);
-        const aligned = WorldState.resolveFreePlacement(state, lv, x, y, maxDy, targetM);
+        const snapOpts = getClientSnapOpts(g.touch, null, null, targetM);
+        const maxDy = Math.min(snapOpts.radius, g.touch ? 48 : 38);
+        const maxDx = Math.min(snapOpts.radius * 0.85, g.touch ? 40 : 30);
+        const aligned = WorldState.resolveFreePlacement(state, lv, x, y, maxDy, targetM, {
+          maxDx,
+          allowSafeNudge: true
+        });
         const res = WorldState.mountLens(state, lv, g.armMount, aligned.x, aligned.y, targetM);
+        if (res.ok && aligned.aligned) {
+          state.feedback.snapPulse = {
+            x: state.lens.x,
+            y: state.lens.y,
+            fromX: x,
+            fromY: y,
+            r: state.lens.r,
+            age: 0,
+            duration: 0.28,
+            stars: state.feedback.snapPreview?.stars || [],
+            goalLandings: state.feedback.snapPreview?.goalLandings || [],
+            clearPassages: state.feedback.snapPreview?.clearPassages || []
+          };
+          playSfx("snap");
+        }
         if (res.ok || res.autoRestored) {
           armedMountId = null;
           armedLensM = null;
@@ -2647,7 +2879,7 @@
       const { x, y } = g.start;
       const door =
         lv.backRoom &&
-        lv.passages?.find((d) => Math.abs(x - d.x) <= 23 && y >= d.y - 62 && y < d.y - 8);
+        lv.passages?.find((d) => Math.abs(x - d.x) <= (g.touch ? 34 : 28) && y >= d.y - 68 && y <= d.y + 6);
       if (g.onHandle && !state.lens.inRack) {
         operateLens();
       } else if (door && !(g.socket && state.lens.inRack)) {
@@ -2679,7 +2911,7 @@
       } else if (g.socket) {
         operateLens(g.socket);
       } else {
-        const goalHit = WorldState.findVisibleGoalHit(state, lv, x, y, e.pointerType === "touch" ? 6 : 2);
+        const goalHit = WorldState.findVisibleGoalHit(state, lv, x, y, e.pointerType === "touch" ? 12 : 6);
         if (goalHit) {
           const res = WorldState.clickSurface(state, lv, goalHit.x, goalHit.y);
           if (res && res.reachable !== false) {
@@ -2739,7 +2971,7 @@
     armedLensM = null;
     if (!cancelGesture()) {
       journalOpen = false;
-      stopSketchAnim();
+      finalePlateRequest++;
       let res;
       if (beforeRestart && !state.history.length) {
         state = beforeRestart.state;
@@ -2781,7 +3013,7 @@
     armedMountId = null;
     armedLensM = null;
     journalOpen = false;
-    stopSketchAnim();
+    finalePlateRequest++;
     peekOtherRoom = false;
     keyQHeld = false;
     passagePeek = null;
@@ -2911,7 +3143,6 @@
     journalPageTitle = document.getElementById("journalPageTitle");
     journalVariantTag = document.getElementById("journalVariantTag");
     journalStage = document.getElementById("journalStage");
-    journalCanvas = document.getElementById("journalCanvas");
     btnJournalCorner = document.getElementById("btnJournalCorner");
     journalCaption = document.getElementById("journalCaption");
     btnJournalPrev = document.getElementById("btnJournalPrev");
@@ -2943,6 +3174,29 @@
     }
 
     await loadLevelsFromSource();
+    if (root.OA.Folio?.mount(levelsData.levels)) {
+      folio = root.OA.Folio;
+      document.getElementById("openNotebook").addEventListener("click", () => {
+        finishInterruptedDrag();
+        hintOpen = false;
+        setMoreMenuOpen(false);
+        openJournalBook(undefined, true);
+      });
+    }
+    if (!folio && levelsData.levels.length > 1 && !root.OA_EDITOR_PREVIEW &&
+        (!root.OA_INLINE_PLATES || root.OA_INLINE_PLATES.cover)) {
+      const vignette = new Image();
+      vignette.alt = "";
+      vignette.className = "engraved-frontispiece";
+      vignette.onload = () => {
+        const scene = document.querySelector(".cover-scene");
+        scene?.replaceChildren(vignette);
+        notebookCover?.classList.add("engraved");
+      };
+      vignette.src = root.OA_INLINE_PLATES
+        ? "data:image/webp;base64," + root.OA_INLINE_PLATES.cover
+        : "assets/plates/cover.webp";
+    }
     if (AudioFx && !root.OA_EDITOR_PREVIEW && typeof AudioFx.preloadChapter === "function" && levelsData?.levels?.length) {
       AudioFx.preloadChapter(levelsData.levels[resumeIndex()] || levelsData.levels[0]);
     }
@@ -2955,6 +3209,7 @@
     if (btnPeekRoom) {
       btnPeekRoom.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || btnPeekRoom.disabled) return;
+        try { btnPeekRoom.setPointerCapture(e.pointerId); } catch (_err) {}
         peekPressAt = performance.now();
         if (!peekOtherRoom) {
           peekOtherRoom = true;
@@ -2978,7 +3233,13 @@
         }
       };
       btnPeekRoom.addEventListener("pointerup", finishPeekBtn);
-      btnPeekRoom.addEventListener("pointercancel", finishPeekBtn);
+      btnPeekRoom.addEventListener("pointercancel", () => {
+        if (peekPressAt < 0) {
+          peekOtherRoom = false;
+          syncUI();
+        }
+        peekPressAt = 0;
+      });
       btnPeekRoom.addEventListener("keydown", (e) => {
         if (e.code === "Space" || e.code === "Enter") {
           e.preventDefault();
@@ -3056,6 +3317,12 @@
         setMoreMenuOpen(!moreOpen);
       });
     }
+    document.getElementById("btnArt")?.addEventListener("click", () => {
+      penOnly = !penOnly;
+      try { localStorage.setItem("oa_simple_stage", penOnly ? "1" : "0"); } catch {}
+      preparePlate(currentLevel());
+      setMoreMenuOpen(false);
+    });
     if (btnOpenGuide) btnOpenGuide.addEventListener("click", openGuideModal);
     if (btnCoverGuide) btnCoverGuide.addEventListener("click", openGuideModal);
     if (btnGuideClose) btnGuideClose.addEventListener("click", closeGuideModal);
@@ -3151,10 +3418,18 @@
       btnWinReplay.addEventListener("click", reset);
     }
     if (btnWinJournal) {
-      btnWinJournal.addEventListener("click", () => openLastPageJournal(true));
+      btnWinJournal.addEventListener("click", () => {
+        if (!Plates?.available(currentLevel())) return openLastPageJournal(true);
+        openJournalBook(Journal.PAGES.findIndex(page => page.key === currentLevel().key), true);
+      });
     }
     if (btnWinNext) {
       btnWinNext.addEventListener("click", () => {
+        if (folio && finaleWaiting && hasPendingFinale(currentLevel())) {
+          finaleWaiting = false;
+          syncUI();
+          return;
+        }
         const nextIdx = activeLevelIdx >= levelsData.levels.length - 1 ? Math.max(0, nextUnread(activeLevelIdx)) : activeLevelIdx + 1;
         selectLevel(nextIdx);
       });
@@ -3169,7 +3444,7 @@
       btnFinaleInspect.addEventListener("click", () => {
         finaleDismissed = true;
         journalOpen = false;
-        stopSketchAnim();
+        finalePlateRequest++;
         syncUI();
       });
     }
@@ -3187,6 +3462,85 @@
     }
     if (btnJournalPrev) btnJournalPrev.addEventListener("click", () => turnJournalPage(-1));
     if (btnJournalNext) btnJournalNext.addEventListener("click", () => turnJournalPage(1));
+    const viewer = document.getElementById("plateViewer");
+    const authorLetter = document.getElementById("authorLetter");
+    const zoomArt = document.getElementById("journalPlate");
+    document.getElementById("plateViews").addEventListener("click", e => {
+      const {print,side} = e.target.dataset;
+      if (!print && side == null) return;
+      if (side != null) {
+        const ink = printMode.endsWith("ink");
+        printMode = side === "1" ? (ink ? "back-ink" : "back") : (ink ? "ink" : "light");
+      } else if (folio && printMode.startsWith("back") && (print === "light" || print === "ink")) {
+        printMode = print === "ink" ? "back-ink" : "back";
+      } else if (print === "light" || print === "ink" || print === "back" || print === "back-ink") {
+        printMode = print;
+      } else return;
+      renderBookPage(false);
+    });
+    const large = document.getElementById("plateLarge");
+    const plateScroll = document.getElementById("plateScroll");
+    const detail = document.getElementById("zoomPlateDetail");
+    function setDetail(on, atX = .5, atY = .5) {
+      detail.textContent = on ? "适合屏幕" : "放大细看";
+      detail.setAttribute("aria-pressed", String(on));
+      plateScroll.classList.toggle("detail", on);
+      plateScroll.scrollLeft = atX * large.clientWidth - plateScroll.clientWidth / 2;
+      plateScroll.scrollTop = atY * large.clientHeight - plateScroll.clientHeight / 2;
+    }
+    let swipedPrint = false;
+    const printButton = document.getElementById("plateZoom");
+    function openPrint() {
+      if (viewer.open || !bookOpen || printButton.disabled || printButton.hidden) return;
+      large.width = zoomArt.width;
+      large.height = zoomArt.height;
+      large.getContext("2d").drawImage(zoomArt, 0, 0);
+      viewer.showModal();
+      setDetail(false);
+    }
+    printButton.addEventListener("click", e => {
+      if (!swipedPrint || !e.detail) openPrint();
+    });
+    detail.addEventListener("click", () => setDetail(!plateScroll.classList.contains("detail")));
+    let pan = null;
+    large.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || !plateScroll.classList.contains("detail")) return;
+      pan = { x:e.clientX, y:e.clientY, left:plateScroll.scrollLeft, top:plateScroll.scrollTop, dragged:false };
+      large.setPointerCapture(e.pointerId);
+    });
+    large.addEventListener("pointermove", e => {
+      if (!pan || !large.hasPointerCapture(e.pointerId)) return;
+      const dx = pan.x - e.clientX, dy = pan.y - e.clientY;
+      if (Math.abs(dx) + Math.abs(dy) < 4 && !pan.dragged) return;
+      pan.dragged = true;
+      plateScroll.scrollLeft = pan.left + dx;
+      plateScroll.scrollTop = pan.top + dy;
+    });
+    large.addEventListener("pointercancel", () => { pan = null; });
+    large.addEventListener("click", e => {
+      const ignore = pan?.dragged;
+      pan = null;
+      if (ignore) return;
+      const r = large.getBoundingClientRect();
+      setDetail(!plateScroll.classList.contains("detail"),(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height);
+    });
+    document.getElementById("savePlate").addEventListener("click", () => {
+      const name = zoomArt.dataset.title + ".png";
+      zoomArt.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }, "image/png");
+    });
+    document.getElementById("closePlate").addEventListener("click", () => viewer.close());
+    viewer.addEventListener("click", e => {
+      if (e.target === viewer || e.target === plateScroll) viewer.close();
+    });
+    viewer.addEventListener("close", () => { pan = null; large.width = large.height = 1; });
     if (btnJournalCorner) {
       btnJournalCorner.addEventListener("click", () => {
         if (!Journal) return;
@@ -3210,14 +3564,28 @@
     }
     if (journalBook) {
       journalBook.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0 || e.target.closest("button")) return;
-        bookSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        swipedPrint = false;
+        if (!e.isPrimary || e.button !== 0 || e.target.closest("button:not(#plateZoom)")) return;
+        const print = e.target.closest("#plateZoom");
+        // Touch captures the hit element implicitly. Hold on to mouse drags too.
+        if (print && e.pointerType === "mouse") {
+          try { e.target.setPointerCapture(e.pointerId); } catch (_err) {}
+        }
+        bookSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY, print: !!print };
       });
       const finishBookSwipe = (e) => {
         if (!bookSwipe || e.pointerId !== bookSwipe.id) return;
         const dx = e.clientX - bookSwipe.x;
         const dy = e.clientY - bookSwipe.y;
+        const touchPrint = bookSwipe.print && e.pointerType === "touch";
+        swipedPrint = bookSwipe.print && Math.hypot(dx, dy) >= 10;
         bookSwipe = null;
+        // Some browsers suppress the first synthetic click after a swipe.
+        // Give the native click priority, then recover a stationary tap.
+        if (touchPrint && !swipedPrint) {
+          const ticket = printRequest;
+          requestAnimationFrame(() => { if (ticket === printRequest) openPrint(); });
+        }
         if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
           turnJournalPage(dx < 0 ? 1 : -1);
         }
@@ -3229,16 +3597,16 @@
       btnFinaleChapters.addEventListener("click", () => {
         finaleDismissed = true;
         journalOpen = false;
-        stopSketchAnim();
+        finalePlateRequest++;
         toggleMenu(true);
       });
     }
     if (btnFinaleFirst) {
       btnFinaleFirst.addEventListener("click", () => {
         journalOpen = false;
-        stopSketchAnim();
+        finalePlateRequest++;
         if (levelsData.levels.length <= 1) reset();
-        else selectLevel(0);
+        else selectLevel(folio ? Math.max(0, nextUnread(activeLevelIdx)) : 0);
       });
     }
     canvas.addEventListener("contextmenu", (e) => {
@@ -3280,6 +3648,12 @@
     window.addEventListener("pointercancel", cancelGesture);
     canvas.addEventListener("lostpointercapture", finishInterruptedDrag);
     window.addEventListener("blur", finishInterruptedDrag);
+    // A rotation changes the client-to-canvas mapping. Finish the current
+    // stroke before interpreting any pointers in the new orientation.
+    window.addEventListener("resize", () => {
+      if (gesture) finishInterruptedDrag();
+      bookSwipe = null;
+    });
     document.addEventListener("visibilitychange", () => {
       if (AudioFx && typeof AudioFx.setMusicHidden === "function") {
         AudioFx.setMusicHidden(document.hidden);
@@ -3291,7 +3665,7 @@
     });
 
     window.addEventListener("keydown", (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (viewer.open || authorLetter?.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (guideOpen) {
         if (e.code === "Escape") {
           e.preventDefault();
@@ -3331,6 +3705,7 @@
         }
         return;
       }
+      if (folio && !finaleCard.hidden && e.code !== "Escape") return;
       if (introAnim) {
         e.preventDefault();
         skipIntroAnim();
@@ -3361,7 +3736,7 @@
         if (journalOpen || (finaleCard && !finaleCard.hidden)) {
           journalOpen = false;
           finaleDismissed = true;
-          stopSketchAnim();
+          finalePlateRequest++;
           syncUI();
           return;
         }
@@ -3434,7 +3809,7 @@
     function frame(now) {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      if (coverOpen || bookOpen || document.hidden) {
+      if (coverOpen || bookOpen || authorLetter?.open || document.hidden) {
         requestAnimationFrame(frame);
         return;
       }
@@ -3526,7 +3901,18 @@
           const arrivedId = pendingDoorInspectId;
           pendingDoorInspectId = null;
           const pCheck = WorldState.inspectPassage(state, curLv, arrivedId);
-          if (pCheck.status === "at_door_blocked") {
+          if (pCheck.status === "ready") {
+            const pRes = WorldState.usePassage(state, curLv, arrivedId);
+            if (pRes && pRes.ok) {
+              if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("room");
+              peekOtherRoom = false;
+              passagePeek = null;
+              roomFlipFlash = 1;
+              lastClearDoorCount = countClearDoorways(state, curLv);
+              playSfx("flip");
+              syncUI();
+            }
+          } else if (pCheck.status === "at_door_blocked") {
             triggerPassagePeek(arrivedId, 1.85);
           }
         }
@@ -3544,10 +3930,24 @@
       if (debugOn || activeCoachStep || overviewMode || overviewExiting || !!introAnim ||
           state.player.walking || state.player.falling || state.lens.dragging ||
           state.player.landedTimer > 0 || state.feedback.clickRipple || state.feedback.dropCue ||
-          state.feedback.repeatCue ||
+          state.feedback.repeatCue || state.feedback.snapPulse ||
           roomFlipFlash > 0 || (passagePeek && passagePeek.timer > 0) ||
           cameraX !== cameraTargetX || armPreview !== lastPreview) paintTail = 12;
       lastPreview = armPreview;
+      const inArt = !penOnly && Plates?.available(curLv);
+      const sinceClear = state.won ? now - revealedAt : 0;
+      const printMs = Optics.getWorldWidth(curLv) > Optics.LOGIC_W ? 6550 : 5800;
+      const printEnd = PRINT_HOLD_MS + printMs;
+      if (finaleWaiting && (reduceMotion?.matches || sinceClear >= printEnd + PRINT_REST_MS)) {
+        finaleWaiting = false;
+        syncUI();
+      }
+      // Let motes and spindles move at a quiet pace. Direct manipulation retains
+      // the normal input cadence. Reduced motion needs no idle animation.
+      if (inArt && !reduceMotion?.matches && !menuOpen && !guideOpen &&
+          (state.won || !state.lens.inRack) && now - lastArtTick >= (state.won && sinceClear <= printEnd + 48 ? 30 : 47)) {
+        paintTail = Math.max(paintTail, 1);
+      }
       if (paintTail <= 0) {
         requestAnimationFrame(frame);
         return;
@@ -3574,7 +3974,27 @@
         renderCamY = overviewCam.y;
         renderZoom = overviewCam.zoom;
       }
+      lastArtTick = now;
+      const finish = inArt && state.won && !root.OA_EDITOR_PREVIEW;
+      const reveal = finish ? reduceMotion?.matches ? 1 : Math.min(1, Math.max(0, (sinceClear - PRINT_HOLD_MS) / printMs)) : 0;
+      if (finish) {
+        const u = Plates.smooth((reveal - .115) / .815);
+        const w = Optics.getWorldWidth(curLv);
+        const shortPage = w <= Optics.LOGIC_W;
+        // Reserve a footer for touch controls on short landscape displays.
+        // In portrait the actions flow below the page.
+        const compact = window.innerWidth > window.innerHeight && window.innerHeight <= 600;
+        const footer = compact ? Math.max(.13, 62/Math.max(canvas.clientHeight,210)) : .13;
+        const fit = Math.min(1 - .07 - footer, Optics.LOGIC_W / w);
+        const topShare = Math.min(.5, (1 - fit - footer) / (1 - fit));
+        renderZoom += (fit - renderZoom)*u;
+        renderCamX = shortPage ? (w - Optics.LOGIC_W/renderZoom)*.5 : renderCamX*(1-u);
+        renderCamY = (1 - 1/renderZoom)*Optics.LOGIC_H*topShare;
+      }
       Renderer.render(ctx, state, curLv, {
+        wire: !inArt,
+        artTime: reduceMotion?.matches ? 0 : now / 1000,
+        reveal,
         debug: debugOn,
         pointer,
         blind: true,
@@ -3606,9 +4026,13 @@
 
   root.OA_APP_READY = true;
   window.addEventListener("DOMContentLoaded", () => {
-    init().catch((err) => {
+    const opening = document.getElementById("openingPage");
+    init().then(() => opening?.remove()).catch((err) => {
       console.error(err);
-      if (statusPill) {
+      if (opening) {
+        opening.classList.add("failed");
+        document.getElementById("openingStatus").textContent = "手札没能打开，请检查网络后重试。";
+      } else if (statusPill) {
         statusPill.textContent = "加载关卡失败：" + err.message;
         statusPill.hidden = false;
       }

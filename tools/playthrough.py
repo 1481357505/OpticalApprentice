@@ -16,7 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
       key: level.key, x: p.x, y: p.y, cam: opts.cameraX,
       lx: l.x, ly: l.y, m: l.m, rack: l.inRack, facing: p.facing,
       floor: p.support?.sourceId, room: state.room, won: state.won,
-      busy: p.walking || p.falling || l.dragging, moves: state.history.length
+      busy: p.walking || p.falling || l.dragging || !!opts.introOverview,
+      moves: state.history.length
     };
     return draw.apply(this, arguments);
   };
@@ -144,7 +145,8 @@ class Playthrough:
                     raise AssertionError((key, num, action, actual, self.errors)) from err
             assert state["won"], (key, state)
             print("PASS", key, state["moves"], flush=True)
-        assert self.page.locator("#finaleCard").is_visible()
+        # The final print finishes spreading before the ending is revealed.
+        self.page.locator("#finaleCard").wait_for(state="visible")
         assert not self.errors, self.errors
         print("PASS 9/9", "touch + reload" if self.touch else "mouse", flush=True)
 

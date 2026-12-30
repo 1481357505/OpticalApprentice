@@ -79,15 +79,24 @@ function script(name) {
 function style(name) {
   return "<style>\n" + read(name) + "\n</style>";
 }
-let game = inlineAsset(
-  read("index.html"),
-  /<link rel="stylesheet" href="css\/style\.css(?:\?[^"]*)?" \/>/,
-  style("css/style.css"),
-  "css/style.css"
-);
-for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/coach.js", "js/client/main.js"]) {
+const uiRoot = path.join(root, "assets/folio");
+function uiFile(name) {
+  const type = {".webp":"image/webp", ".svg":"image/svg+xml", ".woff":"font/woff"}[path.extname(name)];
+  if (!type) throw new Error("Unsupported illustration " + name);
+  return "data:" + type + ";base64," + fs.readFileSync(path.join(uiRoot, name)).toString("base64");
+}
+// The book uses the same CSS, font and drawings online and in a file:// release.
+const uiCSS = read("css/folio.css").replace(/url\("\.\.\/assets\/folio\/([a-z0-9/-]+\.[a-z]+)"\)/gi,
+  (_, file) => 'url("' + uiFile(file) + '")');
+// The file edition and editor ship their own levels and need no network splash.
+const template = read("index.html").replace(/^  <!-- web-only -->[\s\S]*?<!-- \/web-only -->\r?\n/gm, "");
+let game = inlineAsset(template, /<link id="classicStyle"[^>]+>/,
+  '<style id="classicStyle">\n' + read("css/style.css") + '\n</style>', "css/style.css");
+game = inlineAsset(game, /<link id="folioStyle"[^>]+>/,
+  '<style id="folioStyle" media="not all">\n' + uiCSS + '\n</style>', "css/folio.css");
+for (const file of [...core, "js/client/plates.js", "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/coach.js", "js/client/folio.js", "js/client/main.js"]) {
   const setup = file === core[0]
-    ? "<script>window.OA_INLINE_LEVELS = " + slot + ";" + audioSlot + "</script>\n"
+    ? "<script>window.OA_INLINE_LEVELS = " + slot + ";</script>\n<script>" + audioSlot + "</script>\n"
     : "";
   const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   game = inlineAsset(
@@ -97,12 +106,64 @@ for (const file of [...core, "js/client/renderer.js", "js/client/hints.js", "js/
     file
   );
 }
+function plateCode(levels) {
+  const files = {};
+  // The master drawings and earlier editions are never embedded in releases.
+  for (const lv of levels) {
+    const id = /^([123]-[123])-/.exec(lv.id)?.[1];
+    if (!id) continue;
+    const dir = path.join(root, "assets", "levels", id, "v6");
+    const layoutFile = path.join(dir, "layout.json");
+    if (!fs.existsSync(layoutFile)) {
+      if (process.argv.includes("--art")) throw new Error("Missing print for " + id);
+      continue;
+    }
+    const prefix = "v6/" + id + "/";
+    if (files[prefix+"layout"]) continue;
+    const layout = JSON.parse(fs.readFileSync(layoutFile, "utf8"));
+    files[prefix+"layout"] = layout;
+    const plates = layout.verso ? ["bg", "deck", "back"] : ["bg", "deck"];
+    for (const name of plates) for (const mode of ["ink","light"]) {
+      const face = name + "-" + mode;
+      files[prefix+face] = "data:image/jpeg;base64," +
+        fs.readFileSync(path.join(dir, face + ".jpg")).toString("base64");
+    }
+  }
+  if (levels.length > 4 && Object.keys(files).length) {
+    for (const part of ["paper", "backdrop", "stone", "rim", "1", "2", "3"]) {
+      files["flyleaf/" + part] = uiFile("cover-" + part + ".webp");
+    }
+  }
+  return "window.OA_INLINE_PLATES=" + encode(files) + ";";
+}
 function buildPlayable(htmlBase, payload) {
   const audioMap = pickChapterAudio(payload.levels);
   const audioCode = Object.keys(audioMap).length
     ? "window.OA_INLINE_AUDIO=" + encode(audioMap) + ";"
     : "";
-  return inline(inline(htmlBase, slot, encode(payload)), audioSlot, audioCode);
+  return inline(inline(htmlBase, slot, encode(payload)), audioSlot, audioCode + plateCode(payload.levels));
+}
+// Art-only rebuilds can target a single chapter ID without touching the editor
+// or re-encoding the other plate sets. The usual --art build includes the collection.
+if (process.argv.includes("--art")) {
+  const at = process.argv.indexOf("--level");
+  const pick = at < 0 ? null : process.argv[at + 1];
+  const drafts = at < 0 ? allNineDrafts : allNineDrafts.filter(lv => lv.id.startsWith(pick + "-"));
+  if (!drafts.length) throw new Error("Unknown level id for --level");
+  fs.mkdirSync(out, {recursive:true});
+  for (const level of drafts) {
+    const html = buildPlayable(game,{version:data.version,canvas:data.canvas,levels:[level]});
+    const name = level.title.replace(" ", "-") + ".html";
+    fs.writeFileSync(path.join(out,name),html);
+    console.log("BUNDLED_OK",name,Buffer.byteLength(html));
+  }
+  if (at < 0) {
+    const all = buildPlayable(game.replace("<title>光学学徒手札 · 关卡试玩</title>",
+      "<title>光学学徒手札 · 九关合集</title>"),allNineData);
+    fs.writeFileSync(path.join(out,"光学学徒手札-九关合集.html"),all);
+    console.log("BUNDLED_OK","光学学徒手札-九关合集.html",Buffer.byteLength(all));
+  }
+  return;
 }
 const release = buildPlayable(game, data);
 const firstSightRelease = buildPlayable(game, firstSightData);
@@ -122,7 +183,7 @@ const allNineRelease = buildPlayable(
   game.replace("<title>光学学徒手札 · 关卡试玩</title>", "<title>光学学徒手札 · 九关合集</title>"),
   allNineData
 );
-const editorGame = inline(game, audioSlot, "");
+const editorGame = inline(game, audioSlot, "window.OA_INLINE_PLATES={};");
 const editor = inline(inline(read("js/editor/shell.html"), "<!-- styles -->", style("css/editor.css")),
   "<!-- scripts -->", [
     "<script>window.OA_TEMPLATES=" + encode(editorData) + ";window.OA_GAME=" + encode(editorGame) + ";</script>",

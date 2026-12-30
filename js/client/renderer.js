@@ -718,7 +718,7 @@
     if (lensOn) paintPass(true);
   }
 
-  function drawPassages(ctx, state, level) {
+  function drawPassages(ctx, state, level, etched) {
     if (!level.backRoom || !level.passages?.length) return;
     const blueprint = isBlueprintStyle(level);
     const WS = root.OA.WorldState;
@@ -731,6 +731,24 @@
       const otherWallInside = !!(dw && !dw.otherOk && dw.otherFailureKind === "low_ceiling");
       const otherFloorMissing = !!(dw && !dw.otherOk && dw.otherFailureKind === "lack_support");
 
+      if (etched) {
+        // Reset the paper immediately under the interactive frame, even when
+        // the magnified image behind it contains a dark shaft or a wheel.
+        ctx.save();
+        ctx.translate(door.x,door.y);
+        ctx.fillStyle = "rgba(255,249,226,0.79)";
+        ctx.fillRect(-23,-64,46,62);
+        ctx.strokeStyle = "#714820";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-25,-2);ctx.lineTo(-25,-65);ctx.lineTo(25,-65);ctx.lineTo(25,-2);
+        ctx.stroke();
+        for (const x of [-24,24]) {
+          ctx.fillStyle = "#c48138";
+          ctx.fillRect(x-2,-66,4,5);
+        }
+        ctx.restore();
+      }
       // 1. Offset dashed back-sheet frame (stacked-paper visual cue: front sheet + back sheet)
       ctx.save();
       ctx.translate(door.x + 3.5, door.y - 3);
@@ -873,7 +891,7 @@
     }
   }
 
-  function drawLensFrameAndSeams(ctx, state, level) {
+  function drawLensFrameAndSeams(ctx, state, level, etched) {
     if (!Optics.isLiveActive(state.lens)) return;
     const L = state.lens;
     const locked = !!state.player.falling;
@@ -920,6 +938,8 @@
       ctx.lineWidth = rimWidth;
       ctx.stroke();
     }
+
+    if (etched) root.OA.Plates.glass(ctx, L, state.player, L.dragging);
 
     // Architectural section-cut echo strictly outside the lens rim where fixed horizontal eaves meet the glass
     if (!isPencilStyle(level)) {
@@ -1110,6 +1130,8 @@
     ctx.fill();
     ctx.stroke();
 
+    if (etched && !locked && !dragBlocked) root.OA.Plates.handle(ctx, hx, hy, hx2, hy2);
+
     // Lock pin bar across handle knob while falling, or double stop-bars (||) when drag-blocked
     if (locked) {
       ctx.strokeStyle = "#4c4a44";
@@ -1131,8 +1153,8 @@
       ctx.stroke();
     }
 
-    // Seam-join closure marks & subtle drag-release snap preview (通路接上就让接缝合拢，松手自动对齐预览)
-    const snap = state.feedback.snapPreview;
+    // Seam-join closure marks & tactile magnetic snap preview / lock-in pulse
+    const snap = etched && state.won ? null : state.feedback.snapPreview;
     if (snap) {
       if (
         L.dragging &&
@@ -1141,18 +1163,49 @@
         Number.isFinite(snap.y)
       ) {
         ctx.save();
-        ctx.strokeStyle = blueprint ? "rgba(33, 78, 120, 0.30)" : "rgba(182, 124, 24, 0.32)";
+        const guideCol = blueprint ? "rgba(33, 92, 146, 0.52)" : "rgba(196, 134, 24, 0.54)";
+        const softCol = blueprint ? "rgba(33, 92, 146, 0.24)" : "rgba(196, 134, 24, 0.26)";
+        // Subtle tether connecting current lens center to target magnetic snap center
+        ctx.strokeStyle = softCol;
         ctx.lineWidth = 1.4;
-        ctx.setLineDash([5, 5]);
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(L.x, L.y);
+        ctx.lineTo(snap.x, snap.y);
+        ctx.stroke();
+
+        // Clear ghost target rim ring so player immediately knows releasing will snap flush
+        ctx.strokeStyle = guideCol;
+        ctx.lineWidth = 1.75;
+        ctx.setLineDash([7, 5]);
         ctx.beginPath();
         ctx.arc(snap.x, snap.y, L.r, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Cardinal alignment ticks on target ring + crisp center reticle
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(snap.x + Math.cos(a) * (L.r - 6), snap.y + Math.sin(a) * (L.r - 6));
+          ctx.lineTo(snap.x + Math.cos(a) * (L.r + 3), snap.y + Math.sin(a) * (L.r + 3));
+          ctx.stroke();
+        }
         ctx.beginPath();
-        ctx.moveTo(snap.x - 4.5, snap.y);
-        ctx.lineTo(snap.x + 4.5, snap.y);
-        ctx.moveTo(snap.x, snap.y - 4.5);
-        ctx.lineTo(snap.x, snap.y + 4.5);
+        ctx.moveTo(snap.x - 5.5, snap.y);
+        ctx.lineTo(snap.x + 5.5, snap.y);
+        ctx.moveTo(snap.x, snap.y - 5.5);
+        ctx.lineTo(snap.x, snap.y + 5.5);
+        ctx.stroke();
+        ctx.restore();
+      } else if (L.dragging && snap.dist <= 0.5) {
+        // Subtle warm brass lock-in halo while magnetically settled on an exact alignment
+        ctx.save();
+        ctx.strokeStyle = blueprint ? "rgba(38, 114, 176, 0.42)" : "rgba(218, 156, 36, 0.48)";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(L.x, L.y, L.r + 3.5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -1171,6 +1224,35 @@
           drawPassageSnapMark(ctx, cp.x, cp.y, snap.dist <= 0.5);
         }
       }
+    }
+
+    // Brief tactile contracting ring + seam ripple right when auto-snap or magnet lock clicks in
+    const pulse = state.feedback.snapPulse;
+    if (pulse && pulse.age < (pulse.duration || 0.28)) {
+      const t = Math.min(1, Math.max(0, pulse.age / (pulse.duration || 0.28)));
+      const ease = 1 - (1 - t) * (1 - t);
+      const alpha = (1 - t) * 0.58;
+      const gx = pulse.fromX + (pulse.x - pulse.fromX) * ease;
+      const gy = pulse.fromY + (pulse.y - pulse.fromY) * ease;
+      ctx.save();
+      ctx.strokeStyle = blueprint
+        ? `rgba(36, 110, 172, ${alpha.toFixed(3)})`
+        : `rgba(214, 148, 32, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.6 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(gx, gy, (pulse.r || L.r) + (1 - ease) * 6, 0, Math.PI * 2);
+      ctx.stroke();
+      const targets = [
+        ...(pulse.stars || []),
+        ...(pulse.goalLandings || []),
+        ...(pulse.clearPassages || [])
+      ];
+      for (const pt of targets) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 6 + ease * 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -1250,7 +1332,7 @@
   /**
    * Drawn AFTER lens frame, handle and rails so nothing ever occludes the foot-to-ground contact!
    */
-  function drawApprentice(ctx, state, level) {
+  function drawApprentice(ctx, state, level, etched, seconds) {
     const p = state.player;
     const blueprint = isBlueprintStyle(level);
     const vis = getVisState(state);
@@ -1363,6 +1445,11 @@
     }
     ctx.stroke();
 
+    if (etched) {
+      root.OA.Plates.apprentice(ctx, leanX, bodyDrop, p.facing, p.falling, vis.walkBlend, seconds);
+      ctx.restore();
+      return;
+    }
     // Torso box (width 14, subtle air-flare hem when falling)
     ctx.fillStyle = "#fff";
     if (p.falling) {
@@ -2589,6 +2676,229 @@
     ctx.restore();
   }
 
+  function drawPlateTitle(ctx, level, margin, opacity) {
+    if (margin < 34 || opacity <= 0) return;
+    const name = level.title.replace(/^\d-\d\s*/, "");
+    const plateNo = level.title.slice(0, 3).replace("-", " · ");
+    const center = W / 2, tall = margin > 93;
+    const y = margin * (tall ? .62 : .53);
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#433220";
+    ctx.font = (tall ? "34px" : "25px") + ' "Songti SC","STSong","SimSun",serif';
+    const title = Array.from(name).join(" ");
+    ctx.fillText(title, center, y);
+    const offset = ctx.measureText(title).width / 2 + 30;
+    ctx.lineWidth = 1;
+    ctx.fillStyle = ctx.strokeStyle = "#a27a40";
+    for (const dir of [-1, 1]) {
+      const x = center + dir * offset;
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x + dir * 90, y); ctx.stroke();
+      ctx.save();ctx.translate(x, y);ctx.rotate(Math.PI/4);
+      ctx.fillRect(-3, -3, 6, 6);ctx.restore();
+    }
+    if (tall) {
+      ctx.font = "17px Georgia,serif";
+      ctx.fillText(plateNo, center, y - 40);
+    }
+    ctx.restore();
+  }
+
+  // All pigment and extra edge work is display-only. Every stroke stays inside
+  // the same solid and the same optical transform as its tread.
+  function printEdges(c, stage, zoom, strength) {
+    if (strength <= 0) return;
+    const k = 1 / Math.min(1, zoom);
+    c.save();
+    c.globalAlpha *= strength;
+    for (const r of stage.solids) {
+      if (r.disabled || r.nonWalkable || r.h > 52 || r.w < 40 || r.h < 6) continue;
+      c.fillStyle = "rgba(29,26,23,.46)";
+      c.fillRect(r.x, r.y, r.w, 1.45 * k);
+      c.fillStyle = r.terrain === "platform" ? "rgba(255,225,146,.49)" : "rgba(255,249,217,.32)";
+      c.fillRect(r.x + 1.2, r.y + 1.52 * k, r.w - 2.4, 1.11 * k);
+    }
+    c.restore();
+  }
+
+  function washSurface(w, h) {
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    return cv;
+  }
+
+  // A wet edge advances from the actual feet (a projected door may be hundreds
+  // of points from its original position). Make one stable field per impression.
+  const washes = new WeakMap();
+  function beginWash(q, player) {
+    const x0 = player.x, y0 = player.y, width = q.w;
+    const small = root.innerWidth < 960;
+    const w = Math.ceil(width / (small ? 4.3 : 3)), h = Math.round(w * H / width);
+    const mask = washSurface(w, h), m = mask.getContext("2d");
+    const im = m.createImageData(w, h), wet = new Float32Array(w * h);
+    const image = washSurface(width, H), d = image.getContext("2d");
+    const grain = new Float32Array(128 * 128);
+    let seed = 1009 + q.assets.ch * 3037;
+    for (let i = 0; i < grain.length; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      grain[i] = seed / 4294967296 - .5;
+    }
+    function noise(x, y) {
+      const i = Math.floor(x), j = Math.floor(y), u = x-i, v = y-j;
+      const a = (j & 127) << 7, b = ((j+1) & 127) << 7;
+      const l = i & 127, r = (i+1) & 127;
+      return (grain[a+l]*(1-u) + grain[a+r]*u)*(1-v) + (grain[b+l]*(1-u) + grain[b+r]*u)*v;
+    }
+    const [beam, cx, cy, radius] = q.assets.layout.accent;
+    const dxScale = width > W ? .72 : .86;
+    const extent = Math.hypot(Math.max(x0, width-x0)*dxScale, Math.max(y0, H-y0));
+    for (let y = 0, i = 0; y < h; y++) {
+      const Y = (y+.5)*H/h, dy = Y-y0;
+      const tread = 68*Math.exp(-((dy/27)**2)) + 35*Math.exp(-(((Y-beam)/45)**2));
+      for (let x = 0; x < w; x++, i++) {
+        const X = (x+.5)*width/w, dx = X-x0;
+        const range = Math.hypot(dx*dxScale, dy);
+        const curve = Math.hypot(X-cx, (Y-cy)*(q.assets.id === "1-1" ? 1.39 : 1));
+        const arch = 57*Math.exp(-(((curve-radius)/53)**2));
+        // Wide, overlapping passes, short dry bristles and grain along the wet edge.
+        const sweep = dy + dx*.21 + 16*noise(X/125,Y/81);
+        const brush = 92*noise(X/193,Y/82) + 51*noise(X/88,sweep/27)
+                    + 21*noise(X/53,sweep/6) + 14*noise(X/11,Y/9) + 8*grain[i & 16383];
+        const pull = Math.min(range*.54, (tread + arch - brush)*Math.min(1,range/129));
+        wet[i] = Math.min(.955, (range-pull)/extent*.922);
+      }
+    }
+    return { x0, y0, room:q.room, wet, mask, m, im, image, d };
+  }
+
+  function paintFromStep(c, art, q, player, seconds, u) {
+    if (u >= 1) {
+      washes.delete(q);
+      art.layer(c, q, 1, seconds, false);
+      return;
+    }
+    let a = washes.get(q);
+    if (!a || a.x0 !== player.x || a.y0 !== player.y || a.room !== q.room) {
+      a = beginWash(q, player);
+      washes.set(q, a);
+    }
+    const { wet, mask, m, im, image, d } = a;
+    const front = 1.054 * (.43*u + .57*art.smooth(u));
+    for (let i = 0; i < wet.length; i++) {
+      const f = (front-wet[i]) / (.047 + wet[i]*.048);
+      im.data[i*4+3] = f <= 0 ? 0 : f >= 1 ? 255 : 255*f*f*(3-2*f);
+    }
+    m.putImageData(im, 0, 0);
+    // The same paint layer as the journal, including the moving mechanisms.
+    art.layer(d, q, 1, seconds, false);
+    d.save();
+    d.globalCompositeOperation = "destination-in";
+    d.drawImage(mask, 0, 0, q.w, H);
+    d.restore();
+    c.drawImage(image, 0, 0);
+  }
+
+  // The scarf's ochre touches the paper in two short, broken strokes. The
+  // point of contact stays visible even when the last step is inside the lens.
+  function firstStroke(c, art, player, u) {
+    if (u <= 0 || u >= .242) return;
+    const drop = art.smooth(u / .043);
+    const dry = 1 - art.smooth((u - .081) / .161);
+    c.save();
+    c.translate(player.x, player.y);
+    c.globalAlpha *= drop * dry * .67;
+    for (let i = 0; i < 2; i++) {
+      const flow = art.smooth((u - i*.018) / .119);
+      if (!flow) continue;
+      c.save();
+      c.scale((i ? -1 : 1) * (.11 + .89 * flow), i ? -.77 : 1);
+      c.fillStyle = "#c48438";
+      c.beginPath();
+      c.moveTo(-1, -4);
+      c.quadraticCurveTo(14, -8, 41, -1);
+      c.lineTo(32, -.85);
+      c.lineTo(55, 2.4);
+      c.quadraticCurveTo(31, 2.8, 13, 5.7);
+      c.lineTo(-1, 5);
+      c.fill();
+      c.strokeStyle = "#fae2a2";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(0, -.46); c.quadraticCurveTo(14, -3, 34, .7);
+      c.moveTo(11, .9); c.lineTo(26, .7);
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  // Fade a complete figure, never its individual lines or gradients. A single
+  // reusable sheet also keeps overlapping parts opaque until they fade together.
+  function transferGroup(c, plate, opacity, draw) {
+    if (opacity <= 0) return;
+    if (opacity >= 1) {
+      c.save();
+      draw(c);
+      c.restore();
+      return;
+    }
+    const wash = washes.get(plate);
+    const { width, height } = c.canvas;
+    if (wash.transfer?.width !== width || wash.transfer.height !== height) {
+      wash.transfer = washSurface(width, height);
+    }
+    const t = wash.transfer.getContext("2d");
+    t.clearRect(0, 0, width, height);
+    t.save();
+    t.setTransform(c.getTransform());
+    draw(t);
+    t.restore();
+    c.save();
+    c.resetTransform();
+    c.globalAlpha *= opacity;
+    c.drawImage(wash.transfer, 0, 0);
+    c.restore();
+  }
+
+  // No translucent seams between the glass backdrop, the room guides and the deck.
+  function printGlass(c, art, q, stage, L, seconds, reveal) {
+    const painting = washes.get(q);
+    // Return the geometry to 1:1 before fading the image: no double edges.
+    const opacity = 1 - art.smooth((reveal - .092) / .094);
+    const releasing = opacity < 1 && !!painting;
+    const scale = reveal > 0 ? 1 + (L.m - 1) * (1 - art.smooth(reveal / .092)) : L.m;
+    let target = c;
+    if (releasing) {
+      const side = Math.ceil(L.r * 2) + 4;
+      if (!painting.glass || painting.glass.width !== side) painting.glass = washSurface(side, side);
+      target = painting.glass.getContext("2d");
+      target.setTransform(1, 0, 0, 1, side/2-L.x, side/2-L.y);
+    }
+    target.save();
+    art.inGlassBackdrop(target, q, seconds, L, 1);
+    // A little more paper only under the live lens. No tint over the second
+    // room's dashed lines, the tread, or the colour print in the notebook.
+    target.fillStyle = q.assets.ch === 3 ? "#f0f4f5" : q.assets.ch === 2 ? "#faf4df" : "#fbf4e1";
+    target.globalAlpha *= (q.assets.ch === 3 ? .085 : .09) * opacity;
+    target.fillRect(L.x-L.r-2, L.y-L.r-2, 2*L.r+4, 2*L.r+4);
+    target.restore();
+    target.save();
+    target.translate(L.x, L.y);
+    target.scale(scale, scale);
+    target.translate(-L.x, -L.y);
+    art.inGlass(target, q, seconds);
+    printEdges(target, stage, scale, opacity);
+    target.restore();
+    if (releasing) {
+      const side = painting.glass.width;
+      c.globalAlpha *= opacity;
+      c.drawImage(painting.glass, L.x-side/2, L.y-side/2);
+    }
+  }
+
   function render(ctx, state, level, opts) {
     const worldW = Optics.getWorldWidth(level);
     const maxCamX = Math.max(0, worldW - W);
@@ -2607,9 +2917,11 @@
     const peekActive = !!(opts && opts.peekOtherRoom && level.backRoom);
     const viewState = peekActive ? { ...state, room: 1 - state.room } : state;
 
+    const art = root.OA.Plates;
+    const plate = !opts?.wire && !opts?.editorPreview && art?.get(level, viewState.room);
     if (isZoomedView) {
       // Quiet desk surface behind the full architectural sheet when zoomed out
-      ctx.fillStyle = blueprint ? "#e7eef5" : pencil ? "#e6dfd0" : "#e8e5dd";
+      ctx.fillStyle = plate ? "#f3eddf" : blueprint ? "#e7eef5" : pencil ? "#e6dfd0" : "#e8e5dd";
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -2623,69 +2935,109 @@
       ctx.fillRect(6 / zoom, 8 / zoom, worldW, H);
       ctx.restore();
       ctx.beginPath();
-      ctx.rect(0, 0, worldW, H);
+      if (plate && state.won) {
+        // Align the outer paper cut to device pixels. Keep the zoom and all
+        // geometry inside the sheet continuous, including the optical image.
+        const t = ctx.getTransform();
+        const x = Math.round(t.e), y = Math.round(t.f);
+        ctx.save();
+        ctx.resetTransform();
+        ctx.rect(x, y, Math.round(t.a * worldW + t.e) - x, Math.round(t.d * H + t.f) - y);
+        ctx.restore();
+      } else ctx.rect(0, 0, worldW, H);
       ctx.clip();
     } else {
       ctx.translate(-camX, 0);
     }
 
     // 1. Base 1x World + paper-anchored fixed-terrain reference hatching
-    drawWireframeWorld(ctx, viewState, level, false, opts && opts.blind, camX, viewW);
-    drawFixedTerrainHatchScreenSpace(ctx, viewState, level, false, camX, viewW);
+    const secs = opts?.artTime || 0;
+    const reveal = plate && state.won ? (opts?.reveal ?? 1) : 0;
+    // A projected threshold moves when the lens returns to 1:1. Keep it under
+    // the apprentice's feet until the silhouette has soaked into the sheet.
+    const projected = reveal > 0 && Optics.isLiveActive(state.lens) &&
+      (state.player.support?.layer === "live" ||
+       Math.hypot(state.player.x-state.lens.x, state.player.y-state.lens.y) <= state.lens.r);
+    const release = projected ? Math.max(0, (reveal - .117) * 1.4) : reveal;
+    const fade = plate ? 1 - art.smooth(release / .186) : 1;
+    const playerInk = !plate ? 1 : projected ? 1 - art.smooth((reveal-.035)/.082)
+                                              : 1 - art.smooth((reveal-.145)/.174);
+    const sheet = viewState.room && level.backRoom ? level.backRoom : level;
+    if (plate) {
+      if (reveal < 1) {
+        art.layer(ctx, plate, 0, secs);
+        if (!opts?.inkProof) printEdges(ctx, sheet, 1, fade);
+      }
+      if (reveal > 0) paintFromStep(ctx, art, plate, state.player, secs, reveal);
+      else washes.delete(plate);
+    } else {
+      drawWireframeWorld(ctx, viewState, level, false, opts && opts.blind, camX, viewW);
+      drawFixedTerrainHatchScreenSpace(ctx, viewState, level, false, camX, viewW);
+    }
 
     // 2. Use the same optical transform for held previews and mounted lenses.
     const preview = opts && opts.armPreview;
     const glass = preview && preview.holding && state.lens.inRack
       ? { ...viewState, lens: { ...state.lens, inRack: false, x: preview.x, y: preview.y, m: preview.m } }
       : viewState;
-    if (Optics.isLiveActive(glass.lens)) {
+    if (fade > 0 && Optics.isLiveActive(glass.lens)) {
       const L = glass.lens;
       ctx.save();
       ctx.beginPath();
       ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
       ctx.clip();
-
-      ctx.save();
-      ctx.translate(L.x, L.y);
-      ctx.scale(L.m, L.m);
-      ctx.translate(-L.x, -L.y);
-      drawWireframeWorld(ctx, glass, level, true, opts && opts.blind, camX, viewW);
-      ctx.restore();
-
-      // Fixed-terrain hatching stays anchored to paper even inside the lens!
-      drawFixedTerrainHatchScreenSpace(ctx, glass, level, true, camX, viewW);
-
+      if (plate && !opts?.inkProof && art.inGlassBackdrop) {
+        printGlass(ctx, art, plate, sheet, L, secs, release);
+      } else {
+        ctx.save();
+        ctx.translate(L.x, L.y);
+        ctx.scale(L.m, L.m);
+        ctx.translate(-L.x, -L.y);
+        if (plate) {
+          ctx.fillStyle = "#fcf7ed";
+          ctx.fillRect(-500, -500, worldW + 1000, H + 1000);
+          art.layer(ctx, plate, 0, secs);
+        } else drawWireframeWorld(ctx, glass, level, true, opts && opts.blind, camX, viewW);
+        ctx.restore();
+        if (!plate) drawFixedTerrainHatchScreenSpace(ctx, glass, level, true, camX, viewW);
+      }
       ctx.restore();
     }
+
+    if (plate && reveal > 0) firstStroke(ctx, art, state.player, projected ? reveal * 2.1 : reveal);
 
     // 3. Rails, Passages & Lens Frame FIRST, then Apprentice IN FRONT OF Lens Frame (DESIGN_SPEC v3.0)
-    drawRailsAndSockets(ctx, state, level);
-    drawPassages(ctx, state, level);
-    if (!opts?.overview && !opts?.introOverview) {
-      drawHintSpot(ctx, state, opts && opts.hintSpot, level, camX, {
-        armed: !!(opts && opts.armed),
-        cameraPanning: !!(opts && opts.cameraPanning)
-      });
-      drawArmPreview(ctx, state, opts && opts.armPreview, level);
-    }
-    drawLensFrameAndSeams(ctx, state, level);
-    if (peekActive) {
-      drawDashedApprenticeSilhouette(ctx, state.player.x, state.player.y, "#1c4e76", state.player.facing || 1);
+    transferGroup(ctx, plate, fade, c => {
+      if (!opts?.inkProof) drawRailsAndSockets(c, state, level);
+      drawPassages(c, state, level, !!plate);
       if (!opts?.overview && !opts?.introOverview) {
-        drawHintPill(
-          ctx,
-          state.player.x,
-          Math.max(10, state.player.y - 72),
-          "当前位置",
-          "#1c4e76",
-          "rgba(244, 249, 254, 0.95)",
-          worldW,
-          camX
-        );
+        drawHintSpot(c, state, opts && opts.hintSpot, level, camX, {
+          armed: !!(opts && opts.armed),
+          cameraPanning: !!(opts && opts.cameraPanning)
+        });
+        drawArmPreview(c, state, opts && opts.armPreview, level);
       }
-    } else {
-      drawApprentice(ctx, state, level);
-    }
+      drawLensFrameAndSeams(c, state, level, !!plate);
+    });
+    transferGroup(ctx, plate, playerInk, c => {
+      if (peekActive) {
+        drawDashedApprenticeSilhouette(c, state.player.x, state.player.y, "#1c4e76", state.player.facing || 1);
+        if (!opts?.overview && !opts?.introOverview) {
+          drawHintPill(
+            c,
+            state.player.x,
+            Math.max(10, state.player.y - 72),
+            "当前位置",
+            "#1c4e76",
+            "rgba(244, 249, 254, 0.95)",
+            worldW,
+            camX
+          );
+        }
+      } else {
+        drawApprentice(c, state, level, !!plate, secs);
+      }
+    });
     if (opts && (opts.overview || opts.introOverview)) {
       drawOverviewPlayerLocator(ctx, state, level, zoom, opts.overviewPulse || 0);
     }
@@ -2707,6 +3059,9 @@
       ctx.lineWidth = 1.4;
       ctx.strokeRect(-camX * zoom, -camY * zoom, worldW * zoom, H * zoom);
       ctx.restore();
+      if (plate && reveal > .855 && !opts?.overview) {
+        drawPlateTitle(ctx, level, -camY * zoom, art.smooth((reveal - .855) / .145));
+      }
     }
 
     if (peekActive && !opts?.overview && !opts?.introOverview) {
@@ -2725,7 +3080,7 @@
     }
 
     // 4a-bis. Chapter 2 restrained pencil sketchbook binding & corner marks (viewport space)
-    if (isPencilStyle(level)) {
+    if (!plate && isPencilStyle(level)) {
       drawPencilPageCorners(ctx);
     }
 

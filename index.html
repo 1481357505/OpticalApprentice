@@ -2,11 +2,55 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>光学学徒手札 · 关卡试玩</title>
-  <link rel="stylesheet" href="css/style.css?v=20261227d" />
+  <!-- web-only -->
+  <meta name="theme-color" content="#214349" />
+  <meta name="description" content="小人不会跳，能让桥走过来吗？用两枚透镜改变画里的路，走出三章九页手札。支持电脑和手机浏览器直接试玩。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="光学学徒手札 · Optical Apprentice" />
+  <meta property="og:description" content="小人不会跳，能让桥走过来吗？一款以透镜改变空间的绘本解谜游戏。打开即可试玩。" />
+  <meta property="og:url" content="https://1481357505.github.io/OpticalApprentice/" />
+  <meta property="og:image" content="https://1481357505.github.io/OpticalApprentice/docs/images/cover.jpg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="围着橙色围巾的小人站在桥上，黄铜透镜里显出彩色的日晷庭院。" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="assets/folio/icons/gate.svg" />
+  <style>
+    #openingPage {
+      position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;
+      background:#f9f4e8;color:#214349;text-align:center;font-family:"Songti SC",SimSun,serif;
+    }
+    #openingPage::before {
+      position:absolute;content:"";inset:4vmin;border:1px solid #c9b48d;pointer-events:none;
+    }
+    #openingPage strong {font-size:clamp(22px,5.2vmin,42px);letter-spacing:.14em;text-indent:.14em}
+    #openingPage p {margin:1.2em 0 0;font-size:clamp(14px,2.2vmin,18px);color:#725232}
+    #openingPage a {color:#214349;text-underline-offset:.28em;display:block;padding:1em}
+    #openingPage:not(.failed) a {animation:showRetry 10s step-end}
+    @keyframes showRetry {from {visibility:hidden}to {visibility:visible}}
+  </style>
+  <!-- /web-only -->
+  <link id="classicStyle" rel="stylesheet" href="css/style.css?v=20261229-6" />
+  <link id="folioStyle" rel="stylesheet" media="not all" href="css/folio.css?v=11" />
 </head>
 <body>
+  <!-- web-only -->
+  <section id="openingPage" aria-live="polite">
+    <svg aria-hidden="true" width="86" height="76" viewBox="0 0 86 76" fill="none" stroke="#b58b51">
+      <path d="M3 35H83M43 4V66" stroke-dasharray="3 3"/>
+      <circle cx="43" cy="35" r="24"/>
+      <circle cx="43" cy="35" r="27" stroke-dasharray="1 4.65"/>
+      <path d="M43 16 46 31 57 35 46 39 43 54 40 39 29 35 40 31Z" fill="#b58b51"/>
+    </svg>
+    <strong>光学学徒手札</strong>
+    <p id="openingStatus">正在翻开手札…</p>
+    <noscript>请在浏览器中启用 JavaScript 后重新打开。</noscript>
+    <a href="" onclick="location.reload(); return false">重新加载</a>
+  </section>
+  <!-- /web-only -->
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
@@ -19,6 +63,7 @@
       <aside class="level-menu" id="levelMenu" role="dialog" aria-modal="true" aria-label="章节选关" hidden></aside>
 
       <div class="actions">
+        <button type="button" id="openNotebook" hidden aria-label="手札画页">手札</button>
         <button class="ctrl-btn" id="btnRack">回架收镜</button>
         <button class="ctrl-btn" id="btnUndo" aria-keyshortcuts="Z"><span>撤销</span><kbd>Z</kbd></button>
         <button class="ctrl-btn" id="btnReset" aria-keyshortcuts="R">重开<kbd>R</kbd></button>
@@ -32,8 +77,12 @@
           <span class="more-menu-label">操作指南</span>
           <span class="more-menu-state">查看</span>
         </button>
-        <button class="more-menu-item sound-btn" id="btnMusic" type="button" role="menuitemcheckbox" aria-pressed="false" title="切换背景音乐">音乐开</button>
-        <button class="more-menu-item sound-btn" id="btnSound" type="button" role="menuitemcheckbox" aria-pressed="false" title="切换操作音效">音效开</button>
+        <button class="more-menu-item sound-btn" id="btnMusic" type="button" role="menuitemcheckbox" aria-checked="true" title="切换背景音乐">音乐开</button>
+        <button class="more-menu-item sound-btn" id="btnSound" type="button" role="menuitemcheckbox" aria-checked="true" title="切换操作音效">音效开</button>
+        <button class="more-menu-item" id="btnArt" type="button" role="menuitemcheckbox" aria-checked="true" hidden>
+          <span class="more-menu-label">建筑版画</span>
+          <span class="more-menu-state">开</span>
+        </button>
         <button class="more-menu-item" id="btnResetCoach" type="button" role="menuitem">
           <span class="more-menu-label">重看新手引导</span>
           <span class="more-menu-state">重置</span>
@@ -86,18 +135,20 @@
           <div class="finale-badge" id="finaleProgressBadge">3-3 最后一页</div>
           <h2 class="finale-title" id="finaleTitle">光学学徒手札</h2>
           <div class="finale-sketch-wrap" id="finaleSketchWrap">
-            <canvas id="finaleSketchCanvas" width="420" height="188" aria-label="通关画稿"></canvas>
+            <canvas id="finaleSketchCanvas" width="420" height="188" aria-label="通关画作"></canvas>
             <div class="finale-sketch-bar" id="finaleSketchBar" hidden>
               <div class="finale-variant-tabs" id="finaleVariantTabs"></div>
               <span class="finale-variant-count" id="finaleVariantCount"></span>
             </div>
           </div>
-          <p class="finale-quote" id="finaleQuote">从第一座桥走到最后一扇门。</p>
+          <p class="ending-note" id="endingNote" hidden>「图上写着我有多高，没写我能走多远。」<span>—— 01 号</span></p>
+          <p class="finale-quote" id="finaleQuote">九页黑白死档，在这里重新染回了颜色。</p>
           <div class="finale-actions">
             <button type="button" class="ctrl-btn" id="btnFinaleInspect">留在本页</button>
             <button type="button" class="ctrl-btn" id="btnFinaleBook" hidden>翻阅手札</button>
             <button type="button" class="ctrl-btn" id="btnFinaleChapters">章节目录</button>
             <button type="button" class="ctrl-btn win-next-btn" id="btnFinaleFirst">回到 1-1 初见</button>
+            <button type="button" class="ctrl-btn win-next-btn" id="btnFinaleLetter" aria-haspopup="dialog" aria-controls="authorLetter" hidden>致谢与联系</button>
           </div>
         </aside>
         <div class="win-bar" id="winBar" role="status" aria-live="polite" hidden>
@@ -138,53 +189,9 @@
       </div>
       <h2 class="notebook-cover-title" id="coverTitle">光学学徒手札</h2>
       <div class="cover-scene" aria-hidden="true">
-        <svg viewBox="0 0 756 252" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
-          <defs>
-            <pattern id="coverHatch" width="8" height="8" patternUnits="userSpaceOnUse">
-              <path d="M-2 2 2 -2M0 8 8 0M6 10 10 6" stroke-width=".85" stroke="#bab6a8"/>
-            </pattern>
-            <clipPath id="coverGlass"><circle cx="378" cy="118" r="100"/></clipPath>
-            <g id="coverBank">
-              <path d="M216 196V132H256V210M240 204V132" fill="#f7f4ec"/>
-              <path d="M216 132H256V150H216Z" stroke="none" fill="url(#coverHatch)"/>
-              <path d="M34 118H278V132H64" fill="#f7f4ec"/>
-              <path d="M45 118H278V132H64Z" fill="url(#coverHatch)" stroke="none"/>
-              <path d="M88 132h-7m55-14H102m92 14v26m22 43v3" stroke-width="1.2"/>
-            </g>
-            <g id="coverBridge">
-              <path d="M328 118H428V132H328Z" fill="#fffefa"/>
-              <path d="M332 119V131M424 119V131M369 127v5m9-8v8m9-5v5" stroke-width="1.3"/>
-            </g>
-          </defs>
-          <use href="#coverBank"/>
-          <use href="#coverBank" transform="translate(756 0) scale(-1 1)"/>
-          <g transform="translate(170 118) scale(1.18)">
-            <path d="M-6 0 -3 -16H3L6 0"/>
-            <rect x="-7" y="-34" width="14" height="18" fill="#fffefa"/>
-            <circle cy="-40" r="5.7" fill="#fffefa"/>
-            <circle cx="2.5" cy="-40" r="1.4" fill="currentColor" stroke="none"/>
-          </g>
-          <g transform="translate(586 118) scale(1.18)">
-            <path d="M-16 0V-36A16 16 0 0 1 16 -36V0Z" fill="#fff3d6"/>
-            <path d="M-19 -1H19" stroke-width="3.2"/>
-            <path d="M0 -37 3 -27 11 -24 3 -21 0 -11 -3 -21 -11 -24 -3 -27Z" fill="#c58824" stroke-width="1.25"/>
-          </g>
-          <use href="#coverBridge"/>
-          <!-- When the convex lens advances by d the image moves by -d in world space. -->
-          <g class="cover-optic">
-            <circle cx="378" cy="118" r="100" fill="#fbf3df"/>
-            <g clip-path="url(#coverGlass)">
-              <g class="cover-image">
-                <use href="#coverBridge" transform="translate(-378 -118) scale(2)" stroke-width="1.15"/>
-              </g>
-              <path d="M292 88A92 92 0 0 1 370 26" stroke="#fffef8" stroke-width="4"/>
-            </g>
-            <path d="M449 189 480 220" stroke-width="6"/>
-            <circle cx="482" cy="222" r="9" fill="#fffdf7" stroke-width="2.5"/>
-            <circle cx="378" cy="118" r="100" stroke-width="2.8"/>
-          </g>
-        </svg>
+        <canvas id="coverPrint" width="1800" height="600"></canvas>
       </div>
+      <p class="cover-epigraph" id="coverEpigraph"><span>尺度司画下他，只为证明此路不通。</span><span>你挪动镜片，他却迈出了第一步。</span></p>
       <div class="notebook-cover-actions">
         <button type="button" class="ctrl-btn cover-primary-btn" id="btnCoverStart">翻开手札</button>
         <button type="button" class="ctrl-btn" id="btnCoverChapters">
@@ -201,6 +208,7 @@
           手札画页
         </button>
         <button type="button" class="ctrl-btn" id="btnCoverGuide">操作指南</button>
+        <button type="button" class="ctrl-btn" id="btnCoverLetter" aria-haspopup="dialog" aria-controls="authorLetter" hidden>作者来信</button>
         <button type="button" class="ctrl-btn" id="btnCoverFirst" hidden>翻到 1-1 初见</button>
       </div>
       <span class="cover-orientation">横屏游玩，视野更宽</span>
@@ -221,10 +229,20 @@
       </div>
 
       <div class="journal-stage" id="journalStage">
-        <canvas id="journalCanvas" width="520" height="250" aria-label="手札画页"></canvas>
-        <button type="button" class="journal-corner-btn" id="btnJournalCorner" hidden title="切换结局画稿"></button>
+        <button type="button" id="plateZoom" aria-label="放大画作" hidden>
+          <canvas id="journalPlate" aria-label="通关画作"></canvas>
+        </button>
+        <button type="button" class="journal-corner-btn" id="btnJournalCorner" hidden title="切换结局记录"></button>
       </div>
 
+      <nav id="plateViews" aria-label="画页版本" hidden>
+        <button type="button" data-side="0" hidden>前景</button>
+        <button type="button" data-side="1" hidden>后景</button>
+        <button type="button" data-print="light">彩画</button>
+        <button type="button" data-print="ink">版画</button>
+        <button type="button" data-print="back">后景彩画</button>
+        <button type="button" data-print="back-ink">后景版画</button>
+      </nav>
       <p class="journal-caption" id="journalCaption"></p>
 
       <nav class="journal-nav" aria-label="手札翻页">
@@ -234,6 +252,7 @@
       </nav>
 
       <div class="journal-foot" id="journalFoot">
+        <button type="button" id="inspectPrint" hidden>放大细看</button>
         <button type="button" class="journal-go-btn" id="btnJournalGo" hidden>前往这一关</button>
       </div>
     </div>
@@ -253,16 +272,53 @@
     </div>
   </section>
 
+  <dialog id="authorLetter" aria-labelledby="letterTitle" aria-describedby="letterGreeting">
+    <article class="letter-sheet">
+      <span class="bookmark" aria-hidden="true"></span>
+      <header class="letter-head">
+        <p class="small-heading">光学学徒手札</p>
+        <h2 id="letterTitle">作者来信</h2>
+      </header>
+      <figure class="letter-print">
+        <div class="letter-drawing" role="img" aria-label="围着橙色围巾的 01 号走过了画在桥上的身高标尺"></div>
+        <figcaption>游戏制作 <span>·</span> 1481357505</figcaption>
+      </figure>
+      <div class="letter-body">
+        <p id="letterGreeting">谢谢你翻开这本手札。</p>
+        <p>小人不会跳，能让桥走过来吗？<br>我用两枚镜片，把这个问题做成了九页谜题。</p>
+        <p>我正在寻找游戏开发相关的工作机会。<br>如果你也喜欢这样的谜题，欢迎来聊聊。</p>
+      </div>
+      <footer class="letter-actions">
+        <button type="button" id="btnLetterBack" autofocus>返回封面</button>
+        <a id="authorGitHub" href="https://github.com/1481357505" target="_blank" rel="noopener noreferrer" aria-label="打开作者的 GitHub 主页，在新标签页中打开">https://github.com/1481357505</a>
+        <button type="button" id="btnCopyGitHub" class="primary" aria-live="polite">复制网址</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <dialog id="plateViewer" aria-label="画作全景">
+    <header id="printHeading" hidden><span></span><strong></strong></header>
+    <div id="plateScroll" tabindex="0" aria-label="单击画面切换全景和原大细节">
+      <canvas id="plateLarge"></canvas>
+    </div>
+    <div class="plate-actions">
+      <button id="zoomPlateDetail" type="button" aria-pressed="false">放大细看</button>
+      <button id="savePlate" type="button">保存画作</button>
+      <button id="closePlate" type="button">返回手札</button>
+    </div>
+  </dialog>
   <!-- Offline builds inline the campaign. The development page fetches the drafts. -->
   <script src="js/core/optics.js"></script>
-  <script src="js/core/nav-graph.js?v=20261227a"></script>
-  <script src="js/core/world-state.js?v=20261227c"></script>
-  <script src="js/client/renderer.js?v=20261227d"></script>
-  <script src="js/client/hints.js"></script>
+  <script src="js/core/nav-graph.js?v=20261230a"></script>
+  <script src="js/core/world-state.js?v=20261230a"></script>
+  <script src="js/client/plates.js?v=7"></script>
+  <script src="js/client/renderer.js?v=20261229a"></script>
+  <script src="js/client/hints.js?v=20261230"></script>
   <script src="js/client/audio.js?v=20261226d"></script>
   <script src="js/client/bookmarks.js?v=20261226d"></script>
-  <script src="js/client/journal.js?v=20261226d"></script>
+  <script src="js/client/journal.js?v=20261229b"></script>
   <script src="js/client/coach.js?v=20261227b"></script>
-  <script src="js/client/main.js?v=20261227d"></script>
+  <script src="js/client/folio.js?v=11"></script>
+  <script src="js/client/main.js?v=20261230c"></script>
 </body>
 </html>

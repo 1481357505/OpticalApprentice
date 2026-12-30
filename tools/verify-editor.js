@@ -39,11 +39,15 @@ for (const bad of [
   { initialLens: { ...base.initialLens, mountId: "missing" } }
 ]) assert.throws(() => Checks.validate({ ...base, ...bad }), /[一-龥]/);
 
-assert.deepEqual(Checks.inspect(base).reachable, [{ x1: 8, x2: 592, y: 440 }]);
-const broken = { ...base, solids: [{ ...floor, w: 140 }, { ...floor, id: "other", x: 101 }] };
-assert.deepEqual(Checks.inspect(broken).reachable, [{ x1: 8, x2: 92, y: 440 }]);
+// The body must clear the page edge, but half a foot can overhang a free edge.
+assert.deepEqual(Checks.inspect(base).reachable, [{ x1: 8, x2: 600, y: 440 }]);
+const splitAt = x => ({ ...base, solids: [{ ...floor, w: 140 }, { ...floor, id: "other", x, w: 600 - x }] });
+const seam = splitAt(101), broken = splitAt(140);
+assert.deepEqual(Checks.inspect(seam).reachable, [{ x1: 8, x2: 100, y: 440 }, { x1: 101, x2: 600, y: 440 }]);
+assert.deepEqual(Checks.inspect(broken).reachable, [{ x1: 8, x2: 100, y: 440 }]);
 const move = { op: "clickWalk", x: 520, y: 440 };
 assert.equal(Checks.replay(base, [move]).won, true);
+assert.equal(Checks.replay(seam, [move]).won, true);
 assert.equal(Checks.replay(broken, [move]).won, false);
 assert.equal(Checks.replay({ ...base, start: { x: 40, y: 439 } }, [move]).won, false);
 
@@ -71,7 +75,13 @@ const dual = {
 assert.deepEqual(Checks.inspect(Checks.validate(dual), 1).reachable, Checks.inspect(base).reachable);
 assert.equal(Checks.replay(dual, [move]).won, false);
 assert.equal(Checks.replay(dual, [{ op: "usePassage", passageId: "door" }, move]).won, true);
-for (const edit of [{ passages: [] }, { backRoom: { solids: [] } }, { passages: [{ id: "door", x: 40, y: 433 }] }]) {
+// Preview and replay must agree on both sides of the 10 px door tolerance.
+const offsetDoor = delta => ({ passages: [{ id: "door", x: 40, y: 440 - delta }] });
+const pass = [{ op: "usePassage", passageId: "door" }, move];
+assert.deepEqual(Checks.inspect({ ...dual, ...offsetDoor(10) }, 1).warnings, []);
+assert.equal(Checks.replay({ ...dual, ...offsetDoor(10) }, pass).won, true);
+assert.equal(Checks.replay({ ...dual, ...offsetDoor(11) }, pass).won, false);
+for (const edit of [{ passages: [] }, { backRoom: { solids: [] } }, offsetDoor(11)]) {
   const info = Checks.inspect({ ...dual, ...edit }, 1);
   assert.ok(info.warnings.length);
   assert.deepEqual(info.errors, []);

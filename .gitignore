@@ -17,3 +17,11 @@ dist/*.html
 
 # Internal AI prompt drafts
 docs/*Gemini*.md
+
+# Private production notes and studies. The playable edition only uses v6 plates.
+/docs/世界观与叙事设定.md
+/美术方向对比/
+/assets/plates/
+/assets/levels/*/*
+!/assets/levels/*/v6/
+/tools/illustrations/
