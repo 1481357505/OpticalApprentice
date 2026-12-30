@@ -13,6 +13,7 @@ assets/audio/source/
 
 # Large generated offline bundles (rebuild locally via `node tools/build-standalone.js`)
 dist/*.html
+dist/OpticalApprentice-offline.zip
 !dist/editor.html
 
 # Internal AI prompt drafts

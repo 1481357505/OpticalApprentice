@@ -1,44 +1,89 @@
-# 光学学徒手札
+# 光学学徒手札 · Optical Apprentice
 
-一款二维透镜解谜游戏。学徒始终一样大，镜子改变他能走的路。
+**[在线试玩](https://1481357505.github.io/OpticalApprentice/)**　·　[下载九关离线版（约 53 MB）](https://github.com/1481357505/OpticalApprentice/releases/latest/download/OpticalApprentice-offline.zip)　·　[打开关卡编辑器](https://1481357505.github.io/OpticalApprentice/dist/editor.html)
 
-**[设计方案与原则 v3.2](DESIGN_SPEC.md)**　·　**[正式九关离线合集](dist/光学学徒手札-九关合集.html)**　·　[关卡编辑器](dist/editor.html)　·　[早期三关原型](dist/optical-apprentice-batch1.html)
+**小人不会跳，能让桥走过来吗？**
 
-三章九关已全部实现并整合为离线单文件手札合集（`1-1 初见`、`1-2 逆行`、`1-3 消失的楼层`、`2-1 第二块石头`、`2-2 长桥的下半生`、`2-3 门曾经来过`、`3-1 半程升降台`、`3-2 纸的背面`、`3-3 最后一页`），同时在 `dist/` 下保留每关独立离线试玩包与八关快照。本地服务打开 `index.html` 默认加载正式九关（附加 `?pack=proto` 可切换早期三关原型，`?nocover=1` 可跳过手札封面）。
+尺度司把 01 号画在图纸上，用他证明此路不通。你手里有两枚镜片，可以放大门下的缝隙，也可以缩短两岸之间的距离。小人始终一样高，脚下的路却会跟着你的手移动。
 
-## 打开与编辑
+这是一款用 JavaScript 和 Canvas 2D 制作的绘本解谜游戏。三章九关，最后一页有两种结局。打开链接即可游玩，支持鼠标和触屏，手机建议横屏。
 
-用浏览器打开 [九关合集](dist/光学学徒手札-九关合集.html) 或 [编辑器](dist/editor.html) 即可离线运行。双击根目录的 `index.html` 会转到离线合集。通过本地服务器访问时会读取最新的关卡 JSON。
+[![《初见》实机画面。黑白庭院里，透镜让断桥和日晷显出颜色。点击进入第一关。](docs/images/first-sight.jpg)](https://1481357505.github.io/OpticalApprentice/#1-1-first)
 
-1. 在编辑器中选一关（含 3 个内置原型与 9 个正式关卡模板），点「复制关卡」。点击模块后点画布，或直接拖入。拖方点改尺寸，`Ctrl+D` 复制对象，`Delete` 删除，`Ctrl+Z` 撤销，`Ctrl+Y` 重做。
-2. 按 `P` 试玩，`Esc` 返回编辑。需要对照时点「复测原解」。原解失败只说明这条走法失效。
-3. 在前景与后景的同一位置放好路面和层门。试走到门口，站稳后再点门、点换景按钮或按 `E`。
-4. 离开前点「另存」。单关 JSON 保存在 `D:\OpticalApprentice\data\drafts`。
-5. 「导出单关试玩包」可生成独立离线 HTML。
+## 第一次玩
 
-## 操作规则与辅助功能
+从 [1-1《初见》](https://1481357505.github.io/OpticalApprentice/#1-1-first) 开始。先点一下矮门右侧的路面，再把镜片拖到门下，看看同一条路发生了什么变化。
 
-- **移动与下落**：点路面行走，点同一场景下层可达平台自动走到边缘迈步下落；拖镜框、镜柄或自由镜内部空白处移镜。
-- **固定地形与独立平台**：站在固定地形（斜纹岸面、长廊）上移镜时人留原地；站在独立平台（带封边与刻痕的浮石、升降板）上移镜时随板像同点移动。
-- **收镜与换轨**　轻点镜柄或按收镜按钮。单轨关用同一按钮装回，双轨关可直接点目标轨道。撤去脚下支撑时先竖直落稳，途中锁镜。没有安全落点时恢复原位。
-- **放镜与换镜**　点「换位」或选镜片后，可以直接点画面放置，也可以按住画面预览镜内的路，滑动微调后松开放下。移出画面松手会保留选中的镜片。按「取消待放」或 `Esc` 放弃选择。
-- **撤销与重开**　按 `Z` 撤销，按 `R` 重开。合集中误按重开，可以在本页开始新操作前立即撤回。主动重开会清除该关的续玩点，离开本页后无法撤回重开。
-- **续玩**　合集在学徒站稳、操作结束时按关保存位置、镜片、前后景和撤销记录。目录上的金色书签表示该页可以续玩。单关包和编辑器预览从初始状态开始。进度只在本地保存，请使用同一浏览器和同一入口。浏览器禁用存储时，仅在当前标签页内切关保留。
-- **渐进提示与本地盲测统计**：右上角 `提示 (?)` 按「观察线索 → 空间关系 → 具体操作方向（含可选镜位标记）」三层渐进展开，不自动剧透；顶栏支持音效静音切换；开发者按 `G` 可开关调试层并查看本地试玩统计（`window.OA_PLAYTEST_STATS.exportJson()` 可导出本地记录，零联网上传）。
+- **走路**　点击路面。点下方可达的平台，小人会走到边缘再落下。
+- **移镜**　拖动镜框、镜内或小人。站在带刻痕的独立平台上，试着慢慢挪动镜片。
+- **收镜与换镜**　轻点镜柄圆环或「收镜」。选好镜片后，在画面上按住预览，松开放下。
+- **卡住时**　先试「撤销」或「提示」。提示分三步展开，部分步骤还可以在画面上标出建议镜位。
 
-## 开发与核对
+每走出一页，颜色就从小人身边慢慢洇开。打开手札，可以回看彩画和黑白版画。进度保存在当前浏览器，在线版与离线版分别记录。
 
-在 `D:\OpticalApprentice` 运行。源文件位于 [js/core](js/core/)、[js/client](js/client/) 和 [js/editor](js/editor/)，离线包统一由构建脚本生成：
+## 也可以直接翻到这两页
 
-| 命令 | 用途 |
-|---|---|
-| `python -m http.server 8000 --bind 127.0.0.1` | 打开[本地开发页](http://127.0.0.1:8000/)（默认九关正式版），按 `H` 热重载草稿 |
-| `node tools/build-standalone.js` | 从源文件生成九关合集、各单关离线包、原型包与 `dist/editor.html` |
-| `node tools/verify-solutions.js` / `verify-v3.js` / `verify-layers.js` / `verify-editor.js` | 核心物理、双层换景、编辑器与原型回归检查 |
-| `node tools/verify-first-sight.js` … `verify-last-page.js` | 九关正式草稿的完整主解、另解、反例、分段拖动与容差偏移回归 |
-| `node tools/verify-hints.js` / `verify-eight-pack.js` | 全关卡三层零坐标提示检查与合集离线包校验 |
-| `node tools/verify-bookmarks.js` | 主解每步续玩、撤销、存储异常与中断恢复 |
-| `python -B tools/playthrough.py` / `python -B tools/playthrough.py --touch` | 浏览器九关完整通关回归，鼠标与模拟触屏（触屏模式每关中途刷新续玩，需要 Python Playwright 和 Chrome） |
-| `python -B tools/verify-geometry.py` | 独立几何解析验证 |
+| [2-3　门曾经来过](https://1481357505.github.io/OpticalApprentice/#2-3-door) | [3-2　纸的背面](https://1481357505.github.io/OpticalApprentice/#3-2-paper) |
+| --- | --- |
+| [![绿窗书房里的凹镜与星门](docs/images/green-window.jpg)](https://1481357505.github.io/OpticalApprentice/#2-3-door) | [![浑仪天文台的双层机关与透镜](docs/images/reverse.jpg)](https://1481357505.github.io/OpticalApprentice/#3-2-paper) |
+| **绿窗书房 · 凹镜**　门一开始就在眼前。走过长廊，再回头看看它和脚下的浮板。 | **浑仪天文台 · 双镜**　正面是一堵绝壁。留意纸上透出的虚线，另一面也有路。 |
 
-[原型回归基线](docs/玩法规则与测试.md)保留旧版数据与复测方法。新行为的预期结果统一查阅[主稿验收场景](DESIGN_SPEC.md#验收场景)。
+## 设计与实现
+
+- **镜片改变了哪些路？** [光学变换](js/core/optics.js)计算镜片覆盖区域的几何变化，[导航与碰撞](js/core/nav-graph.js)据此判断踏面、净空和落点。小人半只脚踩在平台边缘就能站稳，穿过矮门时仍需留出足够的净空。
+- **镜片移动时，背景为什么不会晃？** [画稿渲染](js/client/plates.js)让远景在原位显色，前景随镜片缩放。日晷和窗格保持稳定，玩家能看清哪些边界真的变了。
+- **编辑器和实机怎样保持一致？** [关卡编辑器](js/editor/)与游戏共用[世界状态](js/core/world-state.js)。编辑器可检查初始可达范围、回放原解，也能把修改后的关卡导出成独立 HTML。
+
+<details>
+<summary>键盘操作与关卡编辑</summary>
+
+| 按键 | 操作 |
+| --- | --- |
+| `Z` / `R` | 撤销 / 重开当前页 |
+| `?` | 查看提示 |
+| `M` / `←` `→` | 宽图全览 / 移动视野 |
+| `Q` / `E` | 按住查看另一面 / 在层门处换景 |
+
+在 [编辑器](https://1481357505.github.io/OpticalApprentice/dist/editor.html) 选择模板，点「复制关卡」，拖动地形或门。按 `P` 试玩，按 `Esc` 返回。用「复测原解」检查原路线。复测失败只说明这条路线走不通。另存 JSON 可以继续编辑，也可以直接导出单关试玩包。
+
+</details>
+
+<details>
+<summary>本地运行、打包与验证</summary>
+
+网页运行不需要安装依赖。在仓库根目录启动静态服务器，访问 [本地试玩页](http://127.0.0.1:8000/)。
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+用 Node.js 打包离线文件。正式关卡数据在 [data/drafts](data/drafts/)，定稿图层在 [assets/levels](assets/levels/) 的各关 `v6` 子目录。
+
+```sh
+# 九关合集及各单关
+node tools/build-standalone.js --art
+
+# 只生成指定的单关
+node tools/build-standalone.js --art --level 2-3
+
+# 同时重建编辑器和原型包
+node tools/build-standalone.js
+```
+
+构建后可双击 `dist/光学学徒手札-九关合集.html`。下载现成离线包时，解压后双击 `OpticalApprentice.html` 即可。
+
+```sh
+node tools/verify-footing.js
+node tools/verify-editor.js
+node tools/verify-solutions.js
+```
+
+更多材料见[设计与验收场景](DESIGN_SPEC.md)、[原型测试记录](docs/玩法规则与测试.md)和[各关验证脚本](tools/)。界面字体使用 Noto Serif SC 的子集 Apprentice Song，见[字体许可](assets/folio/OFL.txt)。
+
+</details>
+
+---
+
+**游戏制作 · [1481357505](https://github.com/1481357505)**
+
+我正在寻找游戏开发相关的工作机会。欢迎通过 [GitHub](https://github.com/1481357505) 了解我的其他项目，也欢迎在 [Issues](https://github.com/1481357505/OpticalApprentice/issues) 留下试玩反馈。
