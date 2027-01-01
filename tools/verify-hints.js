@@ -1,4 +1,4 @@
-// Headless verification for js/client/hints.js across all 11 levels + custom level fallback.
+// Run with --level 1-1 for a single formal page, or omit it for the full suite.
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -7,6 +7,8 @@ const path = require("node:path");
 
 const World = require("../js/core/world-state.js");
 const Hints = require("../js/client/hints.js");
+const Coach = require("../js/client/coach.js");
+const Feedback = require("../js/client/optical-feedback.js");
 
 const root = path.join(__dirname, "..");
 const builtIn = JSON.parse(fs.readFileSync(path.join(root, "data/levels.json"), "utf8")).levels;
@@ -23,6 +25,14 @@ const draftFiles = [
 ];
 const drafts = draftFiles.map((f) => JSON.parse(fs.readFileSync(path.join(root, f), "utf8")));
 const allLevels = [...builtIn, ...drafts];
+const filterAt = process.argv.indexOf("--level");
+const focus = process.argv[filterAt + 1];
+const selected = filterAt < 0 ? allLevels : drafts.filter(lv =>
+  lv.id === focus || lv.id.startsWith(focus + "-") || lv.key === focus);
+if (!selected.length || (filterAt >= 0 && selected.length !== 1)) {
+  throw new Error("Choose one formal page, e.g. --level 1-1");
+}
+const includes = key => selected.some(lv => lv.key === key);
 
 function settle(state, lv, maxFrames = 4000) {
   let f = 0;
@@ -61,7 +71,7 @@ function execStep(state, lv, step) {
   }
 }
 
-for (const lv of allLevels) {
+for (const lv of selected) {
   const st = World.createLevelState(lv);
   const seenTexts = new Set();
   let spotCount = 0;
@@ -112,7 +122,28 @@ for (const lv of allLevels) {
       }
     }
     seenTexts.add(h.text);
+    const prev = Feedback.measure(st, lv);
+    const rack = nextStep.op === "rackLens" ? Feedback.previewRack(st, lv) : null;
+    assert.deepEqual(World.makeSnapshot(st), before, "Observing connections must not change the puzzle");
+    assert.equal(Feedback.change(prev, prev), null, "Stationary lens should never reward an existing connection");
     execStep(st, lv, nextStep);
+    if (rack?.ok) {
+      const p = rack.sheet.player;
+      assert.deepEqual([p.x, p.y, p.support?.sourceId], [st.player.x, st.player.y, st.player.support?.sourceId],
+        "A held rack preview must match the actual settled feet");
+    }
+    const cue = Feedback.change(prev, Feedback.measure(st, lv));
+    if (lv.key === "first-sight" && i === 0) assert.ok(cue?.joins.some(j => j.clearance), "Lintel opens");
+    if (lv.key === "first-sight" && (i === 2 || i === 4)) assert.ok(cue?.joins.some(j => j.left !== j.right), "Bridge end connects");
+    if (lv.key === "against-the-lens" && i === 1) assert.ok(cue?.joins.length, "Carried plank docks");
+    if (lv.key === "against-the-lens" && i === 3) assert.equal(cue, null, "Extending one tread is not docking");
+    if (lv.key === "tower-vanishing-floor" && i === 17) assert.equal(cue?.joins[0]?.x, st.player.x, "Roof catches the rider");
+    if (lv.key === "paper-reverse" && (i === 4 || i === 13)) {
+      assert.deepEqual(cue?.doors.map(d => d.id), [i === 4 ? "A" : "B"], "Only the newly aligned frame should respond");
+    }
+    if (lv.key === "door-once-passed" && (i === 0 || i === 18)) {
+      assert.deepEqual(cue?.pair?.map(p => p.scale), [1, .5], "Both suspended and grounded images echo the original");
+    }
   }
   assert.equal(st.won, true, `${lv.id} did not win`);
   assert.ok(seenTexts.size >= Math.min(3, lv.solution.length), `${lv.id} hints did not progress (${seenTexts.size})`);
@@ -123,8 +154,29 @@ for (const lv of allLevels) {
   console.log(`[PASS] ${lv.id} (${lv.title}) · ${lv.solution.length} 步全程匹配 ${seenTexts.size} 条地标人话提示（含 ${spotCount} 处可选标位，零坐标）`);
 }
 
-// Key tricky diagnostic comparisons
-{
+if (includes("first-sight")) {
+  const lv = drafts.find(l => l.key === "first-sight");
+  const st = World.createLevelState(lv);
+  Coach.resetAll();
+  assert.equal(Coach.pickActiveStep(st, lv), "walk");
+  assert.match(Hints.getNextHint(st, lv).layers[0], /身高/);
+  World.clickSurface(st, lv, 546, 360);
+  assert.ok(st.player.walking);
+  assert.equal(Coach.pickActiveStep(st, lv), null);
+  settle(st, lv);
+  Coach.markDone("walk");
+  assert.equal(Coach.pickActiveStep(st, lv), "drag");
+  execStep(st, lv, lv.solution[0]);
+  Coach.markDone("drag");
+  execStep(st, lv, {op:"clickWalk", x:390, y:360});
+  assert.ok(st.player.x > 360 && st.player.x < 440);
+  assert.equal(Hints.getNextHint(st, lv).guide.walkSpot?.x, 546, "Clear the gate before moving the lens");
+  execStep(st, lv, lv.solution[1]);
+  assert.equal(Coach.pickActiveStep(st, lv), null, "Do not imply stowing is required on a single rail");
+  assert.match(Hints.getNextHint(st, lv).layers[0], /桥上的缝/);
+}
+
+if (includes("second-stone")) {
   // 2-1: exact same (542, 340) coordinate on stone@live vs west@live gives opposite next-step guidance!
   const lv21 = drafts.find((d) => d.key === "second-stone");
   const stA = World.createLevelState(lv21);
@@ -140,7 +192,9 @@ for (const lv of allLevels) {
   assert.ok(hintOnWest.text.includes("下拉") || hintOnWest.text.includes("向下拉"), hintOnWest.text);
   assert.ok(hintOnWest.spot && hintOnWest.spot.y === 490);
   assert.notEqual(hintOnStone.text, hintOnWest.text);
+}
 
+if (includes("paper-reverse")) {
   // 3-2: Step 3 (door A blocked) vs Step 5 (door A ready) and Step 13 (door B blocked) vs Step 14 (door B ready)
   const lv32 = drafts.find((d) => d.key === "paper-reverse");
   const st32 = World.createLevelState(lv32);
@@ -156,7 +210,9 @@ for (const lv of allLevels) {
   execStep(st32, lv32, lv32.solution[13]);
   const hB14 = Hints.getNextHint(st32, lv32);
   assert.ok(hB14.text.includes("回到正面") && hB14.spot === null, hB14.text);
+}
 
+if (includes("last-page")) {
   // 3-3: primary + alternate routes (19-step lower apron, 20-step original door, 22-step short eave)
   const lv33 = drafts.find((d) => d.key === "last-page");
   // 19-step lower apron branch
@@ -185,7 +241,9 @@ for (const lv of allLevels) {
   for (const s of lv33.solution.slice(0, 17)) execStep(st33Big, lv33, s);
   const h33BigWin = Hints.getNextHint(st33Big, lv33);
   assert.ok(h33BigWin.text.includes("大星门") && h33BigWin.spot === null, h33BigWin.text);
+}
 
+if (filterAt < 0) {
   // Custom editor level fallback
   const custom = { ...builtIn[0], key: "custom-draft-1", id: "draft-1", editorSourceKey: undefined };
   const stCustom = World.createLevelState(custom);
@@ -195,4 +253,4 @@ for (const lv of allLevels) {
   console.log("[PASS] 关键同位异支撑（2-1 542,340）、双面门阻与就绪（3-2 甲乙门）、3-3 多分支/双结尾及自定义关卡兜底验证通过");
 }
 
-console.log("\nALL 12 LEVELS CONTEXTUAL HINTS VERIFIED.");
+console.log(`\nHINT CHECKS PASSED (${selected.length} ${selected.length === 1 ? "level" : "levels"}).`);

@@ -18,6 +18,7 @@
   const AudioFx = root.OA.Audio || null;
   const Journal = root.OA.Journal || null;
   const Coach = root.OA.Coach || null;
+  const OpticalFeedback = root.OA.OpticalFeedback;
   let folio = null;
 
   let levelsData = null;
@@ -51,8 +52,8 @@
   let keyQHeld = false;
   let passagePeek = null;
   let pendingDoorInspectId = null;
-  let lastClearDoorCount = 0;
-  let lastExactSnapCount = 0;
+  let response = null;
+  let rackPreview = null;
   let recentFailures = [];
   let walkSoundAcc = 0;
   let pageToastTimer = null;
@@ -82,7 +83,7 @@
     "data/drafts/last-page.json"
   ];
 
-  const pointer = { x: 640, y: 360, down: false, active: false };
+  const pointer = { x: 640, y: 360, down: false, active: false, shift: false };
   let gesture = null;
   let pendingDrag = null;
   let armedMountId = null;
@@ -121,6 +122,7 @@
   let overviewGesture = null;
   let introAnim = null;
   const reduceMotion = root.matchMedia?.("(prefers-reduced-motion: reduce)");
+  reduceMotion?.addEventListener?.("change", () => { paintTail = 12; });
   let winReported = false;
   let roomPanel, roomName, btnRoom, btnPeekRoom;
 
@@ -157,6 +159,24 @@
     if (AudioFx && !root.OA_EDITOR_PREVIEW) {
       AudioFx.play(kind);
     }
+  }
+
+  // Measure once at each end of an actual action. Hover previews, intermediate
+  // snap candidates and undo do not discover a route or play a success sound.
+  function beforeLensChange(lv) {
+    response = null;
+    if (!root.OA_EDITOR_PREVIEW) return OpticalFeedback?.measure(state, lv);
+  }
+
+  function respondToLens(lv, before, heardDoors = []) {
+    if (!before || state.won || state.player.falling || state.feedback.conflict) return false;
+    response = OpticalFeedback.change(before, OpticalFeedback.measure(state, lv));
+    if (!response) return false;
+    paintTail = 12;
+    if (!response.joins.length && !response.doors.length) return false;
+    if (response.doors.some(d => d.id === passagePeek?.doorId)) passagePeek = null;
+    if (response.joins.length || response.doors.some(d => !heardDoors.includes(d))) playSfx("join");
+    return true;
   }
 
   function showPageTurnToast(lv) {
@@ -820,7 +840,7 @@
 
   function getOverviewMinZoom(lv) {
     const worldW = Math.max(Optics.LOGIC_W, Optics.getWorldWidth(lv));
-    return Math.max(0.32, Math.min(0.95, (Optics.LOGIC_W - 44) / worldW));
+    return Math.min(0.95, (Optics.LOGIC_W - 44) / worldW);
   }
 
   function clampOverviewCamera(x, y, zoom, lv) {
@@ -861,26 +881,33 @@
     paintTail = 12;
   }
 
+  function releaseOverviewPointers() {
+    const ids = [...overviewPointers.keys()];
+    overviewPointers.clear();
+    overviewGesture = null;
+    canvas?.classList.remove("overview-dragging");
+    for (const id of ids) {
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    }
+  }
+
   function clearOverviewImmediate() {
     overviewMode = false;
     overviewExiting = false;
     overviewAnim = null;
-    overviewPointers.clear();
-    overviewGesture = null;
+    releaseOverviewPointers();
     manualPanActive = false;
     introAnim = null;
-    if (canvas) {
-      canvas.classList.remove("overview-active", "overview-dragging");
-    }
+    canvas?.classList.remove("overview-active");
   }
 
   function enterOverview() {
     const lv = currentLevel();
-    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || state.player.falling) return;
-    if (overviewMode && !overviewExiting) return;
-    cancelGesture();
-    armedMountId = null;
-    armedLensM = null;
+    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || state.player.falling || state.won) return;
+    if (overviewMode || overviewExiting || gesture || state.lens.dragging) return;
+    // Looking around must not clear the lens in hand or change the saved step.
+    response = null;
+    pointer.active = false;
     hintOpen = false;
     hintSpotOn = false;
     moreOpen = false;
@@ -888,30 +915,30 @@
     if (btnMore) btnMore.setAttribute("aria-expanded", "false");
     menuOpen = false;
     introAnim = null;
-    overviewSavedCamX = cameraX;
+    overviewSavedCamX = cameraTargetX;
     overviewCam = { x: cameraX, y: 0, zoom: 1 };
     overviewMode = true;
     overviewExiting = false;
-    overviewPointers.clear();
-    overviewGesture = null;
     startOverviewAnim(fitOverviewCamera(lv), 0.36, () => syncOverviewHud(lv));
     syncUI();
   }
 
-  function exitOverview(instant = false) {
+  function exitOverview(instant = false, follow = false) {
     if (!overviewMode && !overviewExiting) return;
-    overviewPointers.clear();
-    overviewGesture = null;
+    releaseOverviewPointers();
     peekOtherRoom = false;
     keyQHeld = false;
-    if (canvas) canvas.classList.remove("overview-dragging");
-    const target = { x: overviewSavedCamX, y: 0, zoom: 1 };
+    // Exit/M/Esc restores the pre-overview view. The walker button always
+    // leaves manual pan, even when the apprentice was off screen on entry.
+    if (follow) manualPanActive = false;
+    const x = follow ? computeCameraTarget(state, currentLevel(), overviewSavedCamX, true) : overviewSavedCamX;
+    const target = { x, y: 0, zoom: 1 };
     overviewExiting = true;
     startOverviewAnim(target, instant ? 0 : 0.30, () => {
       overviewMode = false;
       overviewExiting = false;
-      cameraX = overviewSavedCamX;
-      cameraTargetX = overviewSavedCamX;
+      cameraX = x;
+      cameraTargetX = x;
       cameraPan = null;
       syncUI();
     });
@@ -958,7 +985,7 @@
 
   function panCameraBy(dir) {
     const lv = currentLevel();
-    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || menuOpen) return;
+    if (!isWideLevel(lv) || coverOpen || bookOpen || guideOpen || menuOpen || state.won || overviewExiting) return;
     if (introAnim) {
       skipIntroAnim();
       return;
@@ -982,8 +1009,9 @@
   }
 
   function recenterCameraToApprentice() {
+    if (overviewExiting || gesture || state.lens.dragging || state.player.falling) return;
     if (overviewMode) {
-      exitOverview(false);
+      exitOverview(false, true);
       return;
     }
     manualPanActive = false;
@@ -992,6 +1020,46 @@
     cameraPan = { from: cameraX, duration: 0.28, time: 0 };
     paintTail = 12;
     syncUI();
+  }
+
+  // One screen pixel of drag moves the paper by one screen pixel. Re-anchor
+  // at each event, so reversing at an edge never has to repay an overshoot.
+  function dragPage(g, viewPt) {
+    const lv = currentLevel();
+    const limit = Optics.getWorldWidth(lv) - Optics.LOGIC_W;
+    const dx = (g.panLastX ?? g.start.x - g.camX) - viewPt.x;
+    g.panLastX = viewPt.x;
+    const x = Math.max(0, Math.min(limit, cameraX + dx));
+    if (x === cameraX && !g.panning) return;
+    if (!g.panning) {
+      g.panning = true;
+      g.resumeView = {target:cameraTargetX, pan:cameraPan, manual:manualPanActive};
+      canvas.style.cursor = "grabbing";
+      appShell.classList.add("panning-sheet");
+    }
+    cameraPan = null;
+    manualPanActive = true;
+    cameraTargetX = cameraX = x;
+    folio?.positionView(lv, x, state.player.x);
+    if (btnPanLeft && btnPanRight) {
+      btnPanLeft.hidden = x <= 2;
+      btnPanRight.hidden = x >= limit - 2;
+    }
+    paintTail = 2;
+  }
+
+  function cancelPageDrag() {
+    const g = gesture;
+    if (!g?.panning && !g?.panOnly) return false;
+    if (g.resumeView) {
+      cameraX = g.camX;
+      cameraTargetX = g.resumeView.target;
+      cameraPan = g.resumeView.pan;
+      manualPanActive = g.resumeView.manual;
+    }
+    releasePointer();
+    syncUI();
+    return true;
   }
 
   // Touch controls sit on the paper. Keep the edges usable as landing targets
@@ -1026,7 +1094,7 @@
     if (btnOverview) {
       const ovOn = !!(overviewMode && !overviewExiting);
       btnOverview.hidden = !wide;
-      btnOverview.disabled = !!state.player.falling || state.won;
+      btnOverview.disabled = !!state.player.falling || state.lens.dragging || overviewExiting || state.won;
       btnOverview.setAttribute("aria-pressed", String(ovOn));
       btnOverview.classList.toggle("active-on", ovOn);
       btnOverview.innerHTML = folio
@@ -1049,7 +1117,7 @@
         const roomSuffix =
           lv.backRoom ? (peekOtherRoom ? (state.room === 0 ? " · 后景" : " · 前景") : state.room === 0 ? " · 前景" : " · 后景") : "";
         if (overviewBadge) {
-          overviewBadge.textContent = `观察模式 · ${atFit ? "全图" : pct + "%"}${roomSuffix}`;
+          overviewBadge.textContent = `${atFit ? "点画面放大" : "拖动查看 · " + pct + "%"}${roomSuffix}`;
         }
         if (btnOverviewFit) btnOverviewFit.disabled = atFit;
         if (btnOverviewPeek) {
@@ -1102,8 +1170,8 @@
 
     if (btnRecenter) {
       const autoCam = wide ? computeCameraTarget(state, lv, cameraTargetX, true) : 0;
-      const offCenter = manualPanActive && Math.abs(cameraTargetX - autoCam) > 40;
-      btnRecenter.hidden = !offCenter || overviewMode || overviewExiting || !!introAnim || blockedByModal;
+      const offCenter = manualPanActive && Math.abs(cameraTargetX - autoCam) > 2;
+      btnRecenter.hidden = !showPan || !offCenter || overviewMode || overviewExiting;
     }
   }
 
@@ -1162,6 +1230,118 @@
       WorldState.getLensOptions(lv).length === 1;
   }
 
+  // A short click is still the native button action. Holding the rack button
+  // only compares the two sheets. Releasing it never commits this comparison.
+  function bindRackComparison(button) {
+    let press = null;
+    let swallowClick = false;
+    const holdMs = 340;
+    function eligible() {
+      return state && !button.disabled && !state.lens.inRack && !state.won &&
+        !gesture && !overviewMode && !overviewExiting && !introAnim && !peekOtherRoom &&
+        !state.player.falling && !coverOpen && !bookOpen && !menuOpen && !guideOpen;
+    }
+    function start(id) {
+      if (!eligible() || press) return;
+      const owner = state;
+      function compare() {
+        press.held = true;
+        if (owner !== state || !eligible()) return;
+        // A press begun during a walk must never turn into a tap on release.
+        // Wait until the soles and camera settle before taking the snapshot.
+        if (state.player.walking || cameraPan) {
+          press.timer = setTimeout(compare, 50);
+          return;
+        }
+        rackPreview = OpticalFeedback.previewRack(state, currentLevel());
+        if (!rackPreview) return;
+        press.shown = true;
+        button.classList.add("rack-compare");
+        button.classList.toggle("rack-blocked", !rackPreview.ok);
+        button.setAttribute("aria-pressed", "true");
+        paintTail = 2;
+      }
+      // Count from the press, even if a busy first frame delays painting.
+      const started = performance.now();
+      press = {id, timer:setTimeout(compare, holdMs)};
+      if (folio && !reduceMotion?.matches) {
+        const active = press;
+        button.classList.add("rack-press");
+        function progress() {
+          if (press !== active || active.shown) return;
+          const amount = Math.min(1, (performance.now() - started) / holdMs);
+          button.style.setProperty("--hold-progress", String(amount));
+          if (amount < 1) requestAnimationFrame(progress);
+        }
+        progress();
+      }
+    }
+    function finish(cancel) {
+      if (!press) return;
+      const {timer, id, shown, held} = press;
+      clearTimeout(timer);
+      press = null;
+      button.classList.remove("rack-press", "rack-compare", "rack-blocked");
+      button.style.removeProperty("--hold-progress");
+      if (id !== "space") swallowClick = !!(held || cancel);
+      if (shown) {
+        rackPreview = null;
+        button.removeAttribute("aria-pressed");
+        paintTail = 2;
+      }
+      if (!cancel && !held && id === "space") button.click();
+    }
+    const cancel = () => finish(true);
+    window.addEventListener("pointerdown", e => {
+      if (press && e.pointerId !== press.id) cancel();
+    }, true);
+    button.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      swallowClick = false;
+      start(e.pointerId);
+      if (press) try { button.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    button.addEventListener("pointerup", e => {
+      if (e.pointerId !== press?.id) return;
+      const r = button.getBoundingClientRect();
+      finish(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    });
+    for (const name of ["lostpointercapture","pointercancel"]) {
+      button.addEventListener(name, e => { if (e.pointerId === press?.id) cancel(); });
+    }
+    button.addEventListener("contextmenu", e => e.preventDefault());
+    button.addEventListener("click", e => {
+      if (swallowClick && e.detail !== 0) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        swallowClick = false;
+      }
+    }, true);
+    button.addEventListener("keydown", e => {
+      if (e.code !== "Space" || (!press && !eligible())) return;
+      e.preventDefault();
+      if (!e.repeat) start("space");
+    });
+    button.addEventListener("keyup", e => {
+      if (e.code === "Space" && press?.id === "space") {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    window.addEventListener("keydown", e => {
+      if (!press || e.code === "Space") return;
+      cancel();
+      if (e.code === "Escape") {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+    button.addEventListener("blur", cancel);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("resize", cancel);
+    document.addEventListener("visibilitychange", cancel);
+  }
+
   // The rack, lens buttons, rail sockets and handle share the same transaction.
   // A free lens stays in hand during a fall. A rail can only engage after a safe stow.
   function operateLens(target = null, requestedM) {
@@ -1172,6 +1352,7 @@
     const rail = target && target.kind === "rail";
     if (rail && state.lens.mountId === target.id && state.lens.m === m) return;
     const cancel = target && armedMountId === target.id && armedLensM === m;
+    const before = beforeLensChange(lv);
     armedMountId = null;
     armedLensM = null;
     const stowing = !state.lens.inRack;
@@ -1184,7 +1365,7 @@
         return;
       }
       if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("stow");
-      if (!rail || result.startedFall) playSfx("stow");
+      if ((!rail || result.startedFall) && !respondToLens(lv, before)) playSfx("stow");
     }
 
     if (requestedM !== undefined && Coach && !root.OA_EDITOR_PREVIEW && WorldState.getLensOptions(lv).length > 1) {
@@ -1196,7 +1377,7 @@
       const history = stowing && state.history.slice();
       const result = WorldState.mountLens(state, lv, target.id, undefined, undefined, m);
       if (result.ok && history) state.history = history;
-      playSfx(result.ok ? "mount" : "block");
+      if (!result.ok || !respondToLens(lv, before)) playSfx(result.ok ? "mount" : "block");
       if (!result.ok) recordFailureSpot(lv, state.player.x, state.player.y, "mount_blocked");
     } else if (target && !rail && !cancel) {
       armedMountId = target.id;
@@ -1240,16 +1421,6 @@
       btn.addEventListener("click", () => operateLens(m));
       rackSockets.appendChild(btn);
     }
-  }
-
-  function countClearDoorways(st, lv) {
-    if (!st || !lv || !lv.backRoom || !lv.passages?.length || !WorldState.inspectDoorway) return 0;
-    let n = 0;
-    for (const d of lv.passages) {
-      const dw = WorldState.inspectDoorway(st, lv, d.id);
-      if (dw && dw.bothSidesClear) n += 1;
-    }
-    return n;
   }
 
   function triggerPassagePeek(doorId, duration = 2.0) {
@@ -1507,9 +1678,9 @@
     if (!guideGrid || !Coach) return;
     const cards = [
       { id: "walk", title: "点击地面移动", desc: "点可达路面自动走过去；点下层台阶会自动落下。" },
-      { id: "drag", title: "拖动透镜", desc: "按住镜框、镜柄或镜内空白处拖动，改变镜里的路。" },
+      { id: "drag", title: "移镜与看远处", desc: "拖镜框或镜内移镜。宽关拖镜外画面，按住 Shift 或中键可随处平移。" },
       { id: "platform", title: "固定地面与石板", desc: "斜纹地面原地不动；带刻痕的石板会带着人走。" },
-      { id: "stow", title: "轻点镜柄收镜", desc: "轻点镜柄圆圈或按「回架」收镜；选镜后点画面放下。" },
+      { id: "stow", title: "轻点镜柄收镜", desc: "长按收镜按钮预览，松手还原。轻点镜柄收镜，选镜后点画面放下。" },
       { id: "switchLens", title: "凹凸镜与换镜", desc: "凸镜放大（×2），凹镜缩小（×½）；一次只能放一面。" },
       { id: "room", title: "前后景切换", desc: "走到层门前点门翻页；点「看后景」可随时对照。" }
     ];
@@ -1524,9 +1695,9 @@
         el.dataset.diagram = index;
         el.querySelector("strong").textContent = ["点地面走动","拖动透镜","认准载人板","收镜与放镜","切换透镜","看后景与过门"][index];
         el.querySelector(".guide-card-meta span").textContent = [
-          "点路面走过去，点下层台阶落下。", "拖镜框、镜内或小人都能移镜。",
-          "刻痕板能载人，斜纹地面固定。", "点镜柄圆环收镜，选镜后点画面放下。",
-          "凸镜放到两倍大，凹镜缩到一半。", "看后景可对照，到层门前点门通过。"
+          "点路面走过去，点下层台阶落下。", "拖镜框、镜内或小人移镜。宽关拖镜外画面，按住 Shift 或中键可随处平移。",
+          "刻痕板能载人，斜纹地面固定。", "轻点镜柄收镜。长按收镜按钮预览，松手还原。选镜后按住画面，松手放下。",
+          "凸镜放到两倍大，凹镜缩到一半。", "按住看另一面，松手返回。点层门走过去。"
         ][index];
       }
       return el;
@@ -1572,6 +1743,7 @@
       return;
     }
     const hideCoach =
+      peekOtherRoom ||
       (folio && pageTurnToast && !pageTurnToast.hidden) ||
       state.lens.dragging ||
       coverOpen ||
@@ -1611,7 +1783,7 @@
       }
       if (coachTitle) coachTitle.textContent = meta.title;
       if (coachBody) {
-        const tips = { stow:"轻点镜柄圆环，或按「收镜」放回镜架。", drag:"拖镜框、镜内或小人，都能移镜。" };
+        const tips = { stow:"轻点收镜，长按「收镜」预览，松手还原。", drag:"拖镜框、镜内或小人，都能移镜。" };
         coachBody.textContent = (folio && tips[step]) || meta.body;
       }
       if (btnCoachSkip) btnCoachSkip.textContent = meta.skipLabel || "知道了";
@@ -1771,7 +1943,7 @@
     keyQHeld = false;
     passagePeek = null;
     pendingDoorInspectId = null;
-    lastExactSnapCount = 0;
+    response = null;
     recentFailures = [];
     const prevChapter = state && levelsData.levels[activeLevelIdx] ? levelsData.levels[activeLevelIdx].chapter : "";
     activeLevelIdx = Math.max(0, Math.min(levelsData.levels.length - 1, idx));
@@ -1791,7 +1963,6 @@
     savedStep = state.history[state.history.length - 1] || null;
     savedPending = armedLensM;
     winReported = false;
-    lastClearDoorCount = countClearDoorways(state, lv);
     if (!isInitialBoot && !coverOpen) {
       if (lv.chapter && lv.chapter !== prevChapter) playSfx("flip");
       showPageTurnToast(lv);
@@ -1886,7 +2057,6 @@
       winReported = false;
       revealedAt = 0;
       finaleWaiting = false;
-      lastClearDoorCount = countClearDoorways(state, lv);
       finaleDismissed = false;
     }
 
@@ -2009,6 +2179,7 @@
       ? (state.lens.inRack ? "装回" : "收起") + (state.lens.m < 1 ? "凹镜 ×½" : "凸镜 ×2")
       : armedMountId ? "取消待放" : state.lens.inRack ? "镜已在架" : "回架收镜";
     btnRack.classList.toggle("rack-holding", state.lens.inRack);
+    btnRack.title = state.lens.inRack ? "" : "轻点收镜 · 长按预览，松手还原";
 
     const hasFreeMount = lv.mounts.some((m) => m.kind === "free");
     if (folio && singleRail) {
@@ -2187,26 +2358,28 @@
           activeUiTarget = nextGuide.uiTarget;
         }
         if (hintOpen) {
-          const depthLabels = ["观察", "思路", "操作"];
-          const layerSuffix = totalLayers > 1 ? ` (${clampedDepth}/${totalLayers} · ${depthLabels[clampedDepth - 1] || "提示"})` : "";
-          hintStageTag.textContent = (info.stage ? "提示 · " + info.stage : "下一步提示") + layerSuffix;
+          // Stage names often contain the answer ("放大矮门", "回头进门").
+          // Reveal them only when the reader explicitly requests the action.
+          const heading = clampedDepth === 1 ? "先观察" : "换个思路";
+          const stage = clampedDepth === totalLayers ? (info.stage || "下一步") : heading;
+          hintStageTag.textContent = totalLayers > 1 ? `${stage} · ${clampedDepth}/${totalLayers}` : stage;
           const body = layers[clampedDepth - 1] || info.text || "";
           const tag = "【" + info.stage + "】";
           hintCardBody.textContent = body.startsWith(tag) ? body.slice(tag.length) : body;
           // Keep the suggested destination uncovered on a landscape phone (predict target camera so panning doesn't stale-flip).
           const point = nextGuide && (nextGuide.spot || nextGuide.walkSpot);
-          const camRef = computeCameraTarget(state, lv, cameraTargetX);
+          const camRef = manualPanActive ? cameraTargetX : computeCameraTarget(state, lv, cameraTargetX);
           hintCard.classList.toggle("hint-left", !!(hintSpotOn && point && point.x - camRef > Optics.LOGIC_W / 2));
           if (hintCardFoot && btnHintSpot && btnHintMore) {
             const hasMore = clampedDepth < totalLayers;
             const showSpotBtn = !!nextGuide;
             btnHintMore.hidden = !hasMore;
             if (hasMore) {
-              btnHintMore.textContent = clampedDepth === 1 ? "看思路 (2/3)" : "看具体操作并标出 (3/3)";
+              btnHintMore.textContent = clampedDepth === 1 ? "看思路" : nextGuide ? "看操作并标出" : "看具体操作";
             }
             btnHintSpot.hidden = !showSpotBtn;
             btnHintSpot.setAttribute("aria-pressed", String(hintSpotOn));
-            btnHintSpot.textContent = hintSpotOn ? "隐藏画面指引" : "在画面标出位置";
+            btnHintSpot.textContent = hintSpotOn ? "隐藏指引" : "直接标位置";
             hintCardFoot.hidden = !hasMore && !showSpotBtn;
           }
         }
@@ -2271,6 +2444,12 @@
     return { x: sc.x + camX, y: sc.y };
   }
 
+  // A half-size goal can be only four CSS pixels wide in portrait. Only
+  // expand the tap test. Visibility, occlusion and the path still decide.
+  function goalTapPadding(isTouch) {
+    return isTouch ? Math.max(12, Math.min(30, 11 * Optics.LOGIC_W / canvas.clientWidth - 8)) : 6;
+  }
+
   // A tap is resolved only on release. The apprentice is also a grip for
   // the live lens, including where the head, scarf or feet cross its rim.
   function getLensGrabInfo(px, py, isTouch = false) {
@@ -2289,12 +2468,14 @@
     const onRim = Math.abs(dist - L.r) <= (isTouch ? 26 : 20);
     const inside = canMove && dist <= L.r;
     if (!onHandle && !onRim && !onPlayer && !inside) return { grab: false };
-    const onRoadInside = inside && !onPlayer && !onHandle && !onRim && (
+    // On a small display the road and rim often share a fingertip. Preserve
+    // the same tap slop on both sides of that seam, including the metal edge.
+    const onRoad = ((inside && !onRim) || (isTouch && onRim)) && !onPlayer && !onHandle && (
       lv.passages?.some(d => Math.abs(px - d.x) <= (isTouch ? 34 : 28) && py >= d.y - 68 && py <= d.y + 6) ||
-      WorldState.findVisibleGoalHit(state, lv, px, py, isTouch ? 12 : 6) ||
+      WorldState.findVisibleGoalHit(state, lv, px, py, goalTapPadding(isTouch)) ||
       state.navGraph.nodes.some(n => px >= n.sx1 - 14 && px <= n.sx2 + 14 && py >= n.y - 48 && py <= n.y + 26)
     );
-    return { grab: true, onHandle, onPlayer, onRoadInside };
+    return { grab: true, onHandle, onPlayer, onRoad };
   }
 
   function isCurrentRoomSurfaceNear(px, py) {
@@ -2330,6 +2511,12 @@
     return false;
   }
 
+  function setShiftPan(held) {
+    if (pointer.shift === held) return;
+    pointer.shift = held;
+    if (pointer.active && !gesture && state) updateCanvasCursor(pointer);
+  }
+
   function updateCanvasCursor(viewPt) {
     if (!canvas) return;
     if (overviewMode || overviewExiting || introAnim) {
@@ -2340,8 +2527,12 @@
       canvas.style.cursor = "default";
       return;
     }
-    if (gesture && gesture.dragging) {
+    if (gesture && (gesture.dragging || gesture.panning || gesture.panOnly)) {
       canvas.style.cursor = "grabbing";
+      return;
+    }
+    if (pointer.shift && !gesture && isWideLevel(currentLevel())) {
+      canvas.style.cursor = "ew-resize";
       return;
     }
     if (armedMountId && state.lens.inRack) {
@@ -2381,7 +2572,7 @@
       canvas.style.cursor = "grab";
       return;
     }
-    canvas.style.cursor = "default";
+    canvas.style.cursor = isWideLevel(lv) && insideCanvas(viewPt) ? "ew-resize" : "default";
   }
 
   function findSocketAtPointer(px, py, isTouch = false) {
@@ -2403,7 +2594,8 @@
   // Hover shows the outline. Holding a selected lens shows the actual image
   // and exact seams, without changing support, history, sound or win state.
   function previewPlacement(lv) {
-    if (overviewMode || overviewExiting || introAnim) return null;
+    if (overviewMode || overviewExiting || introAnim || peekOtherRoom) return null;
+    if (pointer.shift && !gesture && isWideLevel(lv)) return null;
     if (!armedMountId || !state.lens.inRack || state.player.falling || !insideCanvas(pointer)) return null;
     const holding = !!(gesture && gesture.armMount && !gesture.socket);
     if (!holding && (!pointer.active || gesture)) return null;
@@ -2432,9 +2624,13 @@
 
   function onPointerDown(e) {
     if (menuOpen || coverOpen || bookOpen || guideOpen) return;
-    if (introAnim) {
+    const fromIntro = !!introAnim;
+    if (fromIntro) {
+      if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
       skipIntroAnim();
-      return;
+      // The scale has changed under the pointer. This press can take over
+      // the camera, never grab a lens or issue a walk at the new scale.
+      if (e.pointerType !== "mouse") return;
     }
     if (overviewExiting) return;
     if (overviewMode) {
@@ -2463,11 +2659,19 @@
       canvas.classList.add("overview-dragging");
       return;
     }
-    if (gesture || !e.isPrimary || e.button !== 0 || state.won || state.player.falling) return;
-    if (peekOtherRoom && !keyQHeld) {
+    const mouseOnWidePage = e.pointerType === "mouse" && isWideLevel(currentLevel());
+    // Decide once on press: releasing Shift first must never place the lens.
+    const panOnly = mouseOnWidePage && (e.button === 1 || (e.button === 0 && (e.shiftKey || fromIntro)));
+    if (gesture || !e.isPrimary || (e.button !== 0 && !panOnly) || state.won || state.player.falling) return;
+    if (panOnly) e.preventDefault(); // Do not enter browser auto-scroll.
+    if (!panOnly && peekOtherRoom && !keyQHeld) {
       peekOtherRoom = false;
       syncUI();
+      // Closing a latched peek must not also walk or put the selected
+      // lens on a different sheet at the very same screen position.
+      return;
     }
+    if (!panOnly && peekOtherRoom && armedMountId) return;
     if (AudioFx && !root.OA_EDITOR_PREVIEW && typeof AudioFx.unlock === "function") {
       AudioFx.unlock();
     }
@@ -2475,18 +2679,26 @@
     const viewPt = toViewCoords(e);
     const pt = { x: viewPt.x + camX, y: viewPt.y };
     const isTouch = e.pointerType === "touch";
-    Object.assign(pointer, viewPt, { down: true, active: !isTouch });
+    Object.assign(pointer, viewPt, { down: true, active: !isTouch, shift: mouseOnWidePage && e.shiftKey });
     const socket = findSocketAtPointer(pt.x, pt.y, isTouch);
     const mount = socket && (state.lens.inRack || state.lens.mountId !== socket.id);
     // A socket can overlap the image. Keep its tap action but allow a
     // deliberate drag through it, without changing the active mounting.
-    const grabInfo = armedMountId ? { grab: false } : getLensGrabInfo(pt.x, pt.y, isTouch);
+    const grabInfo = armedMountId || panOnly ? { grab: false } : getLensGrabInfo(pt.x, pt.y, isTouch);
+    const canPan = panOnly || (mouseOnWidePage && !armedMountId && !grabInfo.grab);
     // CSS pixels, independent of zoom and canvas resolution. Allow a little
     // more finger jitter on the paths, where most taps are intended to walk.
-    const dragThreshold = grabInfo.onRoadInside ? (isTouch ? 7 : 4) : (isTouch ? 5 : 3);
+    const dragThreshold = isTouch
+      ? (!grabInfo.grab && !armedMountId ? 11 : grabInfo.onRoad ? 9 : 5)
+      : (canPan ? 5 : grabInfo.onRoad ? 4 : 3);
     gesture = {
       id: e.pointerId,
+      startedAt: performance.now(),
+      fromPeek: peekOtherRoom,
       camX,
+      canPan,
+      panOnly,
+      panning: false,
       start: pt,
       sx: e.clientX,
       sy: e.clientY,
@@ -2502,13 +2714,14 @@
       grab: grabInfo.grab,
       onHandle: !mount && grabInfo.onHandle,
       touch: isTouch,
-      armMount: armedMountId,
+      armMount: panOnly ? null : armedMountId,
       armLensM: armedLensM,
       threshold: dragThreshold,
       moved: false,
       dragging: false
     };
     try { canvas.setPointerCapture(e.pointerId); } catch (_err) { /* window also tracks this pointer */ }
+    if (panOnly) updateCanvasCursor(viewPt);
   }
 
   function applyDragTarget(tx, ty, viewPt, starting) {
@@ -2606,16 +2819,13 @@
         g.dirX = g.dirY = 0;
       }
     }
-    const exactNow = (state.feedback.snapPreview?.stars || []).filter((s) => s.exact).length;
-    const clearDoorsNow = countClearDoorways(state, lv);
-    if (!heldByMagnet && (exactNow > lastExactSnapCount || clearDoorsNow > lastClearDoorCount)) {
-      playSfx("snap");
+    if (g && lv.backRoom && OpticalFeedback) {
+      const open = OpticalFeedback.openDoors(state, lv);
+      const previous = g.liveDoors || g.before?.doors || [];
+      if (!heldByMagnet && open.some(d => !previous.includes(d))) playSfx("snap");
+      if (open.some(d => d.id === passagePeek?.doorId)) passagePeek = null;
+      g.liveDoors = open;
     }
-    if (clearDoorsNow > lastClearDoorCount) {
-      passagePeek = null;
-    }
-    lastExactSnapCount = exactNow;
-    lastClearDoorCount = clearDoorsNow;
     if (res.blocked) {
       playSfx("block");
     }
@@ -2685,19 +2895,23 @@
     const g = gesture;
     if (g && g.id !== e.pointerId) return;
     const viewPt = toViewCoords(e);
-    Object.assign(pointer, viewPt, { active: e.pointerType !== "touch" });
+    Object.assign(pointer, viewPt, { active: e.pointerType !== "touch", shift: e.pointerType === "mouse" && e.shiftKey });
     if (!g) {
       updateCanvasCursor(viewPt);
       return;
     }
-    if (state.player.falling) {
-      // Drop started -> terminate gesture so old finger movement never jumps lens after landing!
+    if (state.player.falling || state.won) {
+      // A walk completed or a drop began while the paper was being held.
       releasePointer();
       return;
     }
     const pt = { x: viewPt.x + g.camX, y: viewPt.y };
     if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.threshold) return;
     g.moved = true;
+    if (g.canPan) {
+      if (g.panning || Math.abs(e.clientX - g.sx) >= g.threshold) dragPage(g, viewPt);
+      return;
+    }
     if (!g.grab) return;
     const lv = currentLevel();
     const starting = !g.dragging;
@@ -2709,6 +2923,7 @@
         return;
       }
       g.dragging = true;
+      g.before = beforeLensChange(lv);
       if (Coach && !root.OA_EDITOR_PREVIEW) {
         Coach.markDone("drag");
         if (state.lens && state.lens.m < 1) Coach.markDone("concave");
@@ -2727,14 +2942,23 @@
 
   function releasePointer() {
     const g = gesture;
+    folio?.hideDetail();
     gesture = null;
     pendingDrag = null;
     pointer.down = false;
     if (g && g.touch) pointer.active = false;
+    if (g?.panning || g?.panOnly) {
+      appShell.classList.remove("panning-sheet");
+      updateCanvasCursor(pointer);
+    }
     if (g && canvas.hasPointerCapture(g.id)) canvas.releasePointerCapture(g.id);
   }
 
   function finishInterruptedDrag(e) {
+    if (overviewPointers.size && (e?.pointerId == null || overviewPointers.has(e.pointerId))) {
+      releaseOverviewPointers();
+      return true;
+    }
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
     flushPendingDrag();
     if (gesture && gesture.dragging && state.lens.dragging && !state.player.falling) {
@@ -2752,12 +2976,7 @@
 
   function cancelGesture(e) {
     if (overviewMode && e && e.pointerId !== undefined && overviewPointers.has(e.pointerId)) {
-      overviewPointers.delete(e.pointerId);
-      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-      if (overviewPointers.size === 0) {
-        overviewGesture = null;
-        canvas.classList.remove("overview-dragging");
-      }
+      releaseOverviewPointers();
       return true;
     }
     if (!gesture || (e && e.pointerId !== undefined && e.pointerId !== gesture.id)) return false;
@@ -2766,6 +2985,22 @@
     releasePointer();
     syncUI();
     return true;
+  }
+
+  function walkTo(lv, x, y, failureKind = "walk_blocked", passageId = null) {
+    const result = WorldState.clickSurface(state, lv, x, y);
+    if (!result?.ok) return;
+    pendingDoorInspectId = result.reachable ? passageId : null;
+    // Reaching the first obstruction still teaches walking. Do not send a
+    // player who just reached the low gate back through the tap tutorial.
+    if (state.player.walking || result.reachable) {
+      manualPanActive = false;
+      if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("walk");
+    }
+    if (result.reachable === false) {
+      playSfx("block");
+      recordFailureSpot(lv, x, y, failureKind);
+    }
   }
 
   function onPointerUp(e) {
@@ -2821,6 +3056,14 @@
       return;
     }
     releasePointer();
+    if (g.panning || g.panOnly || state.won) {
+      if (g.panning && !state.player.walking &&
+          Math.abs(cameraX - computeCameraTarget(state, currentLevel(), cameraX, true)) <= 2) {
+        manualPanActive = false;
+      }
+      syncUI();
+      return;
+    }
     if (state.player.falling) {
       syncUI();
       return;
@@ -2829,7 +3072,8 @@
     if (g.dragging) {
       const snapOpts = getClientSnapOpts(g.touch, { dx: g.dirX, dy: g.dirY }, state.feedback.snapPreview);
       const endRes = WorldState.endLensDrag(state, lv, snapOpts);
-      if (endRes.snapped) playSfx("snap");
+      const joined = endRes.ok && !endRes.terminatedEarly && respondToLens(lv, g.before, g.liveDoors);
+      if (!joined && endRes.snapped) playSfx("snap");
       if (state.feedback.conflict && !endRes.snapped) {
         const rp = state.feedback.conflict.rimPoint || state.player;
         recordFailureSpot(lv, rp.x, rp.y, state.feedback.conflict.kind || "drag_blocked");
@@ -2846,7 +3090,9 @@
           maxDx,
           allowSafeNudge: true
         });
+        const before = beforeLensChange(lv);
         const res = WorldState.mountLens(state, lv, g.armMount, aligned.x, aligned.y, targetM);
+        const joined = res.ok && respondToLens(lv, before);
         if (res.ok && aligned.aligned) {
           state.feedback.snapPulse = {
             x: state.lens.x,
@@ -2860,22 +3106,15 @@
             goalLandings: state.feedback.snapPreview?.goalLandings || [],
             clearPassages: state.feedback.snapPreview?.clearPassages || []
           };
-          playSfx("snap");
         }
         if (res.ok || res.autoRestored) {
           armedMountId = null;
           armedLensM = null;
         }
-        const clearDoorsNow = countClearDoorways(state, lv);
-        if (res.ok && clearDoorsNow > lastClearDoorCount) {
-          passagePeek = null;
-          playSfx("snap");
-        }
-        lastClearDoorCount = clearDoorsNow;
-        playSfx(res.ok ? "mount" : "block");
+        if (!joined) playSfx(!res.ok ? "block" : aligned.aligned ? "snap" : "mount");
         if (!res.ok) recordFailureSpot(lv, x, y, "mount_blocked");
       }
-    } else if (!g.moved) {
+    } else if (!g.moved && !g.fromPeek && !peekOtherRoom) {
       const { x, y } = g.start;
       const door =
         lv.backRoom &&
@@ -2892,7 +3131,6 @@
             peekOtherRoom = false;
             passagePeek = null;
             roomFlipFlash = 1;
-            lastClearDoorCount = countClearDoorways(state, lv);
             playSfx("flip");
           } else {
             triggerPassagePeek(door.id, 2.1);
@@ -2900,38 +3138,19 @@
             recordFailureSpot(lv, door.x, door.y, "door_blocked");
           }
         } else {
-          const res = WorldState.clickSurface(state, lv, door.x, door.y);
-          if (res && res.reachable !== false) {
-            pendingDoorInspectId = door.id;
-          } else if (res && res.reachable === false) {
-            playSfx("block");
-            recordFailureSpot(lv, door.x, door.y, "walk_blocked");
-          }
+          walkTo(lv, door.x, door.y, "walk_blocked", door.id);
         }
       } else if (g.socket) {
         operateLens(g.socket);
       } else {
-        const goalHit = WorldState.findVisibleGoalHit(state, lv, x, y, e.pointerType === "touch" ? 12 : 6);
+        const goalHit = WorldState.findVisibleGoalHit(state, lv, x, y, goalTapPadding(g.touch));
         if (goalHit) {
-          const res = WorldState.clickSurface(state, lv, goalHit.x, goalHit.y);
-          if (res && res.reachable !== false) {
-            manualPanActive = false;
-            if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("walk");
-          }
-          if (res && res.reachable === false) {
-            playSfx("block");
-            recordFailureSpot(lv, goalHit.x, goalHit.y, "goal_blocked");
-          }
+          // Both stars answer a curious tap, even before there is a way in.
+          const pair = !root.OA_EDITOR_PREVIEW && OpticalFeedback?.doorPair(state, lv);
+          if (pair) response = { joins:[], pair:goalHit.layer === "live" ? pair.reverse() : pair, age:0, duration:1.26 };
+          walkTo(lv, goalHit.x, goalHit.y, "goal_blocked");
         } else if (isCurrentRoomSurfaceNear(x, y)) {
-          const res = WorldState.clickSurface(state, lv, x, y);
-          if (res && res.reachable !== false) {
-            manualPanActive = false;
-            if (Coach && !root.OA_EDITOR_PREVIEW) Coach.markDone("walk");
-          }
-          if (res && res.reachable === false) {
-            playSfx("block");
-            recordFailureSpot(lv, x, y, "walk_blocked");
-          }
+          walkTo(lv, x, y);
         } else if (isUnwalkableStructureAt(x, y, lv)) {
           playSfx("block");
           state.feedback.clickRipple = { x, y, reachable: false, age: 0 };
@@ -2954,7 +3173,6 @@
       peekOtherRoom = false;
       passagePeek = null;
       roomFlipFlash = 1;
-      lastClearDoorCount = countClearDoorways(state, lv);
       playSfx("flip");
     } else if (res && !res.ok) {
       if (preCheck && preCheck.door) triggerPassagePeek(preCheck.door.id, 2.1);
@@ -2965,7 +3183,8 @@
   }
 
   function undoOrCancel() {
-    if (overviewMode || overviewExiting || introAnim) return;
+    if (overviewMode || overviewExiting || introAnim || cancelPageDrag()) return;
+    response = null;
     manualPanActive = false;
     armedMountId = null;
     armedLensM = null;
@@ -2996,6 +3215,7 @@
   }
 
   function reset() {
+    response = null;
     if (overviewMode || overviewExiting) exitOverview(true);
     introAnim = null;
     manualPanActive = false;
@@ -3261,6 +3481,7 @@
       if (free) operateLens(free);
     });
 
+    if (OpticalFeedback?.previewRack && !root.OA_EDITOR_PREVIEW) bindRackComparison(btnRack);
     btnRack.addEventListener("click", () => {
       const lv = currentLevel();
       operateLens(state.lens.inRack && isSingleRail(lv) ? lv.mounts[0] : null);
@@ -3289,7 +3510,7 @@
         syncUI();
       });
     }
-    if (btnOverviewExit) btnOverviewExit.addEventListener("click", () => exitOverview(false));
+    if (btnOverviewExit) btnOverviewExit.addEventListener("click", recenterCameraToApprentice);
     if (btnMusic && AudioFx && typeof AudioFx.toggleMusic === "function") {
       btnMusic.addEventListener("click", () => {
         AudioFx.toggleMusic();
@@ -3398,7 +3619,7 @@
         if (hintSpotOn && hintOpen && focusPt && hintCard && canvas && window.innerHeight <= 460) {
           const cardRect = hintCard.getBoundingClientRect();
           const cRect = canvas.getBoundingClientRect();
-          const camRef = computeCameraTarget(state, currentLevel(), cameraTargetX);
+          const camRef = manualPanActive ? cameraTargetX : computeCameraTarget(state, currentLevel(), cameraTargetX);
           const sx = cRect.left + ((focusPt.x - camRef) / Optics.LOGIC_W) * cRect.width;
           const sy = cRect.top + (focusPt.y / Optics.LOGIC_H) * cRect.height;
           const overlapsCard =
@@ -3643,15 +3864,27 @@
       { passive: false }
     );
     canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("auxclick", e => {
+      if (e.button === 1 && isWideLevel(currentLevel())) e.preventDefault();
+    });
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", cancelGesture);
     canvas.addEventListener("lostpointercapture", finishInterruptedDrag);
-    window.addEventListener("blur", finishInterruptedDrag);
+    window.addEventListener("blur", () => {
+      setShiftPan(false);
+      finishInterruptedDrag();
+      if (keyQHeld || peekPressAt < 0) {
+        keyQHeld = false;
+        peekOtherRoom = false;
+        peekPressAt = 0;
+        syncUI();
+      }
+    });
     // A rotation changes the client-to-canvas mapping. Finish the current
     // stroke before interpreting any pointers in the new orientation.
     window.addEventListener("resize", () => {
-      if (gesture) finishInterruptedDrag();
+      if (gesture || overviewPointers.size) finishInterruptedDrag();
       bookSwipe = null;
     });
     document.addEventListener("visibilitychange", () => {
@@ -3659,6 +3892,7 @@
         AudioFx.setMusicHidden(document.hidden);
       }
       if (document.hidden) {
+        setShiftPan(false);
         finishInterruptedDrag();
         if (!unopened) savePlaytestStats();
       }
@@ -3666,6 +3900,10 @@
 
     window.addEventListener("keydown", (e) => {
       if (viewer.open || authorLetter?.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Shift") {
+        setShiftPan(true);
+        return;
+      }
       if (guideOpen) {
         if (e.code === "Escape") {
           e.preventDefault();
@@ -3728,6 +3966,10 @@
         return;
       }
       if (e.code === "Escape") {
+        if (cancelPageDrag()) {
+          e.preventDefault();
+          return;
+        }
         if (overviewMode) {
           e.preventDefault();
           exitOverview(false);
@@ -3768,7 +4010,7 @@
       } else if (e.code === "KeyZ") {
         undoOrCancel();
       } else if (e.code === "KeyR") {
-        reset();
+        if (!overviewMode && !overviewExiting) reset();
       } else if (e.code === "KeyG") {
         debugOn = !debugOn;
         syncUI();
@@ -3777,6 +4019,7 @@
       }
     });
     window.addEventListener("keyup", (e) => {
+      if (e.key === "Shift") setShiftPan(e.shiftKey);
       if (e.code === "KeyQ" && keyQHeld) {
         keyQHeld = false;
         if (peekOtherRoom) {
@@ -3827,6 +4070,10 @@
       acc += dt;
       while (acc >= STEP) {
         const curLv = currentLevel();
+        if (rackPreview) {
+          acc -= STEP;
+          continue;
+        }
         if (introAnim) {
           introAnim.time += STEP;
           if (introAnim.phase === "hold" && introAnim.time >= introAnim.holdDur) {
@@ -3877,6 +4124,13 @@
           }
         }
         WorldState.step(state, curLv, STEP);
+        if (response) {
+          response.age += STEP;
+          if (response.age >= response.duration || state.won || roomFlipFlash > 0) {
+            response = null;
+            paintTail = Math.max(paintTail, 1);
+          }
+        }
         updateCamera(STEP);
         if (state.player.walking && !state.player.falling) {
           walkSoundAcc += STEP;
@@ -3889,6 +4143,12 @@
         }
         if (wasFalling && !state.player.falling) {
           playSfx("land");
+          // Show where the real step caught a rider after a swap in midair.
+          const previous = state.history[state.history.length - 1];
+          if (!root.OA_EDITOR_PREVIEW && state.lens.inRack && previous?.player.support?.carriedByLive) {
+            const contact = OpticalFeedback?.footContact(state);
+            if (contact) response = {joins:[contact], age:0, duration:.78};
+          }
         }
         if (roomFlipFlash > 0) {
           roomFlipFlash = Math.max(0, roomFlipFlash - STEP / 0.2);
@@ -3908,7 +4168,6 @@
               peekOtherRoom = false;
               passagePeek = null;
               roomFlipFlash = 1;
-              lastClearDoorCount = countClearDoorways(state, curLv);
               playSfx("flip");
               syncUI();
             }
@@ -3917,7 +4176,6 @@
           }
         }
         if (wasWalking !== state.player.walking || wasFalling !== state.player.falling || state.won !== wasWon) {
-          lastClearDoorCount = countClearDoorways(state, curLv);
           syncUI();
         }
         acc -= STEP;
@@ -3927,12 +4185,15 @@
       const armPreview = previewPlacement(curLv);
       // Keep simulation time and input live, but let still paper stay still.
       // The short tail finishes the apprentice's step and clears expired cues.
-      if (debugOn || activeCoachStep || overviewMode || overviewExiting || !!introAnim ||
-          state.player.walking || state.player.falling || state.lens.dragging ||
+      const moving = state.player.walking || state.player.falling || state.lens.dragging ||
+          (!state.won && !peekOtherRoom && !rackPreview && Renderer.poseSettling(state)) ||
           state.player.landedTimer > 0 || state.feedback.clickRipple || state.feedback.dropCue ||
-          state.feedback.repeatCue || state.feedback.snapPulse ||
+          (response && !reduceMotion?.matches) || state.feedback.repeatCue || state.feedback.snapPulse ||
           roomFlipFlash > 0 || (passagePeek && passagePeek.timer > 0) ||
-          cameraX !== cameraTargetX || armPreview !== lastPreview) paintTail = 12;
+          cameraX !== cameraTargetX || armPreview !== lastPreview;
+      // A paused walk under the overview, a static coaching card or a still
+      // locator should never force full-rate repaints on high-refresh screens.
+      if (debugOn || overviewAnim || introAnim || (!overviewMode && moving)) paintTail = 12;
       lastPreview = armPreview;
       const inArt = !penOnly && Plates?.available(curLv);
       const sinceClear = state.won ? now - revealedAt : 0;
@@ -3944,8 +4205,9 @@
       }
       // Let motes and spindles move at a quiet pace. Direct manipulation retains
       // the normal input cadence. Reduced motion needs no idle animation.
-      if (inArt && !reduceMotion?.matches && !menuOpen && !guideOpen &&
-          (state.won || !state.lens.inRack) && now - lastArtTick >= (state.won && sinceClear <= printEnd + 48 ? 30 : 47)) {
+      const idleArt = inArt && (state.won || !state.lens.inRack);
+      if ((activeCoachStep || overviewMode || idleArt) && !reduceMotion?.matches && !menuOpen && !guideOpen &&
+          now - lastArtTick >= (state.won && sinceClear <= printEnd + 48 ? 30 : 47)) {
         paintTail = Math.max(paintTail, 1);
       }
       if (paintTail <= 0) {
@@ -3973,6 +4235,15 @@
         renderCamX = overviewCam.x;
         renderCamY = overviewCam.y;
         renderZoom = overviewCam.zoom;
+      } else if (rackPreview) {
+        // A reader may have panned to the far end. Show an off-screen
+        // comparison without moving their actual camera or changing follow.
+        const {origin, lens} = rackPreview;
+        const w = Optics.LOGIC_W;
+        if ((origin.x < cameraX || origin.x > cameraX+w) &&
+            (lens.x+lens.r < cameraX || lens.x-lens.r > cameraX+w)) {
+          renderCamX = Math.max(0, Math.min(Optics.getWorldWidth(curLv)-w, lens.x-w/2));
+        }
       }
       lastArtTick = now;
       const finish = inArt && state.won && !root.OA_EDITOR_PREVIEW;
@@ -3991,9 +4262,12 @@
         renderCamX = shortPage ? (w - Optics.LOGIC_W/renderZoom)*.5 : renderCamX*(1-u);
         renderCamY = (1 - 1/renderZoom)*Optics.LOGIC_H*topShare;
       }
-      Renderer.render(ctx, state, curLv, {
+      Renderer.render(ctx, rackPreview?.sheet || state, curLv, {
         wire: !inArt,
         artTime: reduceMotion?.matches ? 0 : now / 1000,
+        reducedMotion: !!reduceMotion?.matches,
+        response: !rackPreview && !peekOtherRoom && !armPreview && !state.won ? response : null,
+        rackPreview,
         reveal,
         debug: debugOn,
         pointer,
@@ -4003,20 +4277,27 @@
         cameraZoom: renderZoom,
         overview: !!(overviewMode && !overviewExiting),
         introOverview: !!introAnim,
-        overviewPulse: now * 0.001,
+        overviewPulse: reduceMotion?.matches ? 0 : now * 0.001,
         cameraPanning: !!(cameraPan || Math.abs(cameraX - cameraTargetX) > 2),
         armed: !!(armedMountId && state.lens.inRack),
         armPreview,
-        hintSpot: activeHintSpot,
+        hintSpot: rackPreview ? null : activeHintSpot,
         roomFlipFlash,
         peekOtherRoom,
         passagePeek,
         playtestStat: debugOn && !root.OA_EDITOR_PREVIEW ? getLevelStat(curLv) : null,
         editorPreview: !!root.OA_EDITOR_PREVIEW
       });
-      if (Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !reduceMotion?.matches && !root.OA_EDITOR_PREVIEW) {
+      if (folio && gesture?.touch) {
+        if (gesture.dragging) folio.showDetail(canvas, state.lens, cameraX, state.player);
+        else if (!armPreview?.holding) folio.hideDetail();
+        else if (gesture.moved || now - gesture.startedAt >= 150) {
+          folio.showDetail(canvas, { ...armPreview, r:state.lens.r }, cameraX, state.player);
+        } else paintTail = Math.max(paintTail, 1); // No flash on a quick tap.
+      }
+      if (!rackPreview && Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !reduceMotion?.matches && !root.OA_EDITOR_PREVIEW) {
         Coach.drawWorldCue(ctx, activeCoachStep, state, curLv, cameraX, now * 0.001);
-      } else if (Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !root.OA_EDITOR_PREVIEW) {
+      } else if (!rackPreview && Coach && activeCoachStep && !overviewMode && !overviewExiting && !introAnim && !root.OA_EDITOR_PREVIEW) {
         Coach.drawWorldCue(ctx, activeCoachStep, state, curLv, cameraX, 0);
       }
       requestAnimationFrame(frame);

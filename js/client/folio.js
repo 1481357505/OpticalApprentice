@@ -250,6 +250,15 @@
     }).catch(() => { /* keep the live, already colourised canvas */ });
   }
 
+  function positionView(lv, x, playerX) {
+    if (!(lv.worldWidth > 1280)) return;
+    const f = 1280/lv.worldWidth;
+    const rail = shell.querySelector(".view-range");
+    rail.style.setProperty("--width",100*f + "%");
+    rail.style.setProperty("--left",Math.max(0,Math.min(1-f,x/lv.worldWidth))*100+"%");
+    rail.style.setProperty("--walker",Math.max(0,Math.min(1,playerX/lv.worldWidth))*100+"%");
+  }
+
   function hud(lv, state, options) {
     if (lv !== level) {
       level = lv;
@@ -276,13 +285,44 @@
     const locked = !$("levelMenu").hidden || ending;
     document.querySelector(".brand").inert = locked;
     $("sideRack").inert = locked || state.won;
-    if (lv.worldWidth > 1280) {
-      const f = 1280/lv.worldWidth;
-      const rail = shell.querySelector(".view-range");
-      rail.style.setProperty("--width",100*f + "%");
-      rail.style.setProperty("--left",Math.max(0,Math.min(1-f,options.camera/lv.worldWidth))*100+"%");
-    }
+    positionView(lv, options.camera, state.player.x);
     renderWin(lv,state.room,options.print);
+  }
+
+  // A proof of the same frame above the thumb. Cropping the existing canvas
+  // keeps the rim, soles, and the held-lens preview identical to the playfield.
+  const narrowPage = matchMedia("(max-aspect-ratio:2/3) and (max-width:640px)");
+  let proof, proofCtx;
+  function showDetail(canvas, lens, cameraX, player) {
+    if (!narrowPage.matches) return;
+    if (!proof) {
+      proof = node("canvas", "lens-detail");
+      proof.setAttribute("aria-hidden", "true");
+      proof.hidden = true;
+      proof.width = canvas.width / 2;
+      proofCtx = proof.getContext("2d", {alpha:false});
+      shell.append(proof);
+    }
+    if (proof.hidden) {
+      proof.hidden = false;
+      shell.classList.add("inspecting-lens");
+      const box = proof.getBoundingClientRect();
+      proof.height = Math.min(canvas.height, Math.round(proof.width * box.height / box.width));
+    }
+    const w = proof.width, h = proof.height;
+    let top = lens.y - h / 2;
+    // Keep the rider's shoes in shot even when gripping the upper rim.
+    const distance = Math.hypot(player.x - lens.x, player.y - lens.y);
+    const weight = Math.min(1, Math.max(0, (lens.r + 80 - distance) / 64));
+    top += weight * (Math.max(player.y + 36 - h, Math.min(top, player.y - 72)) - top);
+    const x = Math.max(0, Math.min(canvas.width - w, Math.round(lens.x - cameraX - w / 2)));
+    const y = Math.max(0, Math.min(canvas.height - h, Math.round(top)));
+    proofCtx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+  }
+  function hideDetail() {
+    if (!proof || proof.hidden) return;
+    proof.hidden = true;
+    shell.classList.remove("inspecting-lens");
   }
 
   const diary = {
@@ -316,5 +356,5 @@
       $("btnJournalCorner").setAttribute("aria-label", "切换结局记录，当前为"+$("btnJournalCorner").textContent);
     }
   }
-  root.OA.Folio = {mount,cover,decorateMenu,hud,journal};
+  root.OA.Folio = {mount,cover,decorateMenu,hud,positionView,journal,showDetail,hideDetail};
 })(window);

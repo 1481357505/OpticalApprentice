@@ -94,7 +94,7 @@ let game = inlineAsset(template, /<link id="classicStyle"[^>]+>/,
   '<style id="classicStyle">\n' + read("css/style.css") + '\n</style>', "css/style.css");
 game = inlineAsset(game, /<link id="folioStyle"[^>]+>/,
   '<style id="folioStyle" media="not all">\n' + uiCSS + '\n</style>', "css/folio.css");
-for (const file of [...core, "js/client/plates.js", "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/coach.js", "js/client/folio.js", "js/client/main.js"]) {
+for (const file of [...core, "js/client/optical-feedback.js", "js/client/plates.js", "js/client/renderer.js", "js/client/hints.js", "js/client/audio.js", "js/client/bookmarks.js", "js/client/journal.js", "js/client/coach.js", "js/client/folio.js", "js/client/main.js"]) {
   const setup = file === core[0]
     ? "<script>window.OA_INLINE_LEVELS = " + slot + ";</script>\n<script>" + audioSlot + "</script>\n"
     : "";

@@ -140,7 +140,7 @@
   function pickActiveStep(state, lv, opts) {
     if (!state || !lv) return null;
     if (opts && (opts.disabled || opts.hidden || opts.armed)) return null;
-    if (state.won || state.player.falling) return null;
+    if (state.won || state.player.walking || state.player.falling) return null;
 
     const done = loadDone();
     const lens = state.lens || { inRack: true, m: 2 };
@@ -160,17 +160,15 @@
     if (!done.walk) return "walk";
     if (!done.drag && !lens.inRack) return "drag";
 
-    // 3. Stowing lens via handle tap once basics are learned and stowing becomes useful.
-    if (!done.stow && !lens.inRack && canRack) {
-      if (hasMultiMount || hasFree || hasPlat || (state.history && state.history.length >= 2)) {
-        return "stow";
-      }
-    }
-
-    // 4. Gently introduce independent platforms if present on the current level.
+    // Teach the moving support before asking the player to take it away.
     if (hasPlat && !done.platform && done.walk && done.drag) {
       return "platform";
     }
+
+    // A single rail needs no stow lesson. Never suggest removing the floor
+    // under a rider, or interrupt the opening of a new page with a rack cue.
+    if (!done.stow && !lens.inRack && canRack && (hasMultiMount || hasFree) &&
+        !isStandingOnPlatform(state) && state.history?.length) return "stow";
 
     return null;
   }

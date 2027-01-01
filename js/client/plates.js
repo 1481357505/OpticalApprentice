@@ -572,7 +572,7 @@
     bead(c, d, 0, 8.2, brass);
     c.restore();
   }
-  function apprentice(c,lean,dy,face,fall,walk,t) {
+  function apprentice(c,lean,dy,face,fall,walk,t,vx=0,vy=0) {
     c.save();
     c.translate(lean*.8,dy);c.scale(face<0?-1:1,1);
     // A dark cloak, a single eye, a narrow trailing ribbon. The foot points
@@ -586,10 +586,11 @@
     c.beginPath();c.moveTo(-4.2,-31.5);c.lineTo(4.5,-31.5);
     c.lineTo(d,-14);c.quadraticCurveTo(1,-12,-d,-14);c.closePath();c.fill();c.stroke();
     rule(c,3.2,-28,4.9,-16,"#ecd8a457",.8);
-    const flow=fall?-11:Math.sin(t*3)*1.7+4-3*walk;
+    const flow=fall?-11:Math.sin(t*3)*1.7+4-3*walk-4*Math.abs(vx)-5*vy;
+    const tail=face*vx*7;
     c.beginPath(); c.moveTo(4,-32);
-    c.bezierCurveTo(-9,-29,-15,-32+flow*2,-33,-30+flow);
-    c.lineTo(-28,-28+flow);c.lineTo(-32,-25+flow);
+    c.bezierCurveTo(-9,-29,-15-tail*.55,-32+flow*2,-33-tail,-30+flow);
+    c.lineTo(-28-tail,-28+flow);c.lineTo(-32-tail,-25+flow);
     c.bezierCurveTo(-16,-26+flow*1.6,-9,-25,4,-28); c.closePath();
     c.fillStyle=grad(c,-30,-28,0,-28,["#ce7520","#ffb820","#ec8716","#e4a023"]);
     c.fill(); c.strokeStyle="#92430c";c.lineWidth=.72;c.stroke();

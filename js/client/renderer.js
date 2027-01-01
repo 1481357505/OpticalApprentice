@@ -16,6 +16,13 @@
 
   const visStateMap = new WeakMap();
 
+  // Finish the pose even on displays where twelve frames last less than
+  // the rider's settling time, including the unanimated wireframe view.
+  function poseSettling(state) {
+    const v = visStateMap.get(state);
+    return !!v && (v.walkBlend > 0 || v.stopSettle > 0 || Math.abs(v.vx) > .02 || Math.abs(v.vy) > .02);
+  }
+
   function getVisState(state) {
     let v = visStateMap.get(state);
     if (!v) {
@@ -722,9 +729,10 @@
     if (!level.backRoom || !level.passages?.length) return;
     const blueprint = isBlueprintStyle(level);
     const WS = root.OA.WorldState;
-    for (const door of level.passages) {
+    const frames = root.OA.OpticalFeedback?.doorways(state, level);
+    for (const [i,door] of level.passages.entries()) {
       const check = WS.inspectPassage(state, level, door.id);
-      const dw = WS.inspectDoorway ? WS.inspectDoorway(state, level, door.id) : null;
+      const dw = frames?.[i] || WS.inspectDoorway(state, level, door.id);
       const isReady = check.status === "ready";
       const isBlocked = check.status === "at_door_blocked";
       const alignedFromAfar = !!(dw && dw.bothSidesClear && !isReady);
@@ -1332,13 +1340,31 @@
   /**
    * Drawn AFTER lens frame, handle and rails so nothing ever occludes the foot-to-ground contact!
    */
-  function drawApprentice(ctx, state, level, etched, seconds) {
+  function drawApprentice(ctx, state, level, etched, seconds, still) {
     const p = state.player;
     const blueprint = isBlueprintStyle(level);
     const vis = getVisState(state);
     const isHorizWalk = p.walking && !p.falling;
-    const dtTicks = Math.max(0, Math.min(4, (state.tick || 0) - vis.lastTick)) || 1;
+    const dtTicks = Math.max(0, Math.min(4, (state.tick || 0) - vis.lastTick));
     vis.lastTick = state.tick || 0;
+
+    // The soles belong to the board. Only the coat and upper body lag behind
+    // its actual displacement, including the reversal through a convex lens.
+    const carrier = !still && !p.walking && !p.falling && p.support?.carriedByLive
+      ? p.support.sourceId : null;
+    if (carrier != null && vis.actor === p && vis.carrier === carrier) {
+      const decay = Math.pow(.82, dtTicks);
+      const impulse = state.lens.dragging ? 1 / 28 : 0;
+      const trail = (v, delta) => Math.max(-1, Math.min(1, v*decay + delta*impulse));
+      vis.vx = trail(vis.vx, p.x - vis.x);
+      vis.vy = trail(vis.vy, p.y - vis.y);
+    } else {
+      vis.vx = vis.vy = 0;
+    }
+    vis.actor = p;
+    vis.carrier = carrier;
+    vis.x = p.x;
+    vis.y = p.y;
 
     if (isHorizWalk) {
       vis.walkBlend = Math.min(1, vis.walkBlend + 0.18 * dtTicks);
@@ -1399,8 +1425,8 @@
     }
 
     const walkBob = Math.abs(Math.sin(state.tick * 0.28)) * 2.4 * vis.walkBlend;
-    const bodyDrop = crouch - walkBob;
-    const leanX = p.facing * (1.15 * vis.walkBlend + 0.55 * Math.sin(vis.stopSettle * Math.PI));
+    const bodyDrop = crouch - walkBob - 1.6*vis.vy + .9*Math.abs(vis.vx);
+    const leanX = p.facing * (1.15 * vis.walkBlend + 0.55 * Math.sin(vis.stopSettle * Math.PI)) - 4.5*vis.vx;
 
     // Subtle vertical descent hairlines while falling
     if (p.falling) {
@@ -1446,7 +1472,7 @@
     ctx.stroke();
 
     if (etched) {
-      root.OA.Plates.apprentice(ctx, leanX, bodyDrop, p.facing, p.falling, vis.walkBlend, seconds);
+      root.OA.Plates.apprentice(ctx, leanX, bodyDrop, p.facing, p.falling, vis.walkBlend, seconds, vis.vx, vis.vy);
       ctx.restore();
       return;
     }
@@ -1531,6 +1557,39 @@
     }
 
     ctx.restore();
+  }
+
+  // The fading circle and hollow figure mark the current pose. The solid
+  // apprentice is where the same stow action would actually finish.
+  function drawRackComparison(c, preview) {
+    if (!preview?.ok) return;
+    const {lens, origin, sheet, drop} = preview;
+    const p = sheet.player;
+    c.save();
+    c.strokeStyle = "rgba(106,74,30,.52)";
+    c.lineWidth = 2;
+    c.setLineDash([10, 9]);
+    c.beginPath();
+    c.arc(lens.x, lens.y, lens.r, 0, Math.PI * 2);
+    c.stroke();
+    if (drop) {
+      drawDashedApprenticeSilhouette(c, origin.x, origin.y, "#805021", origin.facing);
+      if (p.y - origin.y > 64) {
+        c.setLineDash([2, 7]);
+        c.lineWidth = 3;
+        c.lineCap = "round";
+        c.strokeStyle = "#af711f";
+        c.beginPath();
+        c.moveTo(p.x, origin.y+5);
+        c.lineTo(p.x, p.y-54);
+        c.stroke();
+      }
+    }
+    c.fillStyle = "#904a11";
+    c.fillRect(p.x-12,p.y-1,24,5);
+    c.fillStyle = "#ffdb7b";
+    c.fillRect(p.x-10,p.y,20,2.4);
+    c.restore();
   }
 
   function drawDashedApprenticeSilhouette(ctx, x, y, color, facing = 1) {
@@ -2899,7 +2958,7 @@
     }
   }
 
-  function render(ctx, state, level, opts) {
+  function render(ctx, state, level, opts = {}) {
     const worldW = Optics.getWorldWidth(level);
     const maxCamX = Math.max(0, worldW - W);
     const zoom = opts && Number.isFinite(opts.cameraZoom) ? Math.max(0.25, opts.cameraZoom) : 1;
@@ -3018,6 +3077,10 @@
         drawArmPreview(c, state, opts && opts.armPreview, level);
       }
       drawLensFrameAndSeams(c, state, level, !!plate);
+      drawRackComparison(c, opts?.rackPreview);
+      if (opts?.response && !opts.overview && !opts.introOverview) {
+        root.OA.OpticalFeedback.draw(c, opts.response, opts.reducedMotion);
+      }
     });
     transferGroup(ctx, plate, playerInk, c => {
       if (peekActive) {
@@ -3035,7 +3098,7 @@
           );
         }
       } else {
-        drawApprentice(c, state, level, !!plate, secs);
+        drawApprentice(c, state, level, !!plate, secs, opts.reducedMotion);
       }
     });
     if (opts && (opts.overview || opts.introOverview)) {
@@ -3130,5 +3193,5 @@
   }
 
   root.OA = root.OA || {};
-  root.OA.Renderer = { render, isBlueprintStyle };
+  root.OA.Renderer = { render, isBlueprintStyle, poseSettling };
 })(typeof globalThis !== "undefined" ? globalThis : this);

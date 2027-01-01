@@ -759,6 +759,11 @@
       } else if (kind === "arm") {
         if (throttled("arm", 45)) return;
         tone(ac, "sine", 420, 510, 0.028, 0.032);
+      } else if (kind === "join") {
+        // One short, damped mechanical catch, sharing the magnet cooldown.
+        if (throttled("snap", 140)) return;
+        swish(ac, 1380, 500, 2.6, 0.039, 0.028);
+        tone(ac, "sine", 460, 152, 0.072, 0.046);
       } else if (kind === "snap") {
         if (throttled("snap", 140)) return;
         tone(ac, "sine", 860, 920, 0.032, 0.028);

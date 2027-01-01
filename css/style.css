@@ -862,6 +862,8 @@ button { touch-action: manipulation; }
   font-weight: 600;
 }
 #btnRack:hover:not(:disabled) { background: var(--accent); color: #fff; }
+#btnRack {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#btnRack.rack-compare {box-shadow:inset 0 0 0 2px #c9913d;background:#664420;color:#ffedbe}
 .single-rail .side-rack, .single-free .rack-slot, .book-layout .rack-title { display: none; }
 .side-rack .socket-btn { text-align: center; font-weight: 600; }
 .socket-btn.mounted:disabled { opacity: 1; }

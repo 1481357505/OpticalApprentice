@@ -33,8 +33,8 @@
     @keyframes showRetry {from {visibility:hidden}to {visibility:visible}}
   </style>
   <!-- /web-only -->
-  <link id="classicStyle" rel="stylesheet" href="css/style.css?v=20261229-6" />
-  <link id="folioStyle" rel="stylesheet" media="not all" href="css/folio.css?v=11" />
+  <link id="classicStyle" rel="stylesheet" href="css/style.css?v=20261231b" />
+  <link id="folioStyle" rel="stylesheet" media="not all" href="css/folio.css?v=20261231f" />
 </head>
 <body>
   <!-- web-only -->
@@ -106,8 +106,8 @@
     <main class="desk-area">
       <div class="stage-box">
         <canvas id="stageCanvas" width="1280" height="720" aria-label="透镜解谜画面"></canvas>
-        <button type="button" class="cam-pan-btn cam-pan-left" id="btnPanLeft" aria-label="向左查看建筑" title="向左看 (←)" hidden>‹</button>
-        <button type="button" class="cam-pan-btn cam-pan-right" id="btnPanRight" aria-label="向右查看建筑" title="向右看 (→)" hidden>›</button>
+        <button type="button" class="cam-pan-btn cam-pan-left" id="btnPanLeft" aria-label="向左查看建筑" title="向左看 (←) · Shift＋左键或中键拖动平移" hidden>‹</button>
+        <button type="button" class="cam-pan-btn cam-pan-right" id="btnPanRight" aria-label="向右查看建筑" title="向右看 (→) · Shift＋左键或中键拖动平移" hidden>›</button>
         <button type="button" class="cam-recenter-btn" id="btnRecenter" hidden>回到学徒</button>
         <button type="button" class="intro-skip-pill" id="introSkipPill" hidden>全图预览 · 点击跳过</button>
         <aside class="overview-bar" id="overviewBar" role="region" aria-label="全图观察控制" hidden>
@@ -310,15 +310,16 @@
   <!-- Offline builds inline the campaign. The development page fetches the drafts. -->
   <script src="js/core/optics.js"></script>
   <script src="js/core/nav-graph.js?v=20261230a"></script>
-  <script src="js/core/world-state.js?v=20261230a"></script>
-  <script src="js/client/plates.js?v=7"></script>
-  <script src="js/client/renderer.js?v=20261229a"></script>
-  <script src="js/client/hints.js?v=20261230"></script>
-  <script src="js/client/audio.js?v=20261226d"></script>
+  <script src="js/core/world-state.js?v=20261231b"></script>
+  <script src="js/client/optical-feedback.js?v=20261231d"></script>
+  <script src="js/client/plates.js?v=20261231b"></script>
+  <script src="js/client/renderer.js?v=20261231e"></script>
+  <script src="js/client/hints.js?v=20261231a"></script>
+  <script src="js/client/audio.js?v=20261231b"></script>
   <script src="js/client/bookmarks.js?v=20261226d"></script>
   <script src="js/client/journal.js?v=20261229b"></script>
-  <script src="js/client/coach.js?v=20261227b"></script>
-  <script src="js/client/folio.js?v=11"></script>
-  <script src="js/client/main.js?v=20261230c"></script>
+  <script src="js/client/coach.js?v=20261231a"></script>
+  <script src="js/client/folio.js?v=20261231e"></script>
+  <script src="js/client/main.js?v=20261231f"></script>
 </body>
 </html>

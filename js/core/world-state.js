@@ -2323,6 +2323,7 @@
     rackLens,
     mountLens,
     step,
+    getReachableNodeIds,
     getVisibleGoalThresholds,
     findVisibleGoalHit,
     matchVictoryThreshold,

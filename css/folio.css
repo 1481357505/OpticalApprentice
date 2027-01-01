@@ -226,6 +226,14 @@ kbd,code {font:520 .77em/1.27 system-ui,sans-serif;color:var(--key,var(--soft));
 #stageCanvas.overview-active {cursor:grab}
 #stageCanvas.overview-dragging {cursor:grabbing}
 #stageCanvas.arming {cursor:copy}
+/* The close-up occupies only the upper page margin during a touch stroke. */
+.inspecting-lens :is(.brand,.level-tabs,.actions,.hint-card) {visibility:hidden}
+.lens-detail {
+  position:absolute;left:var(--left-edge);width:var(--stage);top:calc(var(--gap)*.5);
+  height:min(calc(var(--gap) - 38px),calc(var(--stage)*.58));transform:translateY(-50%);
+  pointer-events:none;outline:1px solid var(--brass);outline-offset:3px;
+  box-shadow:0 0 0 1px var(--rule),0 4px 12px #442e1517;
+}
 .brand,.level-tabs,.actions,.side-rack,.desk-chapter,.desk-page,.pan-rail,.overview-bar {
   position:absolute;display:flex;align-items:center;font-size:var(--tools);height:var(--gap);
 }
@@ -262,7 +270,15 @@ kbd,code {font:520 .77em/1.27 system-ui,sans-serif;color:var(--key,var(--soft));
 .observing :is(.side-rack,.desk-page),.two-sides .desk-page {display:none}
 .side-rack {left:50.4%;transform:translateX(-50%);gap:1.25em;justify-content:center}
 .side-rack button {font:inherit}
-#btnRack {min-width:5em;padding:0 .4em}
+#btnRack {min-width:5em;padding:0 .4em;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#btnRack.rack-compare {box-shadow:inset 0 0 0 2px #c9913d,0 0 0 2px #fff1ce;background:#664420;color:#ffedbe}
+#btnRack.rack-compare.rack-blocked {box-shadow:inset 0 0 0 2px #d58566;background:#782e21;color:var(--ivory)}
+@media (prefers-reduced-motion:no-preference) {
+  #btnRack.rack-press:not(.rack-compare)::after {
+    content:"";position:absolute;inset:auto 6% 1px;height:3px;background:#c9913d;
+    transform-origin:left;transform:scaleX(var(--hold-progress,0));pointer-events:none;
+  }
+}
 .single-rail #btnRack {min-width:11.5em}
 .rack-power {margin-left:.33em}
 .single-free .socket-btn {gap:.45em}
@@ -306,7 +322,14 @@ kbd,code {font:520 .77em/1.27 system-ui,sans-serif;color:var(--key,var(--soft));
 .view-range {position:relative;width:clamp(54px,9.4vw,172px);height:.39em;background:#e4dac2;box-shadow:0 0 0 1px #bdaa7a80}
 .view-range::before {content:"";position:absolute;inset:0 auto 0 var(--left,0%);width:var(--width,50%);background:var(--jade);transition:left .26s}
 #btnRecenter {position:absolute;left:50%;transform:translateX(-50%);background:#faf6eb;font-size:.88em;min-width:65%;padding:.1em}
-.pan-rail:has(#btnRecenter:not([hidden])) .view-range {visibility:hidden}
+.app-shell:not(.panning-sheet) .pan-rail:has(#btnRecenter:not([hidden])) .view-range {visibility:hidden}
+.panning-sheet .pan-rail #btnRecenter {visibility:hidden}
+.panning-sheet .view-range::before {transition:none}
+.panning-sheet .view-range::after {
+  content:"";position:absolute;left:var(--walker);bottom:50%;transform:translateX(-50%);
+  height:.76em;width:.58em;background:var(--red);pointer-events:none;
+  clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%);
+}
 .overview-bar {left:calc(var(--left-edge) + 17.5vw);right:var(--right-edge);justify-content:space-between;gap:1em}
 .overview-badge,.overview-bar-actions {display:flex;align-items:center;gap:.6em}
 .overview-bar-actions {gap:2.4em}
@@ -694,7 +717,7 @@ body:has(#journalModal:not([hidden])) #notebookCover {visibility:hidden}
   .app-shell.cleared .pan-rail {display:none}
   .cam-pan-btn {width:48%;height:100%}
   .pan-rail .view-range {position:absolute;left:50%;width:1px;height:44%;background:var(--rule);box-shadow:none}
-  .view-range::before {display:none}
+  .view-range::before,.panning-sheet .view-range::after {display:none}
   #btnRecenter {position:absolute;top:-99%;width:96%;height:95%;min-height:0;background:#fcf8eb;font-size:.84em;z-index:2}
   .wide-sheet:has(#btnRecenter:not([hidden])) .pan-rail {top:20%}
   .wide-sheet:has(#btnRecenter:not([hidden])) #btnOverview {top:0;height:10%}
@@ -1097,6 +1120,15 @@ body:has(#journalModal:not([hidden])) #notebookCover {visibility:hidden}
   .overview-bar-actions button {min-width:4.6em;height:min(3.4em,var(--row))}
   .more-menu,.hint-card,.hint-card.hint-left {width:90%;left:6%;right:auto;top:calc(var(--gap) - .2em);max-height:63%;font-size:var(--tools)}
   .hint-card,.hint-card.hint-left {top:calc(var(--foot-top) + 1em);max-height:calc(var(--air)*.59 - 2.3em)}
+  /* In portrait the lens controls occupy the space normally used for hints. */
+  .app-shell:has(.side-rack .hint-target-highlight) .hint-card {
+    top:calc(var(--gap)*.5);translate:0 -50%;max-height:calc(var(--gap) - 24px);
+    padding:.58em 1em;
+  }
+  .app-shell:has(.side-rack .hint-target-highlight):has(.hint-card:not([hidden])) :is(.brand,.level-tabs,.actions) {visibility:hidden}
+  .hint-card-head {padding:0 0 .16em}
+  .hint-card-body {margin:.42em 0;line-height:1.5}
+  .hint-card-foot {padding:0;gap:.42em}
   .coach-pill,.coach-pill.coach-at-top {top:auto;bottom:-.14em;left:1.8%;padding:.62em .74em;max-width:96.4%;font-size:calc(var(--tools)*.91);gap:.64em}
   .coach-icon {width:3.6em;height:3.2em}
   .coach-text {border:0;padding:0;gap:.11em}
